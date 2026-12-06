@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router'
+import { BrowserRouter, HashRouter, Navigate, Outlet, Route, Routes } from 'react-router'
 import { LiveNotifications } from './app/live'
 import { useAccounts, useMe, useProfile } from './app/queries'
 import { useSignedIn } from './app/contexts'
@@ -64,9 +64,12 @@ function Onboarding() {
   return ready ? <Navigate to="/" replace /> : <OnboardingPage />
 }
 
+// The demo is served from a sub-path of a static host (GitHub Pages): hash routes survive a refresh there.
+const Router = import.meta.env.VITE_DEMO ? HashRouter : BrowserRouter
+
 export default function App() {
   return (
-    <BrowserRouter>
+    <Router>
       <Routes>
         <Route element={<SignedOut />}>
           <Route path="/entrar" element={<LoginPage />} />
@@ -95,6 +98,6 @@ export default function App() {
         <Route path="/comprovante/:code" element={<Suspense fallback={<Loading />}><VerifyReceiptPage /></Suspense>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-    </BrowserRouter>
+    </Router>
   )
 }

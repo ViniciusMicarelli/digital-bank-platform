@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import QRCode from 'qrcode'
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { useAccount, useProfile } from '../app/queries'
 import { MoneyField } from '../components/MoneyField'
 import { DoorClosed, FileDown, KeyRound, LogOut, MonitorSmartphone, Palette, SlidersHorizontal, UserRound } from 'lucide-react'
@@ -147,6 +147,8 @@ function SessionsPanel() {
   )
 }
 
+const DemoHint = import.meta.env.VITE_DEMO ? lazy(() => import('../demo/DemoHint')) : null
+
 export function TOTP({ onEnabled }: { onEnabled?: () => void } = {}) {
   const [enroll, setEnroll] = useState<{ secret: string; image: string } | null>(null)
   const [code, setCode] = useState('')
@@ -168,6 +170,7 @@ export function TOTP({ onEnabled }: { onEnabled?: () => void } = {}) {
           <p className="text-sm text-fg-2">Escaneie com Google Authenticator, 1Password ou similar e digite o código.</p>
           <div className="w-fit rounded-2xl bg-white p-3 ring-1 ring-line"><img src={enroll.image} alt="QR Code do autenticador" className="size-44" /></div>
           <p className="font-mono text-xs break-all text-muted">{enroll.secret}</p>
+          {DemoHint && <Suspense fallback={null}><DemoHint onFill={(_p, c) => setCode(c)} /></Suspense>}
           <Field label="Código de 6 dígitos" inputMode="numeric" maxLength={6} required value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
           <Button type="submit" loading={confirm.isPending}>Ativar</Button>
         </form>

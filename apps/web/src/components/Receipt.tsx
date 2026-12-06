@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Check, Copy, Printer, Share2, ShieldCheck } from 'lucide-react'
 import { useState } from 'react'
 import { api } from '../lib/api'
+import { receiptLink } from '../lib/links'
 import { dateTimeBR, typeLabels } from '../lib/format'
 import { Brand } from './Brand'
 import { Alert, Button, Loading, Modal } from './ui'
@@ -57,7 +58,7 @@ export function ReceiptModal({ accountId, itemId, onClose }: { accountId: string
     queryFn: () => api<ReceiptT>('GET', `/v1/accounts/${accountId}/statement/${itemId}/receipt`),
   })
   const r = receipt.data
-  const link = r ? `${window.location.origin}/comprovante/${r.authentication_code}` : ''
+  const link = r ? receiptLink(r.authentication_code) : ''
   const share = async () => {
     const text = `Comprovante Digital Bank: ${formatBRL(r!.item.amount)} em ${dateTimeBR(r!.item.occurred_at)}. Confira: ${link}`
     if (canShare) {

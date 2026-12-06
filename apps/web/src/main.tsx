@@ -17,6 +17,10 @@ const queryClient = new QueryClient({
   },
 })
 
+// The demo build runs the bank in the browser. Elsewhere VITE_DEMO is undefined at build time,
+// so this branch and the demo chunk are gone from the bundle.
+if (import.meta.env.VITE_DEMO) (await import('./demo/boot')).boot()
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ThemeProvider>

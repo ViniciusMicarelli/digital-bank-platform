@@ -1,14 +1,21 @@
 // The web app's API client: same origin (Vite proxy / nginx), refresh
 // token in sessionStorage (cleared when the tab closes).
-import { createClient } from '@bank/core'
+import { createClient, type Transport } from '@bank/core'
 
 export { ApiError, newIdempotencyKey } from '@bank/core'
 export type { RequestOptions } from '@bank/core'
 
 const KEY = 'db.refresh'
 
+/**
+ * The network. Unset, the app uses the global fetch. The demo build (src/demo)
+ * sets both before the first render, so every call is answered in the browser.
+ */
+export const net: { fetch?: typeof fetch; stream?: Transport } = {}
+
 export const client = createClient({
   baseURL: '',
+  fetch: (input, init) => (net.fetch ?? fetch)(input, init),
   save: (token) => {
     try {
       if (token) sessionStorage.setItem(KEY, token)

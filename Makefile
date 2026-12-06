@@ -7,7 +7,7 @@ BUF_VERSION          := v1.75.0
 PROTOC_GEN_GO        := v1.36.12
 PROTOC_GEN_GO_GRPC   := v1.6.2
 
-.PHONY: help seed totp certs rotate-certs k8s-validate tf-validate infra-tools up up-obs demo web web-test web-e2e mobile mobile-test mobile-e2e down test test-unit e2e cover lint fmt tidy generate tools run-%
+.PHONY: help seed totp certs rotate-certs k8s-validate tf-validate infra-tools up up-obs demo web web-test web-e2e web-demo mobile mobile-test mobile-e2e down test test-unit e2e cover lint fmt tidy generate tools run-%
 
 help: ## List available targets
 	@grep -E '^[a-z%-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -44,6 +44,9 @@ web-test: ## Lint, typecheck, unit-test and build the web app
 
 web-e2e: ## Browser tests (Playwright) against the web image on :8081 (needs `make up`)
 	cd apps/web && BASE_URL=http://127.0.0.1:$${WEB_PORT:-8081} npx playwright test
+
+web-demo: ## Build the online demo (fake data, no backend) and test it in a browser
+	cd apps/web && npm run e2e:demo
 
 mobile: ## Run the mobile app (Expo); open it with Expo Go on a phone on the same Wi-Fi (needs `make up`)
 	cd apps/mobile && npm install && npx expo start
