@@ -30,6 +30,8 @@ export interface ClientOptions {
   /** '' for same-origin (web), e.g. 'http://192.168.0.10:8000' on a phone. */
   baseURL: string
   save: (refreshToken: string | null) => void | Promise<void>
+  /** The transport. Defaults to the global fetch, looked up on every call. */
+  fetch?: typeof fetch
 }
 
 export function newIdempotencyKey(): string {
@@ -48,6 +50,7 @@ export function createClient(opts: ClientOptions) {
   let refreshing: Promise<boolean> | null = null
   const listeners = new Set<(signedIn: boolean) => void>()
   const url = (path: string) => opts.baseURL + path
+  const send: typeof fetch = (input, init) => (opts.fetch ?? fetch)(input, init)
 
   function setTokens(t: Tokens | null) {
     access = t?.access_token ?? null
@@ -61,7 +64,7 @@ export function createClient(opts: ClientOptions) {
     const token = refreshToken
     refreshing ??= (async () => {
       try {
-        const res = await fetch(url('/v1/auth/refresh'), { method: 'POST', body: JSON.stringify({ refresh_token: token }) })
+        const res = await send(url('/v1/auth/refresh'), { method: 'POST', body: JSON.stringify({ refresh_token: token }) })
         if (res.status === 401 || res.status === 400) {
           setTokens(null)
           return false
@@ -84,7 +87,7 @@ export function createClient(opts: ClientOptions) {
     if (access) headers.Authorization = `Bearer ${access}`
     if (o.idempotent) headers['Idempotency-Key'] = typeof o.idempotent === 'string' ? o.idempotent : newIdempotencyKey()
     if (o.stepUp) headers['X-Step-Up-Token'] = o.stepUp
-    const res = await fetch(url(path), {
+    const res = await send(url(path), {
       method,
       headers,
       body: o.body === undefined ? undefined : JSON.stringify(o.body),
@@ -105,7 +108,7 @@ export function createClient(opts: ClientOptions) {
   /** A text response (e.g. a CSV export), with the same auth and refresh. */
   async function text(path: string, retried = false): Promise<string> {
     if (!access && !retried && refreshToken) await refresh()
-    const res = await fetch(url(path), { headers: access ? { Authorization: `Bearer ${access}` } : {} })
+    const res = await send(url(path), { headers: access ? { Authorization: `Bearer ${access}` } : {} })
     if (res.status === 401 && !retried && (await refresh())) return text(path, true)
     if (!res.ok) {
       const e = (await res.json().catch(() => ({})))?.error ?? {}
@@ -143,7 +146,7 @@ export function createClient(opts: ClientOptions) {
     async logout() {
       const token = refreshToken
       setTokens(null)
-      if (token) await fetch(url('/v1/auth/logout'), { method: 'POST', body: JSON.stringify({ refresh_token: token }) }).catch(() => {})
+      if (token) await send(url('/v1/auth/logout'), { method: 'POST', body: JSON.stringify({ refresh_token: token }) }).catch(() => {})
     },
     /** Re-confirms the password (and TOTP) for a sensitive action. */
     async stepUp(password: string, totpCode?: string): Promise<string> {

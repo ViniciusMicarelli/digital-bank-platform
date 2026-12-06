@@ -42,4 +42,16 @@ describe('client', () => {
     expect(c.hasSession()).toBe(true)
     expect(saved).toEqual([])
   })
+
+  it('sends every call through the transport it is given, and never touches the global fetch', async () => {
+    const global = vi.fn(async () => json(200, {}))
+    vi.stubGlobal('fetch', global)
+    const seen: string[] = []
+    const c = createClient({ baseURL: '', save: () => {}, fetch: async (u, init) => { seen.push(`${init?.method ?? 'GET'} ${String(u)}`); return json(200, { ok: true }) } })
+    await expect(c.api('POST', '/v1/a')).resolves.toEqual({ ok: true })
+    await c.text('/v1/b')
+    await c.logout()
+    expect(seen).toEqual(['POST /v1/a', 'GET /v1/b'])
+    expect(global).not.toHaveBeenCalled()
+  })
 })

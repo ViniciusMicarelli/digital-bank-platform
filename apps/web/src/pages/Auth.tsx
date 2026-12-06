@@ -1,5 +1,5 @@
 import { ArrowRight, Bell, ShieldCheck, Zap } from 'lucide-react'
-import { useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { lazy, Suspense, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { BankCard } from '../components/BankCard'
 import { Brand } from '../components/Brand'
@@ -8,6 +8,9 @@ import { Alert, Button, Field } from '../components/ui'
 import { ApiError, login, register } from '../lib/api'
 import { errorMessage } from '@bank/core'
 import { gsap, reducedMotion, useGSAP, reveal } from '../lib/motion'
+
+// Only the demo build has these; elsewhere the condition is false at build time and the chunk is never emitted.
+const DemoLogin = import.meta.env.VITE_DEMO ? lazy(() => import('../demo/DemoLogin')) : null
 
 function Showcase() {
   const root = useRef<HTMLDivElement>(null)
@@ -91,6 +94,7 @@ export function LoginPage() {
 
   return (
     <AuthShell title="Bem-vindo de volta" subtitle="Entre para ver seu saldo e movimentar sua conta.">
+      {DemoLogin && <Suspense fallback={null}><DemoLogin /></Suspense>}
       <form onSubmit={submit} className="space-y-4">
         <Field label="E-mail" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         <Field label="Senha" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />

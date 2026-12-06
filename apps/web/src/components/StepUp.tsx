@@ -1,7 +1,9 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useRef, useState, type FormEvent } from 'react'
 import { ApiError, stepUp } from '../lib/api'
 import { errorMessage } from '@bank/core'
 import { Alert, Button, Field, Modal } from './ui'
+
+const DemoHint = import.meta.env.VITE_DEMO ? lazy(() => import('../demo/DemoHint')) : null
 
 let cached: { token: string; until: number } | null = null
 
@@ -53,6 +55,7 @@ export function useStepUp() {
     <Modal open={open} onClose={close} title="Confirme que é você">
       <form onSubmit={submit} className="space-y-4">
         <p className="text-sm text-fg-2">Por segurança, digite sua senha para continuar.</p>
+        {DemoHint && <Suspense fallback={null}><DemoHint onFill={(p, c) => { setPassword(p); if (needsTotp) setTotp(c) }} /></Suspense>}
         <Field label="Senha" type="password" autoComplete="current-password" required autoFocus value={password} onChange={(e) => setPassword(e.target.value)} />
         {needsTotp && <Field label="Código do autenticador" inputMode="numeric" maxLength={6} value={totp} onChange={(e) => setTotp(e.target.value.replace(/\D/g, ''))} />}
         <Alert>{error}</Alert>
