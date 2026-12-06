@@ -40,6 +40,21 @@ Or the production image, served by nginx with the API behind it: `make up` also 
 | Sandbox | Helpers that only exist in the test environment (receive a Pix from another bank, pass the card, close an invoice, issue a boleto, play the KYC analyst) sit in dashed "Ambiente de testes" boxes. |
 | Hosting | nginx: SPA fallback, hashed assets cached for a year, CSP and other security headers, unbuffered proxy for the SSE stream. |
 
+## Online demo
+
+https://viniciusmicarelli.github.io/digital-bank-platform/ is this app with an in-memory bank instead of the backend: `npm run build:demo` (or `VITE_DEMO=1`) builds it, and `src/demo` answers every API call in the browser. The client's `fetch` and the notification stream are swapped at start-up, so the screens, types and contracts are the real ones.
+
+- Seeded like `make seed` (Ana): statement, Pix keys and contacts, three cards, an invoice and installments, boletos, a savings box, budgets, notifications.
+- Actions change what the screens show and are kept in `sessionStorage`; **Reiniciar demo** starts over. No network calls leave the page.
+- Sign-in is one click; password confirmation accepts `demo1234`, the authenticator code is `123456` (the screens say so).
+- Routes use the hash (`#/pix`) so refresh and direct links work on GitHub Pages.
+- Not in the demo: sign-up and KYC onboarding, the back office, closing the account, editing the profile, and the services behind the screens (ledger, sagas, mTLS...). The backend only exists with `make up`.
+- Published by `.github/workflows/pages.yml` on every push to `main`. The normal build, Docker image and nginx CSP contain no demo code (dynamic import behind `import.meta.env.VITE_DEMO`).
+
+```bash
+make web-demo    # build the demo and test it in a browser (no backend, no Docker)
+```
+
 ## Test
 
 ```bash

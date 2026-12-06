@@ -1,5 +1,7 @@
 # Digital Bank Platform
 
+**[▶ Live demo](https://viniciusmicarelli.github.io/digital-bank-platform/)**: the web app with fictitious data, running entirely in your browser. One click to sign in, nothing is sent to a server.
+
 A digital bank built in **Go** as event-driven microservices, with web and mobile apps. It covers everyday banking in Brazil—from Pix and cards to credit, boletos and savings boxes—on top of production-minded patterns for money movement, security and operations.
 
 Explore the full stack locally in five minutes, then follow the implementation decisions behind its ledger, sagas, encryption and observability.
@@ -88,7 +90,7 @@ The services communicate through the [API gateway](docs/services/api-gateway.md)
 
 ## Web App
 
-A customer app in [`apps/web`](apps/web) (React, TypeScript, Tailwind, GSAP): onboarding with KYC, Pix, cards, credit, boletos and notifications that arrive live, in light and dark themes. `make up` serves it on http://localhost:8081.
+A customer app in [`apps/web`](apps/web) (React, TypeScript, Tailwind, GSAP): onboarding with KYC, Pix, cards, credit, boletos and notifications that arrive live, in light and dark themes. `make up` serves it on http://localhost:8081. An [online demo](https://viniciusmicarelli.github.io/digital-bank-platform/) of the same screens runs on GitHub Pages with simulated data in the browser (see [`apps/web/README.md`](apps/web/README.md#online-demo)).
 
 | Light | Dark |
 |---|---|
