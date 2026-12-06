@@ -129,7 +129,7 @@ The same bank on iOS and Android in [`apps/mobile`](apps/mobile) (Expo, React Na
 
 ## Try it in 5 minutes
 
-You need Docker, Go 1.26+, Node.js 24+, and `jq`. **Docker memory requirement: TODO** (the full-stack build requirement is being measured). The first build may take a few minutes.
+You need Docker with Compose v2.24 or newer, at least 6 GB of memory assigned to Docker, Go 1.26+, Node.js 24+, and `jq`. The running stack uses about 2.8 GB; `make up` builds one service image at a time to reduce peak build memory. On a first run, allow roughly 5–10 minutes for the image builds and startup; later runs use the local image cache.
 
 ```bash
 make up      # build and start everything
@@ -154,6 +154,13 @@ Demo accounts use the password `correct horse battery staple`. Try `ana@example.
 | http://127.0.0.1:16686 | Jaeger traces |
 | http://127.0.0.1:9090 | Prometheus (metrics, alerts) |
 | http://localhost:3000 | Grafana (`make up-obs`) |
+
+If one of these host ports is already in use, set its environment variable before starting the stack. Defaults are `WEB_PORT=8081`, `GATEWAY_PORT=8000`, `POSTGRES_PORT=54329`, `JAEGER_PORT=16686`, `PROMETHEUS_PORT=9090` and `GRAFANA_PORT=3000`. For example, `WEB_PORT=8181 GATEWAY_PORT=8100 make up`; use the same `WEB_PORT` for `make web-e2e`. `make seed` and `make demo` follow `GATEWAY_PORT` by default (or accept an explicit `API` URL). If using the mobile web app from a different origin, set `CORS_ALLOWED_ORIGINS` to that origin; its default remains `http://localhost:8082`.
+
+### Troubleshooting
+
+- **Docker exits during the build:** this usually means Docker ran out of memory. Assign at least 6 GB to Docker, close other memory-heavy workloads, and retry with `make up`, which builds images sequentially. `make up-fast` uses Docker's parallel build and is intended for machines with more memory.
+- **A port is already in use:** set the corresponding `*_PORT` variable from the list above to a free host port, then rerun `make up`. Update any browser URL you open manually; `make web-e2e`, `make seed` and `make demo` use the configured web or gateway port.
 
 For Grafana, start with `make up-obs`; it starts the stack with the observability profile.
 

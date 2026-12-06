@@ -4,7 +4,7 @@
 # transfer and a Pix to another bank, and reads balance and statement.
 set -euo pipefail
 
-API=${API:-http://127.0.0.1:8000}
+API=${API:-http://127.0.0.1:${GATEWAY_PORT:-8000}}
 command -v jq >/dev/null || { echo "jq is required"; exit 1; }
 
 step() { printf '\n\033[1m▶ %s\033[0m\n' "$*"; }
@@ -128,4 +128,4 @@ step "Ana's notifications (built from the events of everything above)"
 sleep 1
 call GET "/v1/notifications?limit=8" "$ANA" | jq -r '"\(.unread_count) unread", (.notifications[] | "  \(.title): \(.body)")'
 
-printf '\nTraces: http://127.0.0.1:16686  ·  Metrics: http://127.0.0.1:9090\n'
+printf '\nTraces: http://127.0.0.1:%s  ·  Metrics: http://127.0.0.1:%s\n' "${JAEGER_PORT:-16686}" "${PROMETHEUS_PORT:-9090}"

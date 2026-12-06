@@ -21,11 +21,20 @@ rotate-certs: ## Reissue every workload certificate (running services reload the
 infrastructure/certs/ca.pem:
 	$(MAKE) certs
 
-up: infrastructure/certs/ca.pem ## Build and start the local stack (docker compose)
+up: infrastructure/certs/ca.pem ## Build services one at a time and start the local stack
+	@set -e; for service in $$(docker compose config --services); do \
+		docker compose build "$$service"; \
+	done
+	docker compose up -d --wait
+
+up-fast: infrastructure/certs/ca.pem ## Build and start the stack with Docker's parallel build (large machines)
 	docker compose up -d --build --wait
 
-up-obs: infrastructure/certs/ca.pem ## Start the stack plus Grafana (http://127.0.0.1:3000)
-	docker compose --profile observability up -d --build --wait
+up-obs: infrastructure/certs/ca.pem ## Build and start the stack plus Grafana (http://127.0.0.1:3000)
+	@set -e; for service in $$(docker compose --profile observability config --services); do \
+		docker compose --profile observability build "$$service"; \
+	done
+	docker compose --profile observability up -d --wait
 
 web: ## Run the web app in dev mode on http://localhost:5173 (needs `make up`)
 	cd apps/web && npm install && npm run dev
@@ -34,7 +43,7 @@ web-test: ## Lint, typecheck, unit-test and build the web app
 	cd apps/web && npm run lint && npm run typecheck && npm test && npm run build
 
 web-e2e: ## Browser tests (Playwright) against the web image on :8081 (needs `make up`)
-	cd apps/web && BASE_URL=http://127.0.0.1:8081 npx playwright test
+	cd apps/web && BASE_URL=http://127.0.0.1:$${WEB_PORT:-8081} npx playwright test
 
 mobile: ## Run the mobile app (Expo); open it with Expo Go on a phone on the same Wi-Fi (needs `make up`)
 	cd apps/mobile && npm install && npx expo start

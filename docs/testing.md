@@ -5,6 +5,11 @@ the Central Bank (DICT/SPI), the identity bureau and the boleto clearing are
 simulated, and the web and mobile apps show *Ambiente de testes* boxes to
 play them (receive a Pix from another bank, swipe the card, issue a boleto).
 
+Use Docker with Compose v2.24 or newer and assign at least 6 GB of memory to
+Docker. The running stack uses about 2.8 GB. `make up` builds service images
+sequentially to limit peak memory; allow roughly 5–10 minutes on the first run.
+The `make up-fast` target builds in parallel for machines with more memory.
+
 ## Start
 
 ```bash
@@ -14,6 +19,17 @@ make totp     # current TOTP codes of the analysts
 ```
 
 `make up-obs` adds Grafana. `make down` stops everything; `docker compose down -v` also wipes the data.
+
+If Docker exits during an image build, it likely ran out of memory: give Docker
+at least 6 GB, close other memory-heavy workloads, and retry with `make up`.
+If a host port is occupied, choose a free one with the corresponding variable:
+`WEB_PORT` (8081), `GATEWAY_PORT` (8000), `POSTGRES_PORT` (54329),
+`JAEGER_PORT` (16686), `PROMETHEUS_PORT` (9090), or `GRAFANA_PORT` (3000).
+For example: `WEB_PORT=8181 GATEWAY_PORT=8100 make up`. Open the web app at the
+selected web port; `make web-e2e` uses `WEB_PORT`, and `make seed` / `make demo`
+use `GATEWAY_PORT` (or an explicit `API` URL). When serving the mobile web app
+from a different origin, set `CORS_ALLOWED_ORIGINS` to that origin; the default
+is `http://localhost:8082`.
 
 ## Environments
 

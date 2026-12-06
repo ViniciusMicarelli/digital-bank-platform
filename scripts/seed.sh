@@ -11,7 +11,7 @@
 #   Carla Dias   carla@example.com  politically exposed: KYC in manual review
 set -euo pipefail
 
-API=${API:-http://127.0.0.1:8000}
+API=${API:-http://127.0.0.1:${GATEWAY_PORT:-8000}}
 PASSWORD='correct horse battery staple'
 command -v jq >/dev/null || { echo "jq is required (brew install jq)"; exit 1; }
 cd "$(dirname "$0")/.."
@@ -113,8 +113,8 @@ customer carla@example.com "Carla Dias" 222 >/dev/null
 cat <<EOF
 
 Pronto. Senha de todos: $PASSWORD
-  Web           http://localhost:8081   (clientes e back office)
-  API           http://localhost:8000
+  Web           http://localhost:${WEB_PORT:-8081}   (clientes e back office)
+  API           http://localhost:${GATEWAY_PORT:-8000}
   Clientes      ana@example.com · bruno@example.com · carla@example.com
   Analistas     analista@digitalbank.dev · revisora@digitalbank.dev
                 códigos TOTP: make totp

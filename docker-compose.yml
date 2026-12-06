@@ -6,7 +6,7 @@ services:
     environment:
       POSTGRES_USER: bank
       POSTGRES_PASSWORD: bank
-    ports: ["54329:5432"]
+    ports: ["${POSTGRES_PORT:-54329}:5432"]
     volumes:
       - ./infrastructure/docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
       - pgdata:/var/lib/postgresql/data
@@ -446,7 +446,7 @@ services:
       TRUSTED_PROXIES: 172.16.0.0/12
       SANDBOX: "true"
       # The mobile app on the web (expo start --web / the e2e build).
-      CORS_ALLOWED_ORIGINS: http://localhost:8082
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:8082}
       # Tests and the demo log in many times from one IP; the default is 2/s.
       AUTH_RATE_LIMIT_RPS: "50"
       REDIS_ADDR: redis:6379
@@ -463,7 +463,7 @@ services:
       BACKOFFICE_ADDR: backoffice-service:9013
       SAVINGS_ADDR: savings-service:9014
       OTEL_EXPORTER_OTLP_ENDPOINT: jaeger:4317
-    ports: ["8000:8080"]
+    ports: ["${GATEWAY_PORT:-8000}:8080"]
     depends_on:
       redis: { condition: service_healthy }
       identity-service: { condition: service_healthy }
@@ -480,19 +480,19 @@ services:
 
   web:
     build: { context: ., dockerfile: apps/web/Dockerfile }
-    ports: ["8081:8080"]
+    ports: ["${WEB_PORT:-8081}:8080"]
     depends_on:
       api-gateway: { condition: service_healthy }
 
   jaeger:
     image: jaegertracing/jaeger:2.11.0
-    ports: ["16686:16686"]
+    ports: ["${JAEGER_PORT:-16686}:16686"]
 
   prometheus:
     image: prom/prometheus:v3.15.1
     volumes:
       - ./infrastructure/monitoring/prometheus:/etc/prometheus:ro
-    ports: ["9090:9090"]
+    ports: ["${PROMETHEUS_PORT:-9090}:9090"]
 
   grafana:
     image: grafana/grafana:12.2.1
@@ -503,7 +503,7 @@ services:
     volumes:
       - ./infrastructure/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./infrastructure/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
-    ports: ["3000:3000"]
+    ports: ["${GRAFANA_PORT:-3000}:3000"]
     depends_on: [prometheus, jaeger]
 
 volumes:
