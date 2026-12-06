@@ -1,12 +1,28 @@
 # Digital Bank Platform
 
-A digital bank built in **Go** as event-driven microservices: checking accounts, a double-entry ledger, transfers, **Pix** (Brazil's instant payments) and a customer statement. It focuses on the parts that make money software hard: exact amounts, idempotency, concurrency, distributed consistency and observability.
+A digital bank built in **Go** as event-driven microservices, with web and mobile apps. It covers everyday banking in Brazil—from Pix and cards to credit, boletos and savings boxes—on top of production-minded patterns for money movement, security and operations.
 
-![Go](https://img.shields.io/badge/go-1.26+-00ADD8?logo=go)
-![License](https://img.shields.io/badge/license-MIT-blue)
+Explore the full stack locally in five minutes, then follow the implementation decisions behind its ledger, sagas, encryption and observability.
+
+[![CI](https://github.com/ViniciusMicarelli/digital-bank-platform/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ViniciusMicarelli/digital-bank-platform/actions/workflows/ci.yml)
+![Go](https://img.shields.io/badge/Go-1.26+-00ADD8?logo=go)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+## Highlights
+
+- **Exact, balanced money movement:** integer minor units and a double-entry ledger with database-enforced invariants and append-only postings.
+- **Recoverable distributed workflows:** orchestrated sagas with transactional outbox and inbox, retries, deduplication and compensation.
+- **Zero-trust service network:** mutual TLS 1.3, SPIFFE workload identities and caller-level authorization.
+- **Keys stay behind a KMS:** envelope encryption, key rotation and encrypted sensitive fields.
+- **Accountable operations:** four-eyes approvals and an append-only audit trail chained by hash.
+- **Safe retries and concurrency:** idempotency keys, request fingerprints, database locking and recovery workers.
+- **Traces and metrics across services:** OpenTelemetry, Jaeger, Prometheus, alert rules and Grafana.
+- **Deployable infrastructure:** Helm and AWS Terraform, validated in CI.
+
+See [architecture](docs/architecture/overview.md), [security](docs/architecture/security.md), [deployment](docs/deployment.md) and the [architecture decisions](docs/decisions/README.md) for details.
 
 ```bash
-make up     # dev certificates, Postgres, Kafka, Redis, 9 services, Jaeger, Prometheus
+make up     # dev certificates, Postgres, Kafka, Redis, 14 backend services, Jaeger, Prometheus
 make demo   # a customer journey through the REST API
 make e2e    # end-to-end tests against the running stack
 ```
@@ -53,22 +69,22 @@ flowchart LR
 
 Each service owns its PostgreSQL database and follows a hexagonal layout (`domain` → `application` → `ports` → `adapters`).
 
-| Service | Responsibility |
-|---|---|
-| [ledger-service](docs/services/ledger-service.md) | Source of truth for money: balanced journal entries, holds, reversals |
-| [account-service](docs/services/account-service.md) | Account lifecycle, CPF validation, per-transaction/daily/nightly limits |
-| [transaction-service](docs/services/transaction-service.md) | Orchestrated sagas: transfers, two-phase Pix out, Pix in, recovery worker |
-| [pix-service](docs/services/pix-service.md) | Pix keys, lookup, same-bank and cross-bank Pix, incoming Pix, BR Code QR codes, refunds |
-| [card-service](docs/services/card-service.md) | Debit and credit cards: vault with encrypted PANs, derived CVVs, wallet tokens, real-time authorization, clearing, reversal |
-| [credit-service](docs/services/credit-service.md) | Credit lines, holds for credit purchases, monthly invoices, payments, fines and interest |
-| [user-service](docs/services/user-service.md) | Onboarding: profile with encrypted CPF, KYC against a simulated bureau (approve, reject, manual review); accounts open only for verified customers |
-| [savings-service](docs/services/savings-service.md) | Savings boxes (*caixinhas*): each box its own ledger account, goals, deposits and withdrawals without transfer limits, daily compounded yield paid exactly once with no rounding loss |
-| [backoffice-service](docs/services/backoffice-service.md) | Staff accountability: append-only, hash-chained audit trail and four-eyes approvals (unblocking an account needs a second analyst) |
-| [notification-service](docs/services/notification-service.md) | Notifications from domain events: in-app inbox, push / e-mail by preference, live Server-Sent Events across replicas |
-| [payment-service](docs/services/payment-service.md) | Boletos: check digits, due date factor, overdue charges, payment now or scheduled through a two-phase saga |
-| [statement-service](docs/services/statement-service.md) | CQRS read side: customer feed projected from Kafka |
-| [identity-service](docs/services/identity-service.md) | Sign-up, login with argon2id + TOTP MFA, Ed25519 tokens via JWKS, rotating refresh tokens |
-| [api-gateway](docs/services/api-gateway.md) | Public REST API: token verification, ownership checks, idempotency keys, rate limits |
+## Features by area
+
+- **Accounts and onboarding:** account lifecycle, limits, encrypted customer profiles and KYC review. [account](docs/services/account-service.md) · [identity](docs/services/identity-service.md) · [user](docs/services/user-service.md)
+- **Pix:** keys, transfers, QR codes, scheduled and recurring payments, refunds. [Pix service](docs/services/pix-service.md)
+- **Cards:** debit and credit cards, wallet tokens, purchase controls, disputes and temporary virtual cards. [Card service](docs/services/card-service.md)
+- **Credit:** credit lines and score, invoices, installment plans, fees and limit reviews. [Credit service](docs/services/credit-service.md)
+- **Boletos:** validation, payment, overdue charges and scheduling. [Payment service](docs/services/payment-service.md)
+- **Savings boxes (*caixinhas*):** goals, deposits, withdrawals, scheduled saving and daily yield. [Savings service](docs/services/savings-service.md)
+- **Spending and budgets:** categorized spending, monthly budgets and threshold notifications. [Statement service](docs/services/statement-service.md)
+- **Statements:** event-projected feed, search, receipts and CSV export. [Statement service](docs/services/statement-service.md)
+- **Notifications:** in-app inbox, preferences and live updates. [Notification service](docs/services/notification-service.md)
+- **Security:** MFA, mTLS, encryption, key management and rate limits. [Identity](docs/services/identity-service.md) · [security architecture](docs/architecture/security.md)
+- **Back office:** KYC queue, customer files, account actions, card disputes, credit reviews, four-eyes approvals and verified audit trail. [Back-office service](docs/services/backoffice-service.md)
+- **LGPD:** customers can access and download their data. [User service](docs/services/user-service.md)
+
+The services communicate through the [API gateway](docs/services/api-gateway.md); money is recorded by the [ledger](docs/services/ledger-service.md) and coordinated by the [transaction service](docs/services/transaction-service.md).
 
 ## Web App
 
@@ -111,17 +127,18 @@ The same bank on iOS and Android in [`apps/mobile`](apps/mobile) (Expo, React Na
 
 **Observable.** One request is one trace across all services (OpenTelemetry → Jaeger). Correlation IDs travel through gRPC metadata and Kafka events. Prometheus metrics with low-cardinality labels, business counters, alert rules and a Grafana dashboard. → [observability](docs/architecture/observability.md)
 
-## Getting Started
+## Try it in 5 minutes
 
-Requirements: Docker, Go 1.26+, `jq` for the demo.
+You need Docker with at least **8 GB of memory allocated** (recommended for building and running the full stack), Go 1.26+, Node.js 24+, and `jq`. The first build may take a few minutes.
 
 ```bash
 make up      # build and start everything
 make seed    # demo customers, analysts and data in every feature
+make totp    # current sign-in codes for the demo analysts
 make demo    # walk through the public API
 ```
 
-Accounts, passwords and what to try: [docs/testing.md](docs/testing.md).
+Demo accounts use the password `correct horse battery staple`. Try `ana@example.com` for the customer journey, `analista@digitalbank.dev` for the back office, or `revisora@digitalbank.dev` to approve a four-eyes request. Run `make totp` to get analyst sign-in codes. See [all demo accounts and scenarios](docs/testing.md).
 
 ```text
 ▶ Ana's statement (built asynchronously from Kafka events)
@@ -132,11 +149,13 @@ Accounts, passwords and what to try: [docs/testing.md](docs/testing.md).
 
 | URL | |
 |---|---|
-| http://127.0.0.1:8081 | Web app (customers and back office) |
+| http://localhost:8081 | Web app (customers and back office) |
 | http://127.0.0.1:8000 | REST API ([reference](docs/api/README.md)) |
 | http://127.0.0.1:16686 | Jaeger traces |
 | http://127.0.0.1:9090 | Prometheus (metrics, alerts) |
-| http://127.0.0.1:3000 | Grafana (`make up-obs`) |
+| http://localhost:3000 | Grafana (`make up-obs`) |
+
+For Grafana, start with `make up-obs`; it starts the stack with the observability profile.
 
 Internal gRPC services listen on `:9001`–`:9007` over mTLS, with reflection enabled:
 
@@ -171,6 +190,10 @@ docs/           architecture, services, events, API, ADRs, roadmap
 ```
 
 What is done and what comes next: [ROADMAP.md](docs/ROADMAP.md). Decisions: [ADRs](docs/decisions/README.md).
+
+## What is simulated
+
+This is a local portfolio project, not a bank connected to real financial networks. The Central Bank's **DICT/SPI**, the KYC bureau, card network, boleto clearing and push delivery are simulated behind service boundaries. The apps include sandbox actions for trying those flows. See the [roadmap](docs/ROADMAP.md) for completed phases and what's next.
 
 ## License
 
