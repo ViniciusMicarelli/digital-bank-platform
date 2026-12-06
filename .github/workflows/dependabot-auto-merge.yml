@@ -13,11 +13,28 @@ jobs:
     if: >-
       github.event.pull_request.user.login == 'dependabot[bot]' &&
       github.repository == 'ViniciusMicarelli/digital-bank-platform' &&
-      github.event.pull_request.base.ref == 'main' &&
-      !startsWith(github.event.pull_request.head.ref, 'dependabot/github_actions/') &&
-      !startsWith(github.event.pull_request.head.ref, 'dependabot/docker/')
+      github.event.pull_request.base.ref == 'main'
     runs-on: ubuntu-latest
     steps:
+      - name: Verify every PR commit is from Dependabot
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if ! commit_checks=$(gh api --paginate "repos/$REPOSITORY/pulls/$PR_NUMBER/commits" --jq 'all(.[]; (.author.login == "dependabot[bot]" or .author.login == "web-flow") and (.committer.login == "dependabot[bot]" or .committer.login == "web-flow"))'); then
+            gh pr merge --disable-auto "$PR_URL" || true
+            echo "Could not verify PR commits; auto-merge remains disabled" >&2
+            exit 1
+          fi
+          if grep -qx false <<< "$commit_checks" || [[ -z "$commit_checks" ]]; then
+            gh pr merge --disable-auto "$PR_URL" || true
+            echo "PR contains a commit not authored and committed by Dependabot or web-flow" >&2
+            exit 1
+          fi
+
       - name: Fetch Dependabot update metadata
         id: dependabot-metadata
         uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
@@ -34,3 +51,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_URL: ${{ github.event.pull_request.html_url }}
         run: gh pr merge --auto --squash "$PR_URL"
+
+      - name: Disable auto-merge for ineligible updates
+        if: >-
+          !((steps.dependabot-metadata.outputs.update-type == 'version-update:semver-patch' ||
+             steps.dependabot-metadata.outputs.update-type == 'version-update:semver-minor') &&
+            steps.dependabot-metadata.outputs['package-ecosystem'] != 'github_actions' &&
+            steps.dependabot-metadata.outputs['package-ecosystem'] != 'docker')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: gh pr merge --disable-auto "$PR_URL" || true
