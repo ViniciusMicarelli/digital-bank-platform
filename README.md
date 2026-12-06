@@ -129,7 +129,7 @@ The same bank on iOS and Android in [`apps/mobile`](apps/mobile) (Expo, React Na
 
 ## Try it in 5 minutes
 
-You need Docker with at least **8 GB of memory allocated** (recommended for building and running the full stack), Go 1.26+, Node.js 24+, and `jq`. The first build may take a few minutes.
+You need Docker, Go 1.26+, Node.js 24+, and `jq`. **Docker memory requirement: TODO** (the full-stack build requirement is being measured). The first build may take a few minutes.
 
 ```bash
 make up      # build and start everything
