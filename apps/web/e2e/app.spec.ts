@@ -146,7 +146,7 @@ test('savings box: create, save, withdraw, yield, monthly deposit, close', async
   await expect(page.getByText('todo dia 10, da conta para a caixinha.')).toBeVisible()
   await expect(page.getByText('Guardado', { exact: true })).toHaveCount(1)
   await page.getByRole('button', { name: 'Fazer o depósito programado agora' }).click()
-  await expect(page.getByText('Depósito programado', { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Depósito programado', exact: true })).toBeVisible()
   await shot(page, '13-savings')
 
   await page.getByRole('button', { name: 'Encerrar caixinha' }).click()
