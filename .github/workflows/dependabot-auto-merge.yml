@@ -13,7 +13,9 @@ jobs:
     if: >-
       github.event.pull_request.user.login == 'dependabot[bot]' &&
       github.repository == 'ViniciusMicarelli/digital-bank-platform' &&
-      github.event.pull_request.base.ref == 'main'
+      github.event.pull_request.base.ref == 'main' &&
+      !startsWith(github.head_ref, 'dependabot/github_actions/') &&
+      !startsWith(github.head_ref, 'dependabot/docker')
     runs-on: ubuntu-latest
     steps:
       - name: Verify every PR commit is from Dependabot
@@ -24,13 +26,13 @@ jobs:
           REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
-          if ! commit_checks=$(gh api --paginate "repos/$REPOSITORY/pulls/$PR_NUMBER/commits" --jq 'all(.[]; (.author.login == "dependabot[bot]" or .author.login == "web-flow") and (.committer.login == "dependabot[bot]" or .committer.login == "web-flow"))'); then
-            gh pr merge --disable-auto "$PR_URL" || true
+          if ! commit_checks=$(gh api --paginate "repos/$REPOSITORY/pulls/$PR_NUMBER/commits" --jq 'all(.[]; (.author.login == "dependabot[bot]" or .author.login == "web-flow") and (.committer.login == "dependabot[bot]" or .committer.login == "web-flow") and .commit.verification.verified == true)'); then
+            if ! output=$(gh pr merge --disable-auto "$PR_URL" 2>&1); then echo "::warning::$output"; fi
             echo "Could not verify PR commits; auto-merge remains disabled" >&2
             exit 1
           fi
           if grep -qx false <<< "$commit_checks" || [[ -z "$commit_checks" ]]; then
-            gh pr merge --disable-auto "$PR_URL" || true
+            if ! output=$(gh pr merge --disable-auto "$PR_URL" 2>&1); then echo "::warning::$output"; fi
             echo "PR contains a commit not authored and committed by Dependabot or web-flow" >&2
             exit 1
           fi
@@ -50,7 +52,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_URL: ${{ github.event.pull_request.html_url }}
-        run: gh pr merge --auto --squash "$PR_URL"
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: gh pr merge --auto --squash --match-head-commit "$PR_HEAD_SHA" "$PR_URL"
 
       - name: Disable auto-merge for ineligible updates
         if: >-
@@ -61,4 +64,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_URL: ${{ github.event.pull_request.html_url }}
-        run: gh pr merge --disable-auto "$PR_URL" || true
+        run: |
+          if ! output=$(gh pr merge --disable-auto "$PR_URL" 2>&1); then echo "::warning::$output"; fi
+
+      - name: Disable auto-merge after any job failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          if ! output=$(gh pr merge --disable-auto "$PR_URL" 2>&1); then echo "::warning::$output"; fi
