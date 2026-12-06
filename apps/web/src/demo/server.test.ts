@@ -94,8 +94,8 @@ describe('Pix', () => {
     const { server } = boot()
     const before = num(ok(server, 'GET', `/v1/accounts/${ACC}/balance`).available)
     const unread = ok(server, 'GET', '/v1/notifications?unread=true&limit=1').unread_count
-    expect(ok(server, 'GET', '/v1/pix/keys/maria%40outrobanco.com.br').owner.name).toBe('Maria Oliveira')
-    const body = { key: 'maria@outrobanco.com.br', amount: '100.50', description: 'Teste' }
+    expect(ok(server, 'GET', '/v1/pix/keys/maria%40outrobanco.example').owner.name).toBe('Maria Oliveira')
+    const body = { key: 'maria@outrobanco.example', amount: '100.50', description: 'Teste' }
     const first = ok(server, 'POST', `/v1/accounts/${ACC}/pix/transfers`, body, { 'idempotency-key': 'k1' })
     const again = ok(server, 'POST', `/v1/accounts/${ACC}/pix/transfers`, body, { 'idempotency-key': 'k1' })
     expect(again.id).toBe(first.id)
@@ -108,9 +108,9 @@ describe('Pix', () => {
   it('refuses what a real bank would', () => {
     const { server } = boot()
     expect(code(call(server, 'GET', '/v1/pix/keys/nobody%40nowhere.com'))).toBe('KEY_NOT_FOUND')
-    expect(code(call(server, 'POST', `/v1/accounts/${ACC}/pix/transfers`, { key: 'maria@outrobanco.com.br', amount: '999999.00' }))).toBe('INSUFFICIENT_FUNDS')
-    expect(code(call(server, 'POST', `/v1/accounts/${ACC}/pix/transfers`, { key: 'maria@outrobanco.com.br', amount: '5500.00' }))).toBe('LIMIT_EXCEEDED')
-    expect(code(call(server, 'POST', `/v1/accounts/${ACC}/pix/transfers`, { key: 'maria@outrobanco.com.br', amount: '0' }))).toBe('INVALID_AMOUNT')
+    expect(code(call(server, 'POST', `/v1/accounts/${ACC}/pix/transfers`, { key: 'maria@outrobanco.example', amount: '999999.00' }))).toBe('INSUFFICIENT_FUNDS')
+    expect(code(call(server, 'POST', `/v1/accounts/${ACC}/pix/transfers`, { key: 'maria@outrobanco.example', amount: '5500.00' }))).toBe('LIMIT_EXCEEDED')
+    expect(code(call(server, 'POST', `/v1/accounts/${ACC}/pix/transfers`, { key: 'maria@outrobanco.example', amount: '0' }))).toBe('INVALID_AMOUNT')
     expect(code(call(server, 'POST', `/v1/accounts/${ACC}/pix/keys`, { type: 'EMAIL', value: 'bruno@example.com' }))).toBe('KEY_TAKEN')
   })
 
@@ -418,7 +418,7 @@ describe('budgets, notifications, settings', () => {
     const { server } = boot()
     expect(ok(server, 'GET', `/v1/accounts/${ACC}/limits`).limits.per_transaction).toBe('5000.00')
     ok(server, 'PUT', `/v1/accounts/${ACC}/limits`, { per_transaction: '100.00', daily: '200.00', nightly: '50.00' })
-    expect(code(call(server, 'POST', `/v1/accounts/${ACC}/pix/transfers`, { key: 'maria@outrobanco.com.br', amount: '150.00' }))).toBe('LIMIT_EXCEEDED')
+    expect(code(call(server, 'POST', `/v1/accounts/${ACC}/pix/transfers`, { key: 'maria@outrobanco.example', amount: '150.00' }))).toBe('LIMIT_EXCEEDED')
     const sessions = ok(server, 'GET', '/v1/me/sessions').sessions
     expect(sessions.filter((s: { current: boolean }) => s.current)).toHaveLength(1)
     ok(server, 'POST', '/v1/me/sessions/end-others')

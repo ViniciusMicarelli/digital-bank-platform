@@ -23,7 +23,7 @@ test('Pix: send to a key, see it in the statement ', async ({ page }) => {
   const bad = watchNetwork(page)
   await enter(page)
   await page.goto('#/pix?aba=enviar')
-  await page.getByLabel('Chave Pix').fill('maria@outrobanco.com.br')
+  await page.getByLabel('Chave Pix').fill('maria@outrobanco.example')
   await page.getByRole('button', { name: 'Continuar' }).click()
   await expect(page.getByText('Maria Oliveira', { exact: true })).toBeVisible()
   await page.getByLabel('Valor').fill('12,34')

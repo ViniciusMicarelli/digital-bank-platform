@@ -42,7 +42,7 @@ Or the production image, served by nginx with the API behind it: `make up` also 
 
 ## Online demo
 
-https://viniciusmicarelli.github.io/digital-bank-platform/ is this app with an in-memory bank instead of the backend: `npm run build:demo` (or `VITE_DEMO=1`) builds it, and `src/demo` answers every API call in the browser. The client's `fetch` and the notification stream are swapped at start-up, so the screens, types and contracts are the real ones.
+https://viniciusmicarelli.github.io/digital-bank-platform/ is this app with an in-memory bank instead of the backend: `npm run build:demo` (`vite build --mode demo`) builds it, and `src/demo` answers every API call in the browser. The client's `fetch` and the notification stream are swapped at start-up, so the screens, types and contracts are the real ones.
 
 - Seeded like `make seed` (Ana): statement, Pix keys and contacts, three cards, an invoice and installments, boletos, a savings box, budgets, notifications.
 - Actions change what the screens show and are kept in `sessionStorage`; **Reiniciar demo** starts over. No network calls leave the page.

@@ -6,7 +6,7 @@ export const OWN_CPF = '52998224725'
 
 /** The other banks' customers a visitor can send to (the "DICT" of the demo). */
 export const directory: Record<string, Party> = {
-  'maria@outrobanco.com.br': { name: 'Maria Oliveira', document: '***.456.789-**', bank: 'Banco Exemplo' },
+  'maria@outrobanco.example': { name: 'Maria Oliveira', document: '***.456.789-**', bank: 'Banco Exemplo' },
   'joao.pereira@email.com': { name: 'João Pereira', document: '***.222.333-**', bank: 'Banco Horizonte' },
   '+5511987654321': { name: 'Carlos Mendes', document: '***.654.321-**', bank: 'Banco Digital X' },
   '11144477735': { name: 'Padaria Pão Quente Ltda', document: '12.345.***/0001-**', bank: 'Banco Exemplo' },

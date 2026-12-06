@@ -101,6 +101,7 @@ jobs:
         run: |
           npm run build
           if grep -rqE 'Reiniciar demo|db\.demo\.state|demo1234' dist; then echo 'demo code leaked into the normal build'; exit 1; fi
+          if ls dist/assets | grep -E '^(DemoLogin|DemoHint|boot)-'; then echo 'demo chunk in the normal build'; exit 1; fi
 
   mobile:
     runs-on: ubuntu-latest

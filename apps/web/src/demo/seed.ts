@@ -54,7 +54,7 @@ const timeline: [number, number, Event][] = [
   [50, 9, ['box']],
   [50, 10, ['deposit', 1500]],
   [48, 14, ['debit', 'POSTO IPIRANGA', 180, 5541]],
-  [45, 20, ['out', 'maria@outrobanco.com.br', 80, 'Presente']],
+  [45, 20, ['out', 'maria@outrobanco.example', 80, 'Presente']],
   [44, 11, ['debit', 'CINEMARK', 56, 7832]],
   [42, 9, ['debit', 'CASA E CONSTRUCAO', 135, 5200]],
   [40, 16, ['credit', 'CURSO ONLINE DE INGLES', 49.9, 8299, 1]],
