@@ -1,0 +1,36 @@
+name: Dependabot auto-merge
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: dependabot-auto-merge-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: true
+
+jobs:
+  merge:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Merge only the Dependabot revision tested by CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          prs=$(gh api "repos/$REPOSITORY/commits/$TESTED_SHA/pulls" --jq '[.[] | select(.state == "open" and .user.login == "dependabot[bot]" and .head.sha == env.TESTED_SHA)]')
+          count=$(echo "$prs" | jq 'length')
+          test "$count" = 1 || { echo "Expected one open Dependabot PR for tested SHA; found $count" >&2; exit 1; }
+          pr_number=$(echo "$prs" | jq -r '.[0].number')
+          commits=$(gh api "repos/$REPOSITORY/pulls/$pr_number/commits" --jq 'all(.[]; (.author.login == "dependabot[bot]" or .author.login == "web-flow") and (.committer.login == "dependabot[bot]" or .committer.login == "web-flow"))')
+          test "$commits" = true || { echo "PR contains a commit not authored and committed by Dependabot or web-flow" >&2; exit 1; }
+          current_sha=$(gh api "repos/$REPOSITORY/pulls/$pr_number" --jq '.head.sha')
+          test "$current_sha" = "$TESTED_SHA" || { echo "PR head changed after CI" >&2; exit 1; }
+          gh pr merge "$pr_number" --squash --match-head-commit "$TESTED_SHA"
