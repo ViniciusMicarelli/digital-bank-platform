@@ -6,6 +6,7 @@ on:
     types: [completed]
 
 permissions:
+  actions: write
   contents: write
   pull-requests: write
 
@@ -15,23 +16,56 @@ concurrency:
 
 jobs:
   merge:
-    # Paused until the security review fixes land (update-type filter, base branch, post-merge CI).
-    if: false && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request'
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      startsWith(github.event.workflow_run.head_branch, 'dependabot/') &&
+      !startsWith(github.event.workflow_run.head_branch, 'dependabot/github_actions/') &&
+      !startsWith(github.event.workflow_run.head_branch, 'dependabot/docker') &&
+      github.event.workflow_run.path == '.github/workflows/ci.yml'
     runs-on: ubuntu-latest
     steps:
-      - name: Merge only the Dependabot revision tested by CI
+      - name: Select the matching Dependabot PR based on main
+        id: pr
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
           TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail
-          prs=$(gh api "repos/$REPOSITORY/commits/$TESTED_SHA/pulls" --jq '[.[] | select(.state == "open" and .user.login == "dependabot[bot]" and .head.sha == env.TESTED_SHA)]')
+          prs=$(gh api --paginate "repos/$REPOSITORY/commits/$TESTED_SHA/pulls" | jq -s 'add | [ .[] | select(.state == "open" and .user.login == "dependabot[bot]" and .head.sha == env.TESTED_SHA and .base.ref == "main") ]')
           count=$(echo "$prs" | jq 'length')
-          test "$count" = 1 || { echo "Expected one open Dependabot PR for tested SHA; found $count" >&2; exit 1; }
+          test "$count" = 1 || { echo "Expected one open Dependabot PR based on main for tested SHA; found $count" >&2; exit 1; }
           pr_number=$(echo "$prs" | jq -r '.[0].number')
-          commits=$(gh api "repos/$REPOSITORY/pulls/$pr_number/commits" --jq 'all(.[]; (.author.login == "dependabot[bot]" or .author.login == "web-flow") and (.committer.login == "dependabot[bot]" or .committer.login == "web-flow"))')
+          pr_json=$(gh api "repos/$REPOSITORY/pulls/$pr_number")
+          jq --argjson pr "$pr_json" '. + {pull_request: $pr}' "$GITHUB_EVENT_PATH" > "$RUNNER_TEMP/dependabot-pr-event.json"
+          cat "$RUNNER_TEMP/dependabot-pr-event.json" > "$GITHUB_EVENT_PATH"
+          echo "number=$pr_number" >> "$GITHUB_OUTPUT"
+
+      - name: Fetch Dependabot update metadata
+        id: dependabot-metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Merge only eligible Dependabot updates tested by CI
+        if: >-
+          (steps.dependabot-metadata.outputs.update-type == 'version-update:semver-patch' ||
+           steps.dependabot-metadata.outputs.update-type == 'version-update:semver-minor') &&
+          steps.dependabot-metadata.outputs['package-ecosystem'] != 'github_actions' &&
+          steps.dependabot-metadata.outputs['package-ecosystem'] != 'docker'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+        run: |
+          set -euo pipefail
+          pr_number="$PR_NUMBER"
+          commits=$(gh api --paginate "repos/$REPOSITORY/pulls/$pr_number/commits" | jq -s 'add | all(.[]; (.author.login == "dependabot[bot]" or .author.login == "web-flow") and (.committer.login == "dependabot[bot]" or .committer.login == "web-flow"))')
           test "$commits" = true || { echo "PR contains a commit not authored and committed by Dependabot or web-flow" >&2; exit 1; }
           current_sha=$(gh api "repos/$REPOSITORY/pulls/$pr_number" --jq '.head.sha')
           test "$current_sha" = "$TESTED_SHA" || { echo "PR head changed after CI" >&2; exit 1; }
           gh pr merge "$pr_number" --squash --match-head-commit "$TESTED_SHA"
+          gh workflow run ci.yml --ref main
