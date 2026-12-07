@@ -115,7 +115,6 @@ updates:
     open-pull-requests-limit: 5
     cooldown:
       default-days: 7
-      semver-major-days: 30
     groups:
       github-actions:
         patterns: ["*"]
@@ -130,7 +129,6 @@ updates:
     open-pull-requests-limit: 5
     cooldown:
       default-days: 7
-      semver-major-days: 30
     groups:
       docker-images:
         patterns: ["*"]
@@ -145,7 +143,6 @@ updates:
     open-pull-requests-limit: 5
     cooldown:
       default-days: 7
-      semver-major-days: 30
     groups:
       web-docker-images:
         patterns: ["*"]
