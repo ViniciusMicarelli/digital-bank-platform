@@ -31,6 +31,12 @@ The phone must reach the computer running Expo (same network). In development th
 | Idempotency | Every money-moving request carries an `Idempotency-Key` (`crypto.randomUUID` from `expo-crypto`), kept while the same form is retried. |
 | Sandbox | Test-only helpers (receive a Pix from another bank, pass the card, close an invoice, approve a KYC review) sit in dashed "Ambiente de testes" boxes. |
 
+## Dependency overrides
+
+`package.json` pins `minimatch` to `^11.0.10` for `@expo/fingerprint` (through `expo`) and `@typescript-eslint/typescript-estree`, because the versions they resolved on their own (10.2.6 and 11.0.9) are affected by GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4 and GHSA-3924-r96c-gp9w. The 3.1.5 copies used by eslint and `serve-handler` are outside the affected range and are left alone.
+
+Remove the overrides once `expo` and `@typescript-eslint/typescript-estree` ask for `minimatch` `>=11.0.10` by themselves. Check with `npm ls minimatch` (no copy below 11.0.10 among those two) and `npm audit` (0 vulnerabilities) after removing them and running `npm install`.
+
 ## Test
 
 ```bash
