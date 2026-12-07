@@ -71,19 +71,24 @@ updates:
     ignore:
       - dependency-name: expo
         update-types: ["version-update:semver-major"]
+      # The Expo SDK pins the react-native minor (0.89 would fail expo-doctor); patches stay open.
       - dependency-name: react-native
-        update-types: ["version-update:semver-major"]
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
       # typescript 7 and eslint 10 break `expo lint` (TypeError in ts-api-utils through eslint-config-expo).
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
       - dependency-name: eslint
         update-types: ["version-update:semver-major"]
       # Pinned by the Expo SDK (`expo install --check`, expo-doctor): they move with the SDK, not alone.
+      # Do not use `versions:` in these rules: an ignore with `versions` also blocks Dependabot security
+      # updates; ignoring by name or update-types does not.
       - dependency-name: react
       - dependency-name: react-dom
       - dependency-name: react-native-reanimated
       - dependency-name: react-native-worklets
+      # The SDK pins ~4.30.1 (patches are accepted).
       - dependency-name: react-native-screens
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
       - dependency-name: react-native-svg
   - package-ecosystem: npm
     directory: /packages/ts-core
