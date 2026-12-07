@@ -90,3 +90,13 @@ test('a direct link works on refresh', async ({ page }) => {
   await page.reload()
   await expect(page.getByRole('heading', { name: /Caixinhas/ }).first()).toBeVisible()
 })
+
+test('signup is disabled in the demo and points to the demo sign-in button', async ({ page }) => {
+  await page.goto('./')
+  await page.getByRole('link', { name: 'Criar conta' }).click()
+  await page.getByLabel('Nome completo').fill('Pessoa Exemplo')
+  await page.getByLabel('E-mail').fill('pessoa@example.test')
+  await page.getByLabel('Senha').fill('senha-ficticia-123')
+  await page.getByRole('button', { name: 'Criar conta' }).click()
+  await expect(page.getByText('O cadastro está desligado na demonstração. Use o botão "Entrar na demonstração".')).toBeVisible()
+})

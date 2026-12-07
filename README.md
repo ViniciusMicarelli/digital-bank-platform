@@ -1,6 +1,6 @@
 # Digital Bank Platform
 
-**[▶ Live demo](https://viniciusmicarelli.github.io/digital-bank-platform/)**: the web app with fictitious data, running entirely in your browser. One click to sign in, nothing is sent to a server.
+**[▶ Live demo](https://viniciusmicarelli.github.io/digital-bank-platform/)**: explore with fictitious data; it runs entirely in your browser and needs no backend.
 
 A digital bank built in **Go** as event-driven microservices, with web and mobile apps. It covers everyday banking in Brazil—from Pix and cards to credit, boletos and savings boxes—on top of production-minded patterns for money movement, security and operations.
 
