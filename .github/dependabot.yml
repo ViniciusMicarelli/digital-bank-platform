@@ -49,6 +49,10 @@ updates:
       web-dependencies:
         patterns: ["*"]
         update-types: ["minor", "patch"]
+    ignore:
+      # The runtime is Node 24 LTS; @types/node follows it.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: npm
     directory: /apps/mobile
     schedule:
@@ -69,6 +73,18 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: react-native
         update-types: ["version-update:semver-major"]
+      # typescript 7 and eslint 10 break `expo lint` (TypeError in ts-api-utils through eslint-config-expo).
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      - dependency-name: eslint
+        update-types: ["version-update:semver-major"]
+      # Pinned by the Expo SDK (`expo install --check`, expo-doctor): they move with the SDK, not alone.
+      - dependency-name: react
+      - dependency-name: react-dom
+      - dependency-name: react-native-reanimated
+      - dependency-name: react-native-worklets
+      - dependency-name: react-native-screens
+      - dependency-name: react-native-svg
   - package-ecosystem: npm
     directory: /packages/ts-core
     schedule:
@@ -129,3 +145,7 @@ updates:
       web-docker-images:
         patterns: ["*"]
         update-types: ["minor", "patch"]
+    ignore:
+      # Node 24 is the LTS in use; odd releases (25, 27, ...) are never LTS. nginx stays open.
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
