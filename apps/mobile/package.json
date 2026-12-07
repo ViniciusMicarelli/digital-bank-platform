@@ -37,6 +37,14 @@
     "serve": "^14.2.8",
     "typescript": "~6.0.3"
   },
+  "overrides": {
+    "@expo/fingerprint": {
+      "minimatch": "^11.0.10"
+    },
+    "@typescript-eslint/typescript-estree": {
+      "minimatch": "^11.0.10"
+    }
+  },
   "scripts": {
     "start": "expo start",
     "android": "expo start --android",
