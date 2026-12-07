@@ -39,7 +39,7 @@ export const accountRoutes: Route[] = [
   }],
   ['POST', '/v1/auth/refresh', (c, r) => (r.body.refresh_token === 'demo-refresh' ? tokens(c) : fail(401, 'UNAUTHENTICATED'))],
   ['POST', '/v1/auth/logout', () => new Reply(204)],
-  ['POST', '/v1/auth/register', () => reject('O cadastro está desligado na demonstração. Use o botão "Entrar como Ana".')],
+  ['POST', '/v1/auth/register', () => reject('O cadastro está desligado na demonstração. Use o botão "Entrar na demonstração".')],
   ['POST', '/v1/auth/step-up', (c, r) => {
     if (r.body.password !== DEMO_PASSWORD) fail(401, 'INVALID_CREDENTIALS')
     if (c.s.totp && r.body.totp_code !== DEMO_CODE) fail(401, 'MFA_REQUIRED')
