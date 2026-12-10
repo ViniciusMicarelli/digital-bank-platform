@@ -415,7 +415,7 @@ func (s *Service) ScheduleOnce(ctx context.Context) {
 		return
 	}
 	for _, id := range ids {
-		if _, err := s.runSchedule(ctx, id, false); err != nil {
+		if _, err := s.runSchedule(ctx, id, false, ""); err != nil {
 			s.log.WarnContext(ctx, "scheduled deposit not run yet, will retry", "box_id", id, "error", err)
 		}
 	}
@@ -427,7 +427,7 @@ func (s *Service) ScheduleOnce(ctx context.Context) {
 // refused for lack of funds is skipped, not retried, and its reason kept on
 // the box; a technical failure keeps the run due for the next pass
 // (idempotent on the run's day).
-func (s *Service) runSchedule(ctx context.Context, id uuid.UUID, early bool) (domain.Movement, error) {
+func (s *Service) runSchedule(ctx context.Context, id uuid.UUID, early bool, requestKey string) (domain.Movement, error) {
 	b, err := s.store.Box(ctx, id)
 	if err != nil {
 		return domain.Movement{}, err
@@ -439,17 +439,29 @@ func (s *Service) runSchedule(ctx context.Context, id uuid.UUID, early bool) (do
 	if day.After(today) && !early {
 		return domain.Movement{}, nil
 	}
-	m := domain.Movement{ID: uuid.Must(uuid.NewV7()), BoxID: b.ID, IdempotencyKey: domain.ScheduleKey(day),
+	key := domain.ScheduleKey(day)
+	if early && requestKey != "" {
+		key = requestKey
+	}
+	m := domain.Movement{ID: uuid.Must(uuid.NewV7()), BoxID: b.ID, IdempotencyKey: key,
 		Kind: domain.Deposit, Amount: b.Schedule.Amount, Status: domain.Pending, CreatedAt: s.now()}
+	existingMovement := false
 	err = s.store.InTx(ctx, func(tx ports.Tx) error {
 		existing, err := tx.InsertMovement(m)
 		if existing != nil {
+			if existing.Kind != m.Kind || existing.Amount != m.Amount {
+				return fmt.Errorf("%w: %q", domain.ErrConflict, key)
+			}
+			existingMovement = true
 			m = *existing
 		}
 		return err
 	})
 	if err != nil {
 		return m, err
+	}
+	if existingMovement && m.Status != domain.Pending {
+		return m, nil
 	}
 	if m, err = s.settle(ctx, m, b); err != nil {
 		return m, err
@@ -478,8 +490,8 @@ func maxDay(a, b time.Time) time.Time {
 
 // RunSchedule (sandbox) makes the monthly deposit now, as if it were due
 // today; the next run moves to the following month.
-func (s *Service) RunSchedule(ctx context.Context, id uuid.UUID) (domain.Movement, View, error) {
-	m, err := s.runSchedule(ctx, id, true)
+func (s *Service) RunSchedule(ctx context.Context, key string, id uuid.UUID) (domain.Movement, View, error) {
+	m, err := s.runSchedule(ctx, id, true, key)
 	if err != nil {
 		return m, View{}, err
 	}

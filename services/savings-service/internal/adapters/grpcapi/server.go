@@ -233,7 +233,7 @@ func (s *Server) RunSchedule(ctx context.Context, req *savingsv1.RunScheduleRequ
 	if err != nil {
 		return nil, err
 	}
-	m, v, err := s.app.RunSchedule(ctx, id)
+	m, v, err := s.app.RunSchedule(ctx, req.GetIdempotencyKey(), id)
 	if err != nil {
 		return nil, toStatus(err)
 	}

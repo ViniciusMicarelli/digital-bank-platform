@@ -249,7 +249,11 @@ func (a *API) setRoundUp(w http.ResponseWriter, r *http.Request, b *savingsv1.Bo
 // runSchedule (sandbox) makes the next monthly deposit now. A refusal
 // (INSUFFICIENT_FUNDS) answers 422 with the movement.
 func (a *API) runSchedule(w http.ResponseWriter, r *http.Request, b *savingsv1.Box) {
-	resp, err := a.c.Savings.RunSchedule(r.Context(), &savingsv1.RunScheduleRequest{BoxId: b.GetId()})
+	key, ok := idempotencyKey(w, r)
+	if !ok {
+		return
+	}
+	resp, err := a.c.Savings.RunSchedule(r.Context(), &savingsv1.RunScheduleRequest{BoxId: b.GetId(), IdempotencyKey: key})
 	if err != nil {
 		writeGRPCError(w, r.Context(), err)
 		return
