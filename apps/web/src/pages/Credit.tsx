@@ -5,9 +5,11 @@ import { BankCard } from '../components/BankCard'
 import { useCountUp } from '../lib/motion'
 import { useAccount } from '../app/queries'
 import { MoneyField } from '../components/MoneyField'
+import { MoneyActionConfirmation } from '../components/MoneyActionConfirmation'
 import { Alert, Amount, Badge, Button, Empty, Loading, Modal, PageTitle, Panel, Sandbox, Select } from '../components/ui'
 import { cx, dateBR, dateTimeBR } from '../lib/format'
 import { api, ApiError } from '../lib/api'
+import { withMinDuration } from '../lib/actionTiming'
 import { errorMessage, compareBRL, formatBRL, scoreBands, scoreFactorText, type CreditLine, type CreditScore, type InstallmentPlan, type Invoice, type LimitRequest, type PlanQuote } from '@bank/core'
 
 const invoiceStatus: Record<Invoice['status'], [string, 'credit' | 'amber' | 'green' | 'red']> = {
@@ -24,13 +26,15 @@ const pct = (n: number) => `${n.toLocaleString('pt-BR', { maximumFractionDigits:
 function PlanPicker({ base, invoice, onDone }: { base: string; invoice: Invoice; onDone: () => void }) {
   const [chosen, setChosen] = useState<number | null>(null)
   const [error, setError] = useState('')
+  const [confirming, setConfirming] = useState(false)
+  const [completed, setCompleted] = useState(false)
   const quotes = useQuery({
     queryKey: ['plan-quotes', invoice.id],
     queryFn: async () => (await api<{ quotes: PlanQuote[] }>('GET', `${base}/invoices/${invoice.id}/plans`)).quotes,
   })
   const plan = useMutation({
-    mutationFn: () => api('POST', `${base}/invoices/${invoice.id}/plans`, { body: { installments: chosen }, idempotent: true }),
-    onSuccess: onDone,
+    mutationFn: () => withMinDuration(api('POST', `${base}/invoices/${invoice.id}/plans`, { body: { installments: chosen }, idempotent: true })),
+    onSuccess: () => { setCompleted(true); onDone() },
     onError: (e) => setError(errorMessage(e)),
   })
   if (quotes.isLoading) return <Loading />
@@ -57,9 +61,24 @@ function PlanPicker({ base, invoice, onDone }: { base: string; invoice: Invoice;
         </p>
       )}
       <Alert>{error}</Alert>
-      <Button variant="credit" disabled={!pick} loading={plan.isPending} onClick={() => plan.mutate()}>
+      {completed && <Alert tone="green">Parcelamento confirmado. A fatura foi atualizada.</Alert>}
+      {!completed && <Button variant="credit" disabled={!pick} onClick={() => { setError(''); setConfirming(true) }}>
         {pick ? `Parcelar em ${pick.installments}x` : 'Escolha as parcelas'}
-      </Button>
+      </Button>}
+      <MoneyActionConfirmation
+        open={confirming}
+        title="Confirmar parcelamento"
+        details={[
+          { label: 'Tipo', value: 'Parcelamento de fatura' },
+          { label: 'Saldo', value: formatBRL(invoice.remaining) },
+          { label: 'Parcelas', value: pick ? `${pick.installments}x de ${formatBRL(pick.installment)}` : '—' },
+          { label: 'Total', value: pick ? formatBRL(pick.total) : '—' },
+        ]}
+        pending={plan.isPending}
+        error={error}
+        onCancel={() => setConfirming(false)}
+        onConfirm={async () => { setError(''); await plan.mutateAsync() }}
+      />
     </div>
   )
 }
@@ -69,14 +88,16 @@ function InvoiceModal({ base, invoice, onClose }: { base: string; invoice: Invoi
   const [amount, setAmount] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [planning, setPlanning] = useState(false)
+  const [confirming, setConfirming] = useState(false)
+  const [paid, setPaid] = useState<{ invoiceId: string; amount: string } | null>(null)
   const detail = useQuery({
     queryKey: ['invoices', invoice?.id],
     enabled: !!invoice,
     queryFn: () => api<Invoice>('GET', `${base}/invoices/${invoice!.id}`),
   })
   const pay = useMutation({
-    mutationFn: () => api('POST', `${base}/invoices/${invoice!.id}/payments`, { body: { amount }, idempotent: true }),
-    onSuccess: () => { setError(''); for (const k of ['invoices', 'credit', 'balance', 'credit-score']) qc.invalidateQueries({ queryKey: [k] }) },
+    mutationFn: () => withMinDuration(api('POST', `${base}/invoices/${invoice!.id}/payments`, { body: { amount }, idempotent: true })),
+    onSuccess: () => { setError(''); setPaid({ invoiceId: invoice!.id, amount: amount! }); for (const k of ['invoices', 'credit', 'balance', 'credit-score']) qc.invalidateQueries({ queryKey: [k] }) },
     onError: (e) => setError(errorMessage(e)),
   })
   const inv = detail.data ?? invoice
@@ -101,22 +122,37 @@ function InvoiceModal({ base, invoice, onClose }: { base: string; invoice: Invoi
               ))}
             </ul>
           )}
-          {payable && planning && <PlanPicker base={base} invoice={inv} onDone={() => { setPlanning(false); for (const k of ['invoices', 'credit', 'installments', 'credit-score']) qc.invalidateQueries({ queryKey: [k] }); onClose() }} />}
-          {payable && !planning && (
-            <form onSubmit={(e) => { e.preventDefault(); pay.mutate() }} className="space-y-3 border-t border-line pt-4">
+          {paid?.invoiceId === inv.id && <Alert tone="green">Pagamento de {formatBRL(paid.amount)} registrado.</Alert>}
+          {payable && planning && <PlanPicker base={base} invoice={inv} onDone={() => { for (const k of ['invoices', 'credit', 'installments', 'credit-score']) qc.invalidateQueries({ queryKey: [k] }) }} />}
+          {payable && !planning && paid?.invoiceId !== inv.id && (
+            <form onSubmit={(e) => { e.preventDefault(); setError(''); setConfirming(true) }} className="space-y-3 border-t border-line pt-4">
               {inv.minimum_payment && compareBRL(inv.minimum_payment.amount, inv.remaining.amount) < 0 && (
                 <p className="text-xs text-muted">Pagamento mínimo: {formatBRL(inv.minimum_payment)}. O que faltar vai para a próxima fatura com juros do rotativo.</p>
               )}
               <MoneyField label={`Pagar (falta ${formatBRL(inv.remaining)})`} onValue={setAmount} />
               <Alert>{error}</Alert>
               <div className="flex flex-wrap gap-2">
-                <Button type="submit" loading={pay.isPending} disabled={!amount}>Pagar com saldo da conta</Button>
+                <Button type="submit" disabled={!amount}>Pagar com saldo da conta</Button>
                 {inv.status === 'CLOSED' && compareBRL(inv.remaining.amount, '100.00') >= 0 && (
                   <Button type="button" variant="secondary" onClick={() => setPlanning(true)}>Parcelar fatura</Button>
                 )}
               </div>
             </form>
           )}
+          <MoneyActionConfirmation
+            open={confirming}
+            title="Confirmar pagamento da fatura"
+            details={[
+              { label: 'Tipo', value: 'Pagamento de fatura' },
+              { label: 'Valor', value: amount ? formatBRL(amount) : '—' },
+              { label: 'Destino', value: `Fatura de ${dateBR(inv.closing_date)}` },
+              { label: 'Origem', value: 'Saldo da conta' },
+            ]}
+            pending={pay.isPending}
+            error={error}
+            onCancel={() => setConfirming(false)}
+            onConfirm={async () => { setError(''); await pay.mutateAsync() }}
+          />
         </div>
       )}
     </Modal>

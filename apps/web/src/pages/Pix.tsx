@@ -6,9 +6,11 @@ import { gsap, reducedMotion, useGSAP } from '../lib/motion'
 import { useSearchParams } from 'react-router'
 import { useAccount } from '../app/queries'
 import { MoneyField } from '../components/MoneyField'
+import { MoneyActionConfirmation } from '../components/MoneyActionConfirmation'
 import { Alert, Amount, Badge, Button, Empty, Field, IconTile, Loading, Modal, PageTitle, Panel, Sandbox, Select, Tabs, Toggle } from '../components/ui'
 import { dateTimeBR } from '../lib/format'
 import { api, newIdempotencyKey } from '../lib/api'
+import { withMinDuration } from '../lib/actionTiming'
 import { errorMessage, formatBRL, type Money, type Party, type PixContact, type PixKey, type PixTransfer } from '@bank/core'
 
 type Tab = 'enviar' | 'cobrar' | 'pagar' | 'chaves' | 'historico'
@@ -113,6 +115,7 @@ function SendPix({ accountId }: { accountId: string }) {
   const [owner, setOwner] = useState<Party | null>(null)
   const [done, setDone] = useState<PixTransfer | null>(null)
   const [error, setError] = useState('')
+  const [confirming, setConfirming] = useState(false)
   const [idem, setIdem] = useState(newIdempotencyKey)
 
   const lookup = useMutation({
@@ -121,7 +124,7 @@ function SendPix({ accountId }: { accountId: string }) {
     onError: (e) => setError(errorMessage(e)),
   })
   const send = useMutation({
-    mutationFn: () => api<PixTransfer>('POST', `/v1/accounts/${accountId}/pix/transfers`, { body: { key: key.trim(), amount, description }, idempotent: idem }),
+    mutationFn: () => withMinDuration(api<PixTransfer>('POST', `/v1/accounts/${accountId}/pix/transfers`, { body: { key: key.trim(), amount, description }, idempotent: idem })),
     onSuccess: (t) => { setDone(t); for (const k of ['balance', 'statement', 'pix']) qc.invalidateQueries({ queryKey: [k] }) },
     onError: (e) => setError(errorMessage(e)),
   })
@@ -139,7 +142,7 @@ function SendPix({ accountId }: { accountId: string }) {
           <Button type="submit" loading={lookup.isPending}>Continuar</Button>
         </form>
       ) : (
-        <form onSubmit={(e) => { e.preventDefault(); send.mutate() }} className="space-y-4">
+        <form onSubmit={(e) => { e.preventDefault(); setError(''); setConfirming(true) }} className="space-y-4">
           <div className="flex items-center gap-3 rounded-2xl bg-surface-2 p-4 text-sm">
             <Avatar name={owner.name} />
             <div className="min-w-0"><p className="truncate font-semibold text-fg">{owner.name}</p><p className="text-muted">{owner.document} · {owner.bank}</p></div>
@@ -154,6 +157,20 @@ function SendPix({ accountId }: { accountId: string }) {
           </div>
         </form>
       )}
+      <MoneyActionConfirmation
+        open={confirming}
+        title="Confirmar Pix"
+        details={[
+          { label: 'Tipo', value: 'Transferência Pix' },
+          { label: 'Valor', value: amount ? formatBRL(amount) : '—' },
+          { label: 'Destino', value: owner?.name ?? '—' },
+          { label: 'Banco', value: owner?.bank ?? '—' },
+        ]}
+        pending={send.isPending}
+        error={error}
+        onCancel={() => setConfirming(false)}
+        onConfirm={async () => { setError(''); await send.mutateAsync() }}
+      />
     </Panel>
   )
 }
@@ -211,6 +228,7 @@ function PayQR({ accountId }: { accountId: string }) {
   const [amount, setAmount] = useState<string | null>(null)
   const [done, setDone] = useState<PixTransfer | null>(null)
   const [error, setError] = useState('')
+  const [confirming, setConfirming] = useState(false)
   const [idem] = useState(newIdempotencyKey)
   const decode = useMutation({
     mutationFn: () => api<Decoded>('POST', '/v1/pix/qr-codes/decode', { body: { payload: payload.trim() } }),
@@ -218,8 +236,8 @@ function PayQR({ accountId }: { accountId: string }) {
     onError: (e) => setError(errorMessage(e)),
   })
   const pay = useMutation({
-    mutationFn: () => api<PixTransfer>('POST', `/v1/accounts/${accountId}/pix/qr-payments`, {
-      body: { payload: payload.trim(), amount: decoded?.amount ? undefined : amount }, idempotent: idem }),
+    mutationFn: () => withMinDuration(api<PixTransfer>('POST', `/v1/accounts/${accountId}/pix/qr-payments`, {
+      body: { payload: payload.trim(), amount: decoded?.amount ? undefined : amount }, idempotent: idem })),
     onSuccess: (t) => { setDone(t); qc.invalidateQueries({ queryKey: ['balance'] }) },
     onError: (e) => setError(errorMessage(e)),
   })
@@ -245,9 +263,23 @@ function PayQR({ accountId }: { accountId: string }) {
           </div>
           {!decoded.amount && <MoneyField label="Valor" onValue={setAmount} />}
           <Alert>{error}</Alert>
-          <Button loading={pay.isPending} disabled={!decoded.amount && !amount} onClick={() => pay.mutate()}>Pagar</Button>
+          <Button disabled={!decoded.amount && !amount} onClick={() => { setError(''); setConfirming(true) }}>Pagar</Button>
         </div>
       )}
+      <MoneyActionConfirmation
+        open={confirming}
+        title="Confirmar pagamento Pix"
+        details={[
+          { label: 'Tipo', value: 'Pagamento por QR Code' },
+          { label: 'Valor', value: formatBRL(decoded?.amount ?? amount ?? undefined) },
+          { label: 'Destino', value: decoded?.receiver.name ?? '—' },
+          { label: 'Banco', value: decoded?.receiver.bank ?? '—' },
+        ]}
+        pending={pay.isPending}
+        error={error}
+        onCancel={() => setConfirming(false)}
+        onConfirm={async () => { setError(''); await pay.mutateAsync() }}
+      />
     </Panel>
   )
 }
@@ -308,12 +340,13 @@ function History({ accountId }: { accountId: string }) {
   const [refunding, setRefunding] = useState<PixTransfer | null>(null)
   const [amount, setAmount] = useState<string | null>(null)
   const [error, setError] = useState('')
+  const [confirming, setConfirming] = useState(false)
   const list = useQuery({
     queryKey: ['pix', accountId, 'transfers', direction],
     queryFn: async () => (await api<{ transfers: PixTransfer[] }>('GET', `/v1/accounts/${accountId}/pix/transfers?direction=${direction}`)).transfers,
   })
   const refund = useMutation({
-    mutationFn: () => api('POST', `/v1/accounts/${accountId}/pix/transfers/${refunding!.id}/refunds`, { body: { amount, reason: 'Devolução solicitada' }, idempotent: true }),
+    mutationFn: () => withMinDuration(api('POST', `/v1/accounts/${accountId}/pix/transfers/${refunding!.id}/refunds`, { body: { amount, reason: 'Devolução solicitada' }, idempotent: true })),
     onSuccess: () => { setRefunding(null); qc.invalidateQueries({ queryKey: ['pix'] }); qc.invalidateQueries({ queryKey: ['balance'] }) },
     onError: (e) => setError(errorMessage(e)),
   })
@@ -341,13 +374,26 @@ function History({ accountId }: { accountId: string }) {
         </ul>
       )}
       <Modal open={!!refunding} onClose={() => setRefunding(null)} title="Devolver Pix">
-        <form onSubmit={(e) => { e.preventDefault(); refund.mutate() }} className="space-y-4">
+        <form onSubmit={(e) => { e.preventDefault(); setError(''); setConfirming(true) }} className="space-y-4">
           <p className="text-sm text-fg-2">Para {refunding?.counterparty.name}, até {formatBRL(refunding?.amount)}.</p>
           <MoneyField label="Valor a devolver" onValue={setAmount} />
           <Alert>{error}</Alert>
-          <Button type="submit" loading={refund.isPending} disabled={!amount}>Devolver</Button>
+          <Button type="submit" disabled={!amount}>Continuar</Button>
         </form>
       </Modal>
+      <MoneyActionConfirmation
+        open={confirming}
+        title="Confirmar devolução do Pix"
+        details={[
+          { label: 'Tipo', value: 'Devolução Pix' },
+          { label: 'Valor', value: amount ? formatBRL(amount) : '—' },
+          { label: 'Destino', value: refunding?.counterparty.name ?? '—' },
+        ]}
+        pending={refund.isPending}
+        error={error}
+        onCancel={() => setConfirming(false)}
+        onConfirm={async () => { setError(''); await refund.mutateAsync() }}
+      />
     </Panel>
   )
 }

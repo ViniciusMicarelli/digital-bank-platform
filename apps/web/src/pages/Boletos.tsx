@@ -3,9 +3,11 @@ import { Barcode, Check, ReceiptText } from 'lucide-react'
 import { useState } from 'react'
 import { useAccount } from '../app/queries'
 import { MoneyField } from '../components/MoneyField'
+import { MoneyActionConfirmation } from '../components/MoneyActionConfirmation'
 import { Alert, Amount, Badge, Button, Empty, Field, Loading, PageTitle, Panel, Sandbox, Select } from '../components/ui'
 import { dateBR } from '../lib/format'
 import { api, newIdempotencyKey } from '../lib/api'
+import { withMinDuration } from '../lib/actionTiming'
 import { errorMessage, addBRL, formatBRL, type BoletoPayment, type BoletoQuote } from '@bank/core'
 
 const statusLabel: Record<string, [string, 'green' | 'amber' | 'red' | 'slate' | 'brand']> = {
@@ -25,6 +27,9 @@ export function BoletosPage() {
   const [error, setError] = useState('')
   const [done, setDone] = useState<BoletoPayment | null>(null)
   const [idem, setIdem] = useState(newIdempotencyKey)
+  const [confirming, setConfirming] = useState(false)
+  const [canceling, setCanceling] = useState<BoletoPayment | null>(null)
+  const [cancelError, setCancelError] = useState('')
   const base = `/v1/accounts/${account?.id}/boleto-payments`
   const payments = useQuery({
     queryKey: ['boletos', account?.id],
@@ -37,13 +42,13 @@ export function BoletosPage() {
     onError: (e) => { setQuote(null); setError(errorMessage(e)) },
   })
   const pay = useMutation({
-    mutationFn: () => api<BoletoPayment>('POST', base, {
+    mutationFn: () => withMinDuration(api<BoletoPayment>('POST', base, {
       body: { line: quote!.line, amount: quote!.nominal.amount === '0.00' ? amount : undefined, scheduled_for: date === todaySP() ? undefined : date },
-      idempotent: idem }),
+      idempotent: idem })),
     onSuccess: (p) => { setDone(p); for (const k of ['boletos', 'balance', 'statement']) qc.invalidateQueries({ queryKey: [k] }) },
     onError: (e) => setError(errorMessage(e)),
   })
-  const cancel = useMutation({ mutationFn: (id: string) => api('DELETE', `${base}/${id}`), onSuccess: () => qc.invalidateQueries({ queryKey: ['boletos'] }) })
+  const cancel = useMutation({ mutationFn: (id: string) => withMinDuration(api('DELETE', `${base}/${id}`)), onSuccess: () => { setCanceling(null); setCancelError(''); qc.invalidateQueries({ queryKey: ['boletos'] }) }, onError: (e) => setCancelError(errorMessage(e)) })
   const reset = () => { setQuote(null); setLine(''); setDone(null); setError(''); setIdem(newIdempotencyKey()) }
 
   const [sb, setSb] = useState({ amount: null as string | null, due: todaySP(), behavior: '' })
@@ -90,7 +95,7 @@ export function BoletosPage() {
               hint={date === todaySP() ? 'Pago agora.' : 'Agendado: pago nesse dia, com o saldo de então.'} />
             <Alert>{error}</Alert>
             <div className="flex gap-2">
-              <Button loading={pay.isPending} onClick={() => pay.mutate()}>{date === todaySP() ? 'Pagar agora' : 'Agendar'}</Button>
+              <Button onClick={() => { setError(''); setConfirming(true) }}>{date === todaySP() ? 'Pagar agora' : 'Agendar'}</Button>
               <Button variant="ghost" onClick={reset}>Voltar</Button>
             </div>
           </div>
@@ -108,12 +113,40 @@ export function BoletosPage() {
                 </div>
                 <Badge tone={(statusLabel[p.status] ?? [p.status, 'slate'])[1]}>{(statusLabel[p.status] ?? [p.status])[0]}</Badge>
                 <Amount value={p.amount} className="w-24 text-right text-sm" />
-                {p.status === 'SCHEDULED' && <Button variant="ghost" onClick={() => cancel.mutate(p.id)}>Cancelar</Button>}
+                {p.status === 'SCHEDULED' && <Button variant="ghost" onClick={() => { setCancelError(''); setCanceling(p) }}>Cancelar</Button>}
               </li>
             ))}
           </ul>
         )}
       </Panel>
+
+      <MoneyActionConfirmation
+        open={confirming}
+        title={date === todaySP() ? 'Confirmar pagamento' : 'Confirmar agendamento'}
+        details={[
+          { label: 'Tipo', value: date === todaySP() ? 'Pagamento de boleto' : 'Agendamento de boleto' },
+          { label: 'Valor', value: quote ? formatBRL(quote.nominal.amount === '0.00' ? amount ?? undefined : quote.total) : '—' },
+          { label: 'Destino', value: quote?.payee.name ?? '—' },
+          { label: 'Data', value: dateBR(date) },
+        ]}
+        pending={pay.isPending}
+        error={error}
+        onCancel={() => setConfirming(false)}
+        onConfirm={async () => { setError(''); await pay.mutateAsync() }}
+      />
+      <MoneyActionConfirmation
+        open={!!canceling}
+        title="Confirmar cancelamento do agendamento"
+        details={[
+          { label: 'Tipo', value: 'Cancelar pagamento agendado' },
+          { label: 'Valor', value: canceling ? formatBRL(canceling.amount) : '—' },
+          { label: 'Destino', value: canceling?.payee.name ?? '—' },
+        ]}
+        pending={cancel.isPending}
+        error={cancelError}
+        onCancel={() => setCanceling(null)}
+        onConfirm={async () => { setCancelError(''); await cancel.mutateAsync(canceling!.id) }}
+      />
 
       <Sandbox>
         <form onSubmit={(e) => { e.preventDefault(); issue.mutate() }} className="grid gap-3 sm:grid-cols-4 sm:items-end">

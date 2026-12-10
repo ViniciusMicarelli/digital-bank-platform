@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { fund, onboard, PASSWORD, shot } from './helpers'
+import { confirmMoneyAction, fund, onboard, PASSWORD, shot } from './helpers'
 
 test('onboarding, Pix in and out with live notifications', async ({ page }) => {
   await onboard(page)
@@ -17,6 +17,20 @@ test('onboarding, Pix in and out with live notifications', async ({ page }) => {
   await page.getByLabel('Valor').fill('120,50')
   await shot(page, '02-pix-send')
   await page.getByRole('button', { name: /^Enviar R\$ 120,50/ }).click()
+  const confirmDialog = page.getByRole('dialog', { name: 'Confirmar Pix' })
+  await expect(confirmDialog.getByRole('button', { name: 'Cancelar' })).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(confirmDialog.getByRole('button', { name: 'Confirmar', exact: true })).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(confirmDialog.getByRole('button', { name: 'Fechar' })).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(confirmDialog.getByRole('button', { name: 'Cancelar' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(confirmDialog).toBeHidden()
+  await page.getByRole('button', { name: /^Enviar R\$ 120,50/ }).click()
+  const confirmationShot = process.env.ACTION_CONFIRMATION_SHOT
+  if (confirmationShot) await page.screenshot({ path: confirmationShot, fullPage: true })
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirmar', exact: true }).click()
   await expect(page.getByText('Pix enviado').first()).toBeVisible()
 
   await page.goto('/')
@@ -52,8 +66,8 @@ test('refusals are explained', async ({ page }) => {
   await page.getByLabel('Chave Pix').fill('maria@outrobanco.com.br')
   await page.getByRole('button', { name: 'Continuar' }).click()
   await page.getByLabel('Valor').fill('10')
-  await page.getByRole('button', { name: /^Enviar/ }).click()
-  await expect(page.getByRole('alert')).toHaveText('Saldo insuficiente.')
+  await confirmMoneyAction(page, /^Enviar/)
+  await expect(page.getByRole('dialog').getByRole('alert')).toHaveText('Saldo insuficiente.')
 })
 
 test('cards: step-up to reveal, purchase, wallet', async ({ page }) => {
@@ -68,7 +82,7 @@ test('cards: step-up to reveal, purchase, wallet', async ({ page }) => {
   await expect(page.getByText('CVV')).toBeVisible()
 
   await page.getByLabel('Simular compra de').fill('42')
-  await page.getByRole('button', { name: 'Passar o cartão' }).click()
+  await confirmMoneyAction(page, 'Passar o cartão')
   await expect(page.getByText(/Aprovada: R\$ 42,00/)).toBeVisible()
   await expect(page.getByText('Compra aprovada').first()).toBeVisible() // live notification
 
@@ -100,7 +114,7 @@ test('credit invoice and boleto', async ({ page }) => {
   await page.getByRole('button', { name: 'Gerar e consultar' }).click()
   await expect(page.getByText('CIA PAULISTA DE ENERGIA')).toBeVisible()
   await shot(page, '07-boleto-quote')
-  await page.getByRole('button', { name: 'Pagar agora' }).click()
+  await confirmMoneyAction(page, 'Pagar agora')
   await expect(page.getByText('Boleto pago').first()).toBeVisible()
 
   await page.goto('/notificacoes')
@@ -121,13 +135,13 @@ test('savings box: create, save, withdraw, yield, monthly deposit, close', async
   await expect(page.getByRole('heading', { name: 'Viagem' })).toBeVisible()
 
   await page.getByLabel('Quanto guardar').fill('200')
-  await page.getByRole('button', { name: 'Guardar', exact: true }).click()
+  await confirmMoneyAction(page, 'Guardar')
   await expect(page.getByText('R$ 200,00 guardados.')).toBeVisible()
   await expect(page.getByText('20% de R$ 1.000,00')).toBeVisible()
 
   await page.getByRole('tab', { name: 'Resgatar' }).click()
   await page.getByLabel('Quanto resgatar').fill('50')
-  await page.getByRole('button', { name: 'Resgatar', exact: true }).click()
+  await confirmMoneyAction(page, 'Resgatar')
   await expect(page.getByText('R$ 50,00 voltaram para a conta.')).toBeVisible()
 
   await page.getByRole('button', { name: 'Simular 30 dias de rendimento' }).click()
@@ -135,6 +149,7 @@ test('savings box: create, save, withdraw, yield, monthly deposit, close', async
 
   // Round-ups of debit purchases go into this box.
   await page.getByRole('switch', { name: 'Arredondar compras no débito' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirmar', exact: true }).click()
   await expect(page.getByRole('switch', { name: 'Arredondar compras no débito' })).toHaveAttribute('aria-checked', 'true')
   await expect(page.getByText('Recebe os arredondamentos')).toBeVisible()
 
@@ -142,15 +157,14 @@ test('savings box: create, save, withdraw, yield, monthly deposit, close', async
   await page.getByRole('button', { name: 'Programar depósito mensal' }).click()
   await page.getByLabel('Quanto por mês').fill('100')
   await page.getByLabel('Todo dia').selectOption('10')
-  await page.getByRole('button', { name: 'Programar', exact: true }).click()
+  await confirmMoneyAction(page, 'Programar', 'Programar depósito')
   await expect(page.getByText('todo dia 10, da conta para a caixinha.')).toBeVisible()
   await expect(page.getByText('Guardado', { exact: true })).toHaveCount(1)
-  await page.getByRole('button', { name: 'Fazer o depósito programado agora' }).click()
+  await confirmMoneyAction(page, 'Fazer o depósito programado agora')
   await expect(page.getByRole('heading', { name: 'Depósito programado', exact: true })).toBeVisible()
   await shot(page, '13-savings')
 
-  await page.getByRole('button', { name: 'Encerrar caixinha' }).click()
-  await page.getByRole('button', { name: 'Encerrar e resgatar tudo' }).click()
+  await confirmMoneyAction(page, 'Encerrar caixinha', 'Encerrar e resgatar tudo')
   await expect(page.getByRole('button', { name: 'Criar minha primeira caixinha' })).toBeVisible()
 })
 
@@ -166,7 +180,7 @@ test('credit purchase in installments', async ({ page }) => {
   await page.getByLabel('Loja', { exact: true }).fill('LOJA DE TV')
   await page.getByLabel('Função').selectOption('CREDIT')
   await page.getByLabel('Parcelas').selectOption('6')
-  await page.getByRole('button', { name: 'Passar o cartão' }).click()
+  await confirmMoneyAction(page, 'Passar o cartão')
   await page.getByLabel('Senha').fill(PASSWORD)
   await page.getByRole('button', { name: 'Confirmar' }).click()
   await expect(page.getByText(/Aprovada: R\$ 600,00/)).toBeVisible()
@@ -186,7 +200,7 @@ test('spending by category', async ({ page }) => {
   await page.getByRole('button', { name: 'Criar cartão virtual' }).click()
   await page.getByLabel('Simular compra de').fill('80')
   await page.getByLabel('Loja', { exact: true }).fill('PADARIA DO BAIRRO')
-  await page.getByRole('button', { name: 'Passar o cartão' }).click()
+  await confirmMoneyAction(page, 'Passar o cartão')
   await page.getByLabel('Senha').fill(PASSWORD)
   await page.getByRole('button', { name: 'Confirmar' }).click()
   await expect(page.getByText(/Aprovada: R\$ 80,00/)).toBeVisible()
@@ -217,7 +231,7 @@ test('split a closed invoice', async ({ page }) => {
   await page.getByRole('button', { name: 'Criar cartão virtual' }).click()
   await page.getByLabel('Simular compra de').fill('300')
   await page.getByLabel('Função').selectOption('CREDIT')
-  await page.getByRole('button', { name: 'Passar o cartão' }).click()
+  await confirmMoneyAction(page, 'Passar o cartão')
   await page.getByLabel('Senha').fill(PASSWORD)
   await page.getByRole('button', { name: 'Confirmar' }).click()
   await expect(page.getByText(/Aprovada: R\$ 300,00/)).toBeVisible()
@@ -230,7 +244,7 @@ test('split a closed invoice', async ({ page }) => {
   await page.getByRole('radio', { name: /^3x de/ }).click()
   await expect(page.getByText(/CET de/)).toBeVisible()
   await shot(page, '16-invoice-plan')
-  await page.getByRole('button', { name: 'Parcelar em 3x' }).click()
+  await confirmMoneyAction(page, 'Parcelar em 3x')
   await expect(page.getByText('Fatura a pagar')).toHaveCount(0)
   await expect(page.getByText('Parcelamento da fatura')).toBeVisible()
 })
@@ -275,7 +289,7 @@ test('pix contacts: recent, favorite, send again', async ({ page }) => {
   await page.getByRole('button', { name: 'Salvar' }).click()
   await expect(page.getByRole('button', { name: 'Remover dos favoritos' })).toBeVisible()
   await page.getByLabel('Valor').fill('10')
-  await page.getByRole('button', { name: /^Enviar/ }).click()
+  await confirmMoneyAction(page, /^Enviar/)
   await page.getByRole('button', { name: 'Novo Pix' }).click()
 
   // One tap on the contact fills the key and looks it up.
@@ -293,7 +307,7 @@ test('temporary card: single use', async ({ page }) => {
   await expect(page.getByText('Uso único: será cancelado', { exact: false })).toBeVisible()
   await page.getByLabel('Simular compra de').fill('25')
   await page.getByLabel('Loja', { exact: true }).fill('SITE DESCONHECIDO')
-  await page.getByRole('button', { name: 'Passar o cartão' }).click()
+  await confirmMoneyAction(page, 'Passar o cartão')
   await page.getByLabel('Senha').fill(PASSWORD)
   await page.getByRole('button', { name: 'Confirmar' }).click()
   await expect(page.getByText(/Aprovada: R\$ 25,00/)).toBeVisible()
@@ -332,7 +346,7 @@ test('close the account', async ({ page }) => {
   await page.getByLabel('Chave Pix').fill('maria@outrobanco.com.br')
   await page.getByRole('button', { name: 'Continuar' }).click()
   await page.getByLabel('Valor').fill('50,00')
-  await page.getByRole('button', { name: /^Enviar R\$ 50,00/ }).click()
+  await confirmMoneyAction(page, /^Enviar R\$ 50,00/)
   await expect(page.getByText('Pix enviado').first()).toBeVisible()
 
   await expect(async () => {
@@ -356,7 +370,7 @@ test('annual income report', async ({ page }) => {
   await page.getByRole('dialog').getByLabel('Nome').fill('Reserva')
   await page.getByRole('dialog').getByRole('button', { name: 'Criar caixinha' }).click()
   await page.getByLabel('Quanto guardar').fill('100')
-  await page.getByRole('button', { name: 'Guardar', exact: true }).click()
+  await confirmMoneyAction(page, 'Guardar')
   await page.getByRole('button', { name: 'Simular 30 dias de rendimento' }).click()
   await expect(page.getByText('Rendimento').first()).toBeVisible()
 
@@ -382,7 +396,7 @@ test('card monthly limit', async ({ page }) => {
 
   await page.getByLabel('Simular compra de').fill('60')
   await page.getByLabel('Loja', { exact: true }).fill('STREAMING')
-  await page.getByRole('button', { name: 'Passar o cartão' }).click()
+  await confirmMoneyAction(page, 'Passar o cartão')
   await page.getByLabel('Senha').fill(PASSWORD)
   await page.getByRole('button', { name: 'Confirmar' }).click()
   await expect(page.getByText('Recusada (código 61): passou do limite mensal do cartão.')).toBeVisible()

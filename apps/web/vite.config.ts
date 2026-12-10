@@ -29,7 +29,7 @@ export default defineConfig(({ mode }) => {
     test: {
       environment: 'jsdom',
       setupFiles: ['./src/test/setup.ts'],
-      include: ['src/**/*.test.ts', '../../packages/ts-core/src/**/*.test.ts'],
+      include: ['src/**/*.test.ts', 'src/**/*.test.tsx', '../../packages/ts-core/src/**/*.test.ts'],
     },
   }
 })
