@@ -1,4 +1,4 @@
-import { createSubmissionKey, errorMessage, formatBRL, savingsMovementLabel, type SavingsBox, type SavingsSummary } from '@bank/core'
+import { createSubmissionKey, errorMessage, formatBRL, reconcileDefinitiveFailure, savingsMovementLabel, type SavingsBox, type SavingsSummary } from '@bank/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowDownLeft, ArrowUpRight, CalendarClock, PiggyBank, Plus, Sparkles, X } from 'lucide-react-native'
 import { useRef, useState } from 'react'
@@ -90,7 +90,7 @@ function BoxDetail({ base, accountId, id, onClosed }: { base: string; accountId:
   const closeKey = useRef(createSubmissionKey()).current
   const scheduleKey = useRef(createSubmissionKey()).current
   const detail = useQuery({ queryKey: ['savings', accountId, id], queryFn: () => api<SavingsBox>('GET', `${base}/${id}`) })
-  const refresh = () => { for (const k of ['savings', 'balance', 'statement']) qc.invalidateQueries({ queryKey: [k] }) }
+  const refresh = () => Promise.all(['savings', 'balance', 'statement'].map((k) => qc.invalidateQueries({ queryKey: [k] })))
   const fail = (e: unknown) => setMessage({ tone: 'red', text: errorMessage(e) })
   const move = useMutation({
     mutationFn: (key: string) => api('POST', `${base}/${id}/${tab === 'in' ? 'deposits' : 'withdrawals'}`, { body: { amount }, idempotent: key }),
@@ -102,7 +102,10 @@ function BoxDetail({ base, accountId, id, onClosed }: { base: string; accountId:
   const runSchedule = useMutation({
     mutationFn: (key: string) => api('POST', `/v1/sandbox/accounts/${accountId}/savings/${id}/schedule/run`, { idempotent: key }),
     onSuccess: () => { scheduleKey.reset(); refresh() },
-    onError: fail,
+    onError: async (e) => {
+      fail(e)
+      await reconcileDefinitiveFailure(e, () => scheduleKey.reset(), refresh)
+    },
   })
   const simulate = useMutation({ mutationFn: () => api('POST', `/v1/sandbox/accounts/${accountId}/savings/${id}/yield`, { body: { days: 30 } }), onSuccess: refresh, onError: fail })
   const b = detail.data
