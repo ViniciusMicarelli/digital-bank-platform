@@ -100,13 +100,20 @@ func TestSavingsBoxes(t *testing.T) {
 		t.Fatalf("schedule: %d %v", status, sched)
 	}
 	run := "/v1/sandbox/accounts/" + acc["id"].(string) + "/savings/" + box["id"].(string) + "/schedule/run"
-	status, r := ana.call("POST", run, nil, nil)
+	runKey := idem()
+	status, r := ana.call("POST", run, nil, runKey)
 	if after := r["box"].(map[string]any); status != 200 || amountOf(after["balance"]) != "703.24" ||
 		after["schedule"].(map[string]any)["next_run"] == sc["next_run"] || available() != "350.00" {
 		t.Fatalf("scheduled run: %d %v", status, r)
 	}
+	status, replay := ana.call("POST", run, nil, runKey)
+	if after := replay["box"].(map[string]any); status != 200 || replay["movement"].(map[string]any)["id"] != r["movement"].(map[string]any)["id"] ||
+		amountOf(after["balance"]) != "703.24" || after["schedule"].(map[string]any)["next_run"] != r["box"].(map[string]any)["schedule"].(map[string]any)["next_run"] || available() != "350.00" {
+		t.Fatalf("scheduled replay: %d %v", status, replay)
+	}
 	ana.call("PUT", boxBase+"/schedule", map[string]any{"amount": "400.00", "day": 1}, nil)
-	status, r = ana.call("POST", run, nil, nil)
+	runKey = idem()
+	status, r = ana.call("POST", run, nil, runKey)
 	if status != 422 || errCode(r) != "INSUFFICIENT_FUNDS" ||
 		r["box"].(map[string]any)["schedule"].(map[string]any)["last_failure"] != "INSUFFICIENT_FUNDS" {
 		t.Fatalf("run without the money: %d %v", status, r)
@@ -114,7 +121,7 @@ func TestSavingsBoxes(t *testing.T) {
 	if status, b := ana.call("DELETE", boxBase+"/schedule", nil, nil); status != 200 || b["schedule"] != nil {
 		t.Fatalf("remove the schedule: %d %v", status, b)
 	}
-	if status, body := ana.call("POST", run, nil, nil); status != 422 || errCode(body) != "NO_SCHEDULE" {
+	if status, body := ana.call("POST", run, nil, idem()); status != 422 || errCode(body) != "NO_SCHEDULE" {
 		t.Fatalf("run without a schedule: %d %v", status, body)
 	}
 

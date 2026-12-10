@@ -8,6 +8,7 @@ import { MoneyActionConfirmation } from '../components/MoneyActionConfirmation'
 import { Alert, Button, Empty, Field, IconTile, Loading, Modal, PageTitle, Panel, Sandbox, Select, Stat, Tabs, Toggle } from '../components/ui'
 import { api } from '../lib/api'
 import { createSubmissionKey } from '../lib/idempotency'
+import { reconcileScheduleRunFailure } from '../lib/scheduleRunRecovery'
 import { withMinDuration } from '../lib/actionTiming'
 import { cx, dateBR, dateTimeBR } from '../lib/format'
 
@@ -167,7 +168,7 @@ function BoxDetail({ base, accountId, id, onClosed }: { base: string; accountId:
   const moveKey = useRef(createSubmissionKey()).current
   const scheduleKey = useRef(createSubmissionKey()).current
   const detail = useQuery({ queryKey: ['savings', accountId, id], queryFn: () => api<SavingsBox>('GET', `${base}/${id}`) })
-  const refresh = () => { for (const k of ['savings', 'balance', 'statement']) qc.invalidateQueries({ queryKey: [k] }) }
+  const refresh = () => Promise.all(['savings', 'balance', 'statement'].map((k) => qc.invalidateQueries({ queryKey: [k] }))).then(() => undefined)
   const move = useMutation({
     mutationFn: (idempotent: string) => withMinDuration(api<{ movement: SavingsMovement }>('POST', `${base}/${id}/${tab === 'in' ? 'deposits' : 'withdrawals'}`, { body: { amount }, idempotent })),
     onSuccess: () => {
@@ -190,7 +191,10 @@ function BoxDetail({ base, accountId, id, onClosed }: { base: string; accountId:
   const runSchedule = useMutation({
     mutationFn: (idempotent: string) => withMinDuration(api('POST', `/v1/sandbox/accounts/${accountId}/savings/${id}/schedule/run`, { idempotent })),
     onSuccess: () => { scheduleKey.reset(); refresh() },
-    onError: (e) => setMessage({ tone: 'red', text: errorMessage(e) }),
+    onError: async (e) => {
+      setMessage({ tone: 'red', text: errorMessage(e) })
+      await reconcileScheduleRunFailure(e, () => scheduleKey.reset(), refresh)
+    },
   })
   const simulate = useMutation({
     mutationFn: () => api('POST', `/v1/sandbox/accounts/${accountId}/savings/${id}/yield`, { body: { days: 30 } }),
