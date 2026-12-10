@@ -1,13 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useAccount } from '../app/queries'
 import { MoneyField } from '../components/MoneyField'
+import { MoneyActionConfirmation } from '../components/MoneyActionConfirmation'
 import { useStepUp } from '../components/StepUp'
 import { Eye, EyeOff, Globe, Lock, LockOpen, Nfc, Pause, Play, Plus, Receipt, ShieldAlert, ShoppingCart, Smartphone, Timer, Trash2, Wifi } from 'lucide-react'
 import { BankCard } from '../components/BankCard'
 import { Alert, Badge, Button, Empty, Field, IconButton, IconTile, Loading, Modal, PageTitle, Panel, Sandbox, Select, Toggle } from '../components/ui'
 import { cx, dateTimeBR } from '../lib/format'
 import { api } from '../lib/api'
+import { createSubmissionKey } from '../lib/idempotency'
+import { withMinDuration } from '../lib/actionTiming'
 import { declineReasonText, disputeReasons, errorMessage, formatBRL, type Card, type CardDetails, type CardPurchase, type CardToken, type DisputeReason } from '@bank/core'
 
 const wallets: Record<string, string> = { APPLE_PAY: 'Apple Pay', GOOGLE_PAY: 'Google Pay', SAMSUNG_PAY: 'Samsung Pay', MERCHANT: 'Loja' }
@@ -126,15 +129,20 @@ function SimulatePurchase({ card, reveal }: { card: Card; reveal: () => Promise<
   const [installments, setInstallments] = useState('1')
   const [country, setCountry] = useState('BR')
   const [result, setResult] = useState('')
+  const [confirming, setConfirming] = useState(false)
+  const submissionKey = useRef(createSubmissionKey()).current
   const buy = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (idempotent: string) => {
       const d = await reveal()
-      const auth = await api<{ id: string; status: string; response_code: string; reason: string }>('POST', '/v1/sandbox/card-network/authorizations', {
-        body: { pan: d.pan, expiry_month: d.expiry_month, expiry_year: d.expiry_year, cvv: d.cvv, amount, merchant_name: merchant, mcc: '5462', country, channel: 'ONLINE', function: fn, installments: fn === 'CREDIT' ? Number(installments) : 1 } })
-      if (auth.status === 'APPROVED') await api('POST', `/v1/sandbox/card-network/authorizations/${auth.id}/clear`, { body: {} })
-      return auth
+      return withMinDuration((async () => {
+        const auth = await api<{ id: string; status: string; response_code: string; reason: string }>('POST', '/v1/sandbox/card-network/authorizations', {
+          body: { pan: d.pan, expiry_month: d.expiry_month, expiry_year: d.expiry_year, cvv: d.cvv, amount, merchant_name: merchant, mcc: '5462', country, channel: 'ONLINE', function: fn, installments: fn === 'CREDIT' ? Number(installments) : 1, network_reference: idempotent }, idempotent })
+        if (auth.status === 'APPROVED') await api('POST', `/v1/sandbox/card-network/authorizations/${auth.id}/clear`, { body: {} })
+        return auth
+      })())
     },
     onSuccess: (a) => {
+      submissionKey.reset()
       setResult(a.status === 'APPROVED' ? `Aprovada: ${formatBRL(amount!)} em ${merchant}.` : `Recusada (código ${a.response_code}): ${declineReasonText(a.reason)}.`)
       qc.invalidateQueries({ queryKey: ['balance'] })
       qc.invalidateQueries({ queryKey: ['purchases', card.id] })
@@ -145,7 +153,7 @@ function SimulatePurchase({ card, reveal }: { card: Card; reveal: () => Promise<
   if (card.status !== 'ACTIVE' && !result) return null
   return (
     <Sandbox>
-      <form onSubmit={(e) => { e.preventDefault(); buy.mutate() }} className="grid gap-3 sm:grid-cols-2">
+      <form onSubmit={(e) => { e.preventDefault(); setResult(''); setConfirming(true) }} className="grid gap-3 sm:grid-cols-2">
         <MoneyField label="Simular compra de" onValue={setAmount} />
         <Field label="Loja" value={merchant} onChange={(e) => setMerchant(e.target.value.toUpperCase())} />
         <Select label="Função" value={fn} onChange={(e) => setFn(e.target.value)}><option value="DEBIT">Débito</option><option value="CREDIT">Crédito</option></Select>
@@ -155,9 +163,23 @@ function SimulatePurchase({ card, reveal }: { card: Card; reveal: () => Promise<
             {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n === 1 ? 'À vista' : `${n}x sem juros`}</option>)}
           </Select>
         )}
-        <div className="sm:col-span-2"><Button type="submit" icon={ShoppingCart} loading={buy.isPending} disabled={!amount}>Passar o cartão</Button></div>
+        <div className="sm:col-span-2"><Button type="submit" icon={ShoppingCart} disabled={!amount}>Passar o cartão</Button></div>
       </form>
       {result && <p className="mt-3 text-sm font-medium text-warning">{result}</p>}
+      <MoneyActionConfirmation
+        open={confirming}
+        title="Confirmar compra no cartão"
+        details={[
+          { label: 'Tipo', value: fn === 'DEBIT' ? 'Compra no débito' : 'Compra no crédito' },
+          { label: 'Valor', value: amount ? formatBRL(amount) : '—' },
+          { label: 'Destino', value: merchant },
+          { label: 'Parcelas', value: fn === 'CREDIT' ? `${installments}x` : 'À vista' },
+        ]}
+        pending={buy.isPending}
+        error={buy.isError ? result : undefined}
+        onCancel={() => setConfirming(false)}
+        onConfirm={async () => { setResult(''); await buy.mutateAsync(submissionKey.forSubmission(JSON.stringify([card.id, amount, merchant, fn, installments, country]))) }}
+      />
     </Sandbox>
   )
 }

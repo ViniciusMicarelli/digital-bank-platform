@@ -189,6 +189,9 @@ message SetScheduleResponse {
 
 message RunScheduleRequest {
   string box_id = 1;
+  // Scoped idempotency key for sandbox runs, so an HTTP retry replays the
+  // original monthly deposit instead of advancing to another month.
+  string idempotency_key = 2;
 }
 
 message RunScheduleResponse {

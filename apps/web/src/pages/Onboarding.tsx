@@ -1,14 +1,17 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { keys, useAccounts, useProfile } from '../app/queries'
 import { Check, IdCard, Landmark, LogOut, ScanFace, ShieldCheck } from 'lucide-react'
 import { Brand } from '../components/Brand'
 import { ThemeSwitch } from '../components/ThemeSwitch'
+import { MoneyActionConfirmation } from '../components/MoneyActionConfirmation'
 import { useReveal } from '../lib/motion'
 import { Alert, Badge, Button, Field, Loading, Panel, Sandbox, Select } from '../components/ui'
 import { cx } from '../lib/format'
 import { api, logout } from '../lib/api'
+import { createSubmissionKey } from '../lib/idempotency'
+import { withMinDuration } from '../lib/actionTiming'
 import { errorMessage, type Profile } from '@bank/core'
 import { maskCPF } from '../lib/format'
 
@@ -100,7 +103,9 @@ export function OnboardingPage() {
   const profile = useProfile()
   const accounts = useAccounts()
   const [editing, setEditing] = useState(false)
+  const [confirmingOpen, setConfirmingOpen] = useState(false)
   const [error, setError] = useState('')
+  const openKey = useRef(createSubmissionKey()).current
   const refresh = () => qc.invalidateQueries({ queryKey: keys.profile })
   const scope = useReveal<HTMLElement>([profile.data?.kyc_status])
 
@@ -110,8 +115,9 @@ export function OnboardingPage() {
     onSuccess: refresh,
   })
   const open = useMutation({
-    mutationFn: () => api('POST', '/v1/accounts', { body: {}, idempotent: true }),
+    mutationFn: (idempotent: string) => withMinDuration(api('POST', '/v1/accounts', { body: {}, idempotent })),
     onSuccess: async () => {
+      openKey.reset()
       await qc.invalidateQueries({ queryKey: keys.accounts })
       nav('/')
     },
@@ -180,10 +186,23 @@ export function OnboardingPage() {
           <Panel title={<span className="flex items-center gap-2">Identidade verificada <Badge tone="green"><Check className="size-3" /> Aprovado</Badge></span>}>
             <p className="mb-5 text-sm text-fg-2">Tudo certo, {p!.full_name.split(' ')[0]}. Sua conta corrente será aberta com o nome e o CPF verificados.</p>
             <Alert>{error}</Alert>
-            <Button size="lg" loading={open.isPending} onClick={() => open.mutate()} className="w-full">Abrir minha conta</Button>
+            <Button size="lg" onClick={() => { setError(''); setConfirmingOpen(true) }} className="w-full">Abrir minha conta</Button>
           </Panel>
         )}
       </main>
+      <MoneyActionConfirmation
+        open={confirmingOpen}
+        title="Confirmar abertura da conta"
+        details={[
+          { label: 'Tipo', value: 'Abertura de conta corrente' },
+          { label: 'Titular', value: p?.full_name ?? '—' },
+          { label: 'Conta', value: 'Conta Digital Bank' },
+        ]}
+        pending={open.isPending}
+        error={error}
+        onCancel={() => setConfirmingOpen(false)}
+        onConfirm={async () => { setError(''); await open.mutateAsync(openKey.forSubmission('open-account')) }}
+      />
     </div>
   )
 }

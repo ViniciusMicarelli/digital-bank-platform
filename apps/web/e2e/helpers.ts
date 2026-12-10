@@ -44,7 +44,7 @@ export async function onboard(page: Page, name = 'Ana Souza') {
   await page.getByRole('button', { name: 'Salvar e continuar' }).click()
   await page.getByRole('button', { name: 'Enviar para verificação' }).click()
   await expect(page.getByText('Identidade verificada')).toBeVisible()
-  await page.getByRole('button', { name: 'Abrir minha conta' }).click()
+  await confirmMoneyAction(page, 'Abrir minha conta')
   await expect(page.getByText('Saldo disponível')).toBeVisible()
   return email
 }
@@ -60,6 +60,15 @@ export async function fund(page: Page, amount: string) {
   await page.getByRole('button', { name: 'Receber', exact: true }).click()
   await expect(page.getByText(/a caminho/)).toBeVisible()
   return key
+}
+
+export async function confirmOpenMoneyAction(page: Page, confirmLabel = 'Confirmar') {
+  await page.getByRole('dialog').last().getByRole('button', { name: confirmLabel, exact: true }).click()
+}
+
+export async function confirmMoneyAction(page: Page, trigger: string | RegExp, confirmLabel = 'Confirmar') {
+  await page.getByRole('button', { name: trigger }).click()
+  await confirmOpenMoneyAction(page, confirmLabel)
 }
 
 /** The analysts bootstrapped in docker compose, with their TOTP secrets. */

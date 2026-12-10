@@ -1,11 +1,15 @@
 import { errorMessage, formatBRL, savingsMovementLabel, type SavingsBox, type SavingsMovement, type SavingsSummary } from '@bank/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowDownLeft, ArrowUpRight, CalendarClock, Pencil, PiggyBank, Plus, Sparkles, Target, TrendingUp, X } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useAccount } from '../app/queries'
 import { MoneyField } from '../components/MoneyField'
+import { MoneyActionConfirmation } from '../components/MoneyActionConfirmation'
 import { Alert, Button, Empty, Field, IconTile, Loading, Modal, PageTitle, Panel, Sandbox, Select, Stat, Tabs, Toggle } from '../components/ui'
 import { api } from '../lib/api'
+import { createSubmissionKey } from '../lib/idempotency'
+import { reconcileScheduleRunFailure } from '../lib/scheduleRunRecovery'
+import { withMinDuration } from '../lib/actionTiming'
 import { cx, dateBR, dateTimeBR } from '../lib/format'
 
 const rate = (bp?: number) => (bp ? `${(bp / 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%` : '')
@@ -47,14 +51,16 @@ function SchedulePanel({ base, box, onChange }: { base: string; box: SavingsBox;
   const [amount, setAmount] = useState<string | null>(null)
   const [day, setDay] = useState(sc?.day ?? 5)
   const [error, setError] = useState('')
+  const [confirmSave, setConfirmSave] = useState(false)
+  const [confirmRemove, setConfirmRemove] = useState(false)
   const save = useMutation({
-    mutationFn: () => api<SavingsBox>('PUT', `${base}/${box.id}/schedule`, { body: { amount, day } }),
-    onSuccess: () => { setEditing(false); setError(''); onChange() },
+    mutationFn: () => withMinDuration(api<SavingsBox>('PUT', `${base}/${box.id}/schedule`, { body: { amount, day } })),
+    onSuccess: () => { setEditing(false); setConfirmSave(false); setError(''); onChange() },
     onError: (e) => setError(errorMessage(e)),
   })
   const remove = useMutation({
-    mutationFn: () => api<SavingsBox>('DELETE', `${base}/${box.id}/schedule`),
-    onSuccess: () => { setEditing(false); onChange() },
+    mutationFn: () => withMinDuration(api<SavingsBox>('DELETE', `${base}/${box.id}/schedule`)),
+    onSuccess: () => { setEditing(false); setConfirmRemove(false); onChange() },
     onError: (e) => setError(errorMessage(e)),
   })
   return (
@@ -78,7 +84,7 @@ function SchedulePanel({ base, box, onChange }: { base: string; box: SavingsBox;
           <Button variant="secondary" icon={CalendarClock} onClick={() => setEditing(true)}>Programar depósito mensal</Button>
         </div>
       ) : (
-        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
+        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); setError(''); setConfirmSave(true) }}>
           <MoneyField label="Quanto por mês" onValue={setAmount} />
           <Select label="Todo dia" value={day} onChange={(e) => setDay(Number(e.target.value))}>
             {days.map((d) => <option key={d} value={d}>{d}</option>)}
@@ -88,10 +94,31 @@ function SchedulePanel({ base, box, onChange }: { base: string; box: SavingsBox;
           <div className="flex flex-wrap gap-2">
             <Button type="submit" loading={save.isPending} disabled={!amount}>{sc ? 'Salvar' : 'Programar'}</Button>
             <Button type="button" variant="ghost" onClick={() => { setEditing(false); setError('') }}>Cancelar</Button>
-            {sc && <Button type="button" variant="ghost" loading={remove.isPending} onClick={() => remove.mutate()}>Remover</Button>}
+            {sc && <Button type="button" variant="ghost" onClick={() => setConfirmRemove(true)}>Remover</Button>}
           </div>
         </form>
       )}
+      <MoneyActionConfirmation
+        open={confirmSave}
+        title={sc ? 'Alterar depósito programado' : 'Programar depósito mensal'}
+        details={[{ label: 'Valor mensal', value: amount ? formatBRL(amount) : 'Não informado' }, { label: 'Dia do mês', value: day }, { label: 'Destino', value: box.name }]}
+        pending={save.isPending}
+        error={error}
+        confirmLabel={sc ? 'Salvar programação' : 'Programar depósito'}
+        onCancel={() => setConfirmSave(false)}
+        onConfirm={async () => { setError(''); await save.mutateAsync() }}
+      />
+      <MoneyActionConfirmation
+        open={confirmRemove}
+        title="Remover depósito programado"
+        details={[{ label: 'Programação', value: `${formatBRL(sc?.amount ?? '0')} todo dia ${sc?.day ?? day}` }, { label: 'Destino', value: box.name }]}
+        pending={remove.isPending}
+        error={error}
+        confirmLabel="Remover programação"
+        confirmVariant="danger"
+        onCancel={() => setConfirmRemove(false)}
+        onConfirm={async () => { setError(''); await remove.mutateAsync() }}
+      />
     </Panel>
   )
 }
@@ -134,30 +161,40 @@ function BoxDetail({ base, accountId, id, onClosed }: { base: string; accountId:
   const [message, setMessage] = useState<{ tone: 'green' | 'red'; text: string } | null>(null)
   const [editing, setEditing] = useState(false)
   const [closing, setClosing] = useState(false)
+  const [confirmingMove, setConfirmingMove] = useState(false)
+  const [confirmingSchedule, setConfirmingSchedule] = useState(false)
+  const [confirmingRoundUp, setConfirmingRoundUp] = useState(false)
+  const [nextRoundUp, setNextRoundUp] = useState(false)
+  const moveKey = useRef(createSubmissionKey()).current
+  const scheduleKey = useRef(createSubmissionKey()).current
   const detail = useQuery({ queryKey: ['savings', accountId, id], queryFn: () => api<SavingsBox>('GET', `${base}/${id}`) })
-  const refresh = () => { for (const k of ['savings', 'balance', 'statement']) qc.invalidateQueries({ queryKey: [k] }) }
+  const refresh = () => Promise.all(['savings', 'balance', 'statement'].map((k) => qc.invalidateQueries({ queryKey: [k] }))).then(() => undefined)
   const move = useMutation({
-    mutationFn: () => api<{ movement: SavingsMovement }>('POST', `${base}/${id}/${tab === 'in' ? 'deposits' : 'withdrawals'}`, { body: { amount }, idempotent: true }),
+    mutationFn: (idempotent: string) => withMinDuration(api<{ movement: SavingsMovement }>('POST', `${base}/${id}/${tab === 'in' ? 'deposits' : 'withdrawals'}`, { body: { amount }, idempotent })),
     onSuccess: () => {
+      moveKey.reset()
       setMessage({ tone: 'green', text: tab === 'in' ? `${formatBRL(amount!)} guardados.` : `${formatBRL(amount!)} voltaram para a conta.` })
       refresh()
     },
     onError: (e) => setMessage({ tone: 'red', text: errorMessage(e) }),
   })
   const close = useMutation({
-    mutationFn: () => api('DELETE', `${base}/${id}`, { idempotent: true }),
+    mutationFn: () => withMinDuration(api('DELETE', `${base}/${id}`, { idempotent: true })),
     onSuccess: () => { refresh(); onClosed() },
     onError: (e) => setMessage({ tone: 'red', text: errorMessage(e) }),
   })
   const roundUp = useMutation({
-    mutationFn: (enabled: boolean) => api('PUT', `${base}/${id}/round-up`, { body: { enabled } }),
+    mutationFn: (enabled: boolean) => withMinDuration(api('PUT', `${base}/${id}/round-up`, { body: { enabled } })),
     onSuccess: refresh,
     onError: (e) => setMessage({ tone: 'red', text: errorMessage(e) }),
   })
   const runSchedule = useMutation({
-    mutationFn: () => api('POST', `/v1/sandbox/accounts/${accountId}/savings/${id}/schedule/run`),
-    onSuccess: refresh,
-    onError: (e) => { setMessage({ tone: 'red', text: errorMessage(e) }); refresh() },
+    mutationFn: (idempotent: string) => withMinDuration(api('POST', `/v1/sandbox/accounts/${accountId}/savings/${id}/schedule/run`, { idempotent })),
+    onSuccess: () => { scheduleKey.reset(); refresh() },
+    onError: async (e) => {
+      setMessage({ tone: 'red', text: errorMessage(e) })
+      await reconcileScheduleRunFailure(e, () => scheduleKey.reset(), refresh)
+    },
   })
   const simulate = useMutation({
     mutationFn: () => api('POST', `/v1/sandbox/accounts/${accountId}/savings/${id}/yield`, { body: { days: 30 } }),
@@ -176,7 +213,7 @@ function BoxDetail({ base, accountId, id, onClosed }: { base: string; accountId:
           <Stat label="Rendeu"><span className="tabular text-positive">{formatBRL(b.yielded)}</span></Stat>
         </div>
         <p className="mt-3 flex items-center gap-1.5 text-xs text-muted"><TrendingUp className="size-3.5" /> Rende {rate(b.annual_rate_bp)} ao ano, todo dia. Resgate quando quiser.</p>
-        <form className="mt-5 space-y-3" onSubmit={(e) => { e.preventDefault(); setMessage(null); move.mutate() }}>
+        <form className="mt-5 space-y-3" onSubmit={(e) => { e.preventDefault(); setMessage(null); setConfirmingMove(true) }}>
           <Tabs value={tab} onChange={(t) => { setTab(t); setMessage(null) }} tabs={[['in', 'Guardar'], ['out', 'Resgatar']]} />
           <MoneyField key={tab} label={tab === 'in' ? 'Quanto guardar' : 'Quanto resgatar'} onValue={setAmount} />
           <Button type="submit" icon={tab === 'in' ? ArrowDownLeft : ArrowUpRight} loading={move.isPending} disabled={!amount}>
@@ -187,7 +224,7 @@ function BoxDetail({ base, accountId, id, onClosed }: { base: string; accountId:
       </Panel>
       <SchedulePanel base={base} box={b} onChange={refresh} />
       <Panel>
-        <Toggle label="Arredondar compras no débito" checked={!!b.round_up} onChange={(on) => roundUp.mutate(on)}
+        <Toggle label="Arredondar compras no débito" checked={!!b.round_up} onChange={(on) => { setNextRoundUp(on); setConfirmingRoundUp(true) }}
           description="Cada compra no débito é arredondada para o real seguinte e a diferença vem para esta caixinha (R$ 12,30 guarda R$ 0,70)." />
       </Panel>
       <Panel title="Histórico" icon={Target}>
@@ -212,7 +249,7 @@ function BoxDetail({ base, accountId, id, onClosed }: { base: string; accountId:
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" icon={Sparkles} loading={simulate.isPending} onClick={() => simulate.mutate()}>Simular 30 dias de rendimento</Button>
           {b.schedule && (
-            <Button variant="secondary" icon={CalendarClock} loading={runSchedule.isPending} onClick={() => { setMessage(null); runSchedule.mutate() }}>
+            <Button variant="secondary" icon={CalendarClock} onClick={() => { setMessage(null); setConfirmingSchedule(true) }}>
               Fazer o depósito programado agora
             </Button>
           )}
@@ -222,10 +259,60 @@ function BoxDetail({ base, accountId, id, onClosed }: { base: string; accountId:
       <Modal open={editing} onClose={() => setEditing(false)} title="Editar caixinha">
         <BoxForm base={base} box={b} onDone={() => { setEditing(false); refresh() }} />
       </Modal>
-      <Modal open={closing} onClose={() => setClosing(false)} title="Encerrar caixinha">
-        <p className="mb-5 text-sm text-fg-2">{formatBRL(b.balance)} voltam para a sua conta agora e a caixinha deixa de existir.</p>
-        <Button variant="danger" loading={close.isPending} onClick={() => close.mutate()}>Encerrar e resgatar tudo</Button>
-      </Modal>
+      <MoneyActionConfirmation
+        open={confirmingMove}
+        title={`Confirmar ${tab === 'in' ? 'depósito' : 'resgate'}`}
+        details={[
+          { label: 'Tipo', value: tab === 'in' ? 'Depósito na caixinha' : 'Resgate da caixinha' },
+          { label: 'Valor', value: amount ? formatBRL(amount) : '—' },
+          { label: 'Destino', value: tab === 'in' ? b.name : 'Sua conta principal' },
+        ]}
+        pending={move.isPending}
+        error={message?.tone === 'red' ? message.text : undefined}
+        onCancel={() => setConfirmingMove(false)}
+        onConfirm={async () => { setMessage(null); await move.mutateAsync(moveKey.forSubmission(JSON.stringify([id, tab, amount]))) }}
+      />
+      <MoneyActionConfirmation
+        open={closing}
+        title="Encerrar caixinha"
+        details={[
+          { label: 'Tipo', value: 'Resgatar e encerrar caixinha' },
+          { label: 'Valor', value: formatBRL(b.balance) },
+          { label: 'Destino', value: 'Sua conta principal' },
+        ]}
+        pending={close.isPending}
+        error={message?.tone === 'red' ? message.text : undefined}
+        onCancel={() => setClosing(false)}
+        onConfirm={async () => { setMessage(null); await close.mutateAsync() }}
+        confirmLabel="Encerrar e resgatar tudo"
+        confirmVariant="danger"
+      />
+      <MoneyActionConfirmation
+        open={confirmingSchedule}
+        title="Confirmar depósito programado"
+        details={[
+          { label: 'Tipo', value: 'Executar depósito mensal' },
+          { label: 'Valor', value: b.schedule ? formatBRL(b.schedule.amount) : '—' },
+          { label: 'Destino', value: b.name },
+        ]}
+        pending={runSchedule.isPending}
+        error={message?.tone === 'red' ? message.text : undefined}
+        onCancel={() => setConfirmingSchedule(false)}
+        onConfirm={async () => { setMessage(null); await runSchedule.mutateAsync(scheduleKey.forSubmission(`${id}:${b.schedule?.next_run ?? 'none'}`)) }}
+      />
+      <MoneyActionConfirmation
+        open={confirmingRoundUp}
+        title="Confirmar arredondamento de compras"
+        details={[
+          { label: 'Tipo', value: nextRoundUp ? 'Ativar arredondamento automático' : 'Desativar arredondamento automático' },
+          { label: 'Destino', value: b.name },
+          { label: 'Como funciona', value: 'A diferença de cada compra no débito será guardada nesta caixinha.' },
+        ]}
+        pending={roundUp.isPending}
+        error={message?.tone === 'red' ? message.text : undefined}
+        onCancel={() => setConfirmingRoundUp(false)}
+        onConfirm={async () => { setMessage(null); await roundUp.mutateAsync(nextRoundUp) }}
+      />
     </div>
   )
 }

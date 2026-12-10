@@ -28,6 +28,7 @@ test('Pix: send to a key, see it in the statement ', async ({ page }) => {
   await expect(page.getByText('Maria Oliveira', { exact: true })).toBeVisible()
   await page.getByLabel('Valor').fill('12,34')
   await page.getByRole('button', { name: /^Enviar R\$ 12,34/ }).click()
+  await page.getByRole('dialog', { name: 'Confirmar Pix' }).getByRole('button', { name: 'Confirmar', exact: true }).click()
   await expect(page.getByText('Pix enviado').first()).toBeVisible()
   // The live stream (faked in the browser) toasts it.
   await expect(page.getByText('Pix enviado').nth(1)).toBeVisible()

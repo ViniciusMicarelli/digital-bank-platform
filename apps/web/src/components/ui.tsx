@@ -1,13 +1,13 @@
 import { AlertCircle, CheckCircle2, FlaskConical, Info, TriangleAlert, X, type LucideIcon } from 'lucide-react'
-import { useEffect, useId, useLayoutEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type KeyboardEventHandler, type ReactNode, type Ref, type SelectHTMLAttributes, type SyntheticEvent } from 'react'
 import { formatBRL, type Money } from '@bank/core'
 import { cx } from '../lib/format'
 import { gsap, reducedMotion } from '../lib/motion'
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'credit'
 
-export function Button({ variant = 'primary', loading, className, children, disabled, icon: Icon, size = 'md', ...rest }:
-  ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; loading?: boolean; icon?: LucideIcon; size?: 'sm' | 'md' | 'lg' }) {
+export function Button({ variant = 'primary', loading, className, children, disabled, icon: Icon, size = 'md', ref, ...rest }:
+  ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; loading?: boolean; icon?: LucideIcon; size?: 'sm' | 'md' | 'lg'; ref?: Ref<HTMLButtonElement> }) {
   const styles: Record<Variant, string> = {
     primary: 'gloss bg-brand text-brand-fg hover:brightness-105 shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_8px_24px_-8px_var(--brand)]',
     secondary: 'glass text-fg hover:bg-surface-2',
@@ -18,6 +18,7 @@ export function Button({ variant = 'primary', loading, className, children, disa
   const sizes = { sm: 'px-3.5 py-1.5 text-xs rounded-full', md: 'px-5 py-2.5 text-sm rounded-full', lg: 'px-6 py-3.5 text-[15px] rounded-full' }
   return (
     <button
+      ref={ref}
       {...rest}
       disabled={disabled || loading}
       className={cx('inline-flex items-center justify-center gap-2 font-semibold transition-all duration-200 select-none',
@@ -175,7 +176,7 @@ export function Loading({ rows = 3 }: { rows?: number }) {
   )
 }
 
-export function Modal({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+export function Modal({ open, onClose, onCancel, onKeyDown, title, children }: { open: boolean; onClose: () => void; onCancel?: (event: SyntheticEvent<HTMLDialogElement>) => void; onKeyDown?: KeyboardEventHandler<HTMLDialogElement>; title: string; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   useEffect(() => {
@@ -188,7 +189,7 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
     if (!open && d.open) d.close()
   }, [open])
   return (
-    <dialog ref={ref} onClose={onClose} aria-labelledby={titleId}
+    <dialog ref={ref} onClose={onClose} onCancel={onCancel} onKeyDown={onKeyDown} aria-labelledby={titleId}
       className="glass-strong mx-auto mt-auto mb-0 w-full max-w-none rounded-t-[32px] rounded-b-none p-0 text-fg backdrop:bg-black/50 sm:m-auto sm:w-[min(30rem,calc(100%-2rem))] sm:rounded-[32px]">
       <div className="p-6 pb-8">
         <span aria-hidden className="mx-auto -mt-2 mb-4 block h-[5px] w-10 rounded-full bg-fg/20 sm:hidden" />

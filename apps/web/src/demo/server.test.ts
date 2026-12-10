@@ -157,6 +157,19 @@ describe('cards', () => {
     return { pan: d.pan, cvv: d.cvv, month: d.expiry_month, year: d.expiry_year }
   }
 
+  it('does not create a second authorization when a submission is retried', async () => {
+    const { server } = boot()
+    const card = ok(server, 'GET', `/v1/accounts/${ACC}/cards`).cards.find((c: { kind: string }) => c.kind === 'VIRTUAL')
+    const d = await reveal(server, card.id)
+    const body = { pan: d.pan, expiry_month: d.month, expiry_year: d.year, cvv: d.cvv, amount: '30.00', merchant_name: 'PADARIA TESTE', mcc: '5462', country: 'BR', channel: 'ONLINE', function: 'DEBIT', installments: 1, network_reference: 'submission-key-1' }
+    const headers = { 'idempotency-key': 'submission-key-1' }
+    const first = ok<{ id: string; status: string }>(server, 'POST', '/v1/sandbox/card-network/authorizations', body, headers)
+    const retry = ok<{ id: string; status: string }>(server, 'POST', '/v1/sandbox/card-network/authorizations', body, headers)
+
+    expect(retry).toEqual(first)
+    expect(num(ok(server, 'GET', `/v1/accounts/${ACC}/balance`).pending)).toBe(30)
+  })
+
   it('shows the number only after the password is confirmed', async () => {
     const { server } = boot()
     const virtual = ok(server, 'GET', `/v1/accounts/${ACC}/cards`).cards.find((c: { kind: string }) => c.kind === 'VIRTUAL')
@@ -175,6 +188,7 @@ describe('cards', () => {
     const auth = buy(server, card)
     expect(auth.status).toBe('APPROVED')
     expect(num(ok(server, 'GET', `/v1/accounts/${ACC}/balance`).pending)).toBe(30)
+    ok(server, 'POST', `/v1/sandbox/card-network/authorizations/${auth.id}/clear`, {})
     ok(server, 'POST', `/v1/sandbox/card-network/authorizations/${auth.id}/clear`, {})
     const b = ok(server, 'GET', `/v1/accounts/${ACC}/balance`)
     expect(num(b.available)).toBeCloseTo(before - 30, 2)
@@ -344,7 +358,10 @@ describe('savings', () => {
     const detail = ok(server, 'GET', `/v1/accounts/${ACC}/savings/${box.id}`)
     expect(num(detail.yielded)).toBeGreaterThan(0)
     ok(server, 'PUT', `/v1/accounts/${ACC}/savings/${box.id}/schedule`, { amount: '50.00', day: 5 })
-    ok(server, 'POST', `/v1/sandbox/accounts/${ACC}/savings/${box.id}/schedule/run`)
+    const runPath = `/v1/sandbox/accounts/${ACC}/savings/${box.id}/schedule/run`
+    const runHeaders = { 'idempotency-key': 'schedule-run-0001' }
+    call(server, 'POST', runPath, undefined, runHeaders)
+    call(server, 'POST', runPath, undefined, runHeaders)
     expect(num(ok(server, 'GET', `/v1/accounts/${ACC}/savings/${box.id}`).balance)).toBeCloseTo(num(detail.balance) + 50, 2)
     ok(server, 'PUT', `/v1/accounts/${ACC}/savings/${box.id}/round-up`, { enabled: true })
     const mid = num(ok(server, 'GET', `/v1/accounts/${ACC}/balance`).available)

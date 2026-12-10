@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { ANALYST, fund, onboard, PASSWORD, randomCPF, REVIEWER, shot, staffLogin } from './helpers'
+import { ANALYST, confirmMoneyAction, fund, onboard, PASSWORD, randomCPF, REVIEWER, shot, staffLogin } from './helpers'
 
 const api = (path: string) => `http://127.0.0.1:8000${path}`
 
@@ -86,7 +86,7 @@ test('a customer disputes a card purchase and an analyst refunds it', async ({ p
   const merchant = `LOJA ${crypto.randomUUID().slice(0, 6).toUpperCase()}`
   await page.getByLabel('Simular compra de').fill('75')
   await page.getByLabel('Loja', { exact: true }).fill(merchant)
-  await page.getByRole('button', { name: 'Passar o cartão' }).click()
+  await confirmMoneyAction(page, 'Passar o cartão')
   await expect(page.getByText('Confirme que é você')).toBeVisible()
   await page.getByLabel('Senha').fill(PASSWORD)
   await page.getByRole('button', { name: 'Confirmar' }).click()

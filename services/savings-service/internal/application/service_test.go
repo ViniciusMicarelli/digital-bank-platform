@@ -256,7 +256,7 @@ func TestMonthlyDeposit(t *testing.T) {
 
 	// Not enough in checking (R$ 400 left, R$ 500 asked): skipped, reason kept.
 	_, _ = e.svc.SetSchedule(e.ctx, b.ID, 500_00, 20)
-	m, v, err := e.svc.RunSchedule(e.ctx, b.ID) // sandbox: brings January forward
+	m, v, err := e.svc.RunSchedule(e.ctx, "sandbox-run-1", b.ID) // sandbox: brings January forward
 	if err != nil || m.Status != domain.Failed || v.Schedule.LastFailure != "INSUFFICIENT_FUNDS" ||
 		v.Schedule.Next.Format(time.DateOnly) != "2027-02-20" || v.Balance != 600_00 {
 		t.Fatalf("refused run = %+v %+v %v", m, v, err)
@@ -274,12 +274,49 @@ func TestMonthlyDeposit(t *testing.T) {
 	if v, _ := e.svc.SetSchedule(e.ctx, b.ID, 0, 0); v.Schedule.Active() {
 		t.Fatalf("removed = %+v", v.Schedule)
 	}
-	if _, _, err := e.svc.RunSchedule(e.ctx, b.ID); reason(err) != "NO_SCHEDULE" {
+	if _, _, err := e.svc.RunSchedule(e.ctx, "sandbox-run-2", b.ID); reason(err) != "NO_SCHEDULE" {
 		t.Fatalf("run without a schedule: %v", err)
 	}
 	_, _ = e.svc.SetSchedule(e.ctx, b.ID, 100_00, 2)
 	if closed, _ := e.svc.Close(e.ctx, "c1", b.ID); closed.Schedule.Active() {
 		t.Fatalf("closed box keeps its schedule: %+v", closed.Schedule)
+	}
+}
+
+func TestRunScheduleReplaysSameRequestAfterAdvancing(t *testing.T) {
+	e := setup(t)
+	b, err := e.svc.Create(e.ctx, "schedule-idem-box", e.account, "Viagem", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.SetSchedule(e.ctx, b.ID, 50_00, 5); err != nil {
+		t.Fatal(err)
+	}
+
+	firstMovement, firstView, err := e.svc.RunSchedule(e.ctx, "sandbox-schedule-run-1", b.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstNextRun := firstView.Schedule.Next
+	if firstNextRun.Format(time.DateOnly) != "2027-01-05" {
+		t.Fatalf("schedule did not advance after the first run: %s", firstNextRun)
+	}
+
+	replayedMovement, replayedView, err := e.svc.RunSchedule(e.ctx, "sandbox-schedule-run-1", b.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if replayedMovement != firstMovement {
+		t.Fatalf("replay movement = %+v, want original %+v", replayedMovement, firstMovement)
+	}
+	if replayedView != firstView {
+		t.Fatalf("replay view = %+v, want original %+v", replayedView, firstView)
+	}
+	if replayedView.Balance != 50_00 {
+		t.Fatalf("replay executed the deposit more than once: balance = %d", replayedView.Balance)
+	}
+	if got := e.bank.balance(e.account, time.Unix(1<<40, 0)); got != 950_00 {
+		t.Fatalf("checking account balance = %d, want 95000", got)
 	}
 }
 

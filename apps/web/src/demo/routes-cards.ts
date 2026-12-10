@@ -91,6 +91,7 @@ export function authorize(c: Ctx, o: { pan: string; month: number; year: number;
 
 /** The store confirms the purchase: debit leaves the account (and rounds up), credit lands on the invoice. */
 export function clear(c: Ctx, p: PurchaseRec) {
+  if (p.status === 'CLEARED') return
   if (p.status !== 'APPROVED') fail(422, 'NOT_CLEARED')
   if (p.fn === 'CREDIT') {
     const result = creditPurchase(c, { cents: p.cents, merchant: p.merchant, installments: p.installments })
@@ -234,7 +235,7 @@ export const cardRoutes: Route[] = [
   ['DELETE', '/v1/accounts/:id/cards/:cid/tokens/:tid', (c, r) => { setToken(c, r.params.cid, r.params.tid, 'DELETED'); return new Reply(204) }],
 
   // ---- the simulated card network
-  ['POST', '/v1/sandbox/card-network/authorizations', (c, r) => {
+  ['POST', '/v1/sandbox/card-network/authorizations', (c, r) => c.once(r.headers['idempotency-key'], () => {
     const b = r.body
     const a = authorize(c, {
       pan: String(b.pan ?? ''), month: Number(b.expiry_month), year: Number(b.expiry_year), cvv: String(b.cvv ?? ''), cents: positive(b.amount),
@@ -243,7 +244,7 @@ export const cardRoutes: Route[] = [
     })
     c.save()
     return { id: a.purchase.id, status: a.status, response_code: a.code, reason: a.reason }
-  }],
+  })],
   ['POST', '/v1/sandbox/card-network/authorizations/:aid/clear', (c, r) => {
     const p = c.s.purchases.find((x) => x.id === r.params.aid) ?? fail(404, 'NOT_FOUND')
     clear(c, p)

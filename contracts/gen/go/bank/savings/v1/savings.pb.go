@@ -1348,10 +1348,13 @@ func (x *SetScheduleResponse) GetBox() *Box {
 }
 
 type RunScheduleRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	BoxId         string                 `protobuf:"bytes,1,opt,name=box_id,json=boxId,proto3" json:"box_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	BoxId string                 `protobuf:"bytes,1,opt,name=box_id,json=boxId,proto3" json:"box_id,omitempty"`
+	// Scoped idempotency key for sandbox runs, so an HTTP retry replays the
+	// original monthly deposit instead of advancing to another month.
+	IdempotencyKey string `protobuf:"bytes,2,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *RunScheduleRequest) Reset() {
@@ -1387,6 +1390,13 @@ func (*RunScheduleRequest) Descriptor() ([]byte, []int) {
 func (x *RunScheduleRequest) GetBoxId() string {
 	if x != nil {
 		return x.BoxId
+	}
+	return ""
+}
+
+func (x *RunScheduleRequest) GetIdempotencyKey() string {
+	if x != nil {
+		return x.IdempotencyKey
 	}
 	return ""
 }
@@ -1822,9 +1832,10 @@ const file_bank_savings_v1_savings_proto_rawDesc = "" +
 	"\x06amount\x18\x02 \x01(\v2\x15.bank.common.v1.MoneyR\x06amount\x12\x10\n" +
 	"\x03day\x18\x03 \x01(\x05R\x03day\"=\n" +
 	"\x13SetScheduleResponse\x12&\n" +
-	"\x03box\x18\x01 \x01(\v2\x14.bank.savings.v1.BoxR\x03box\"+\n" +
+	"\x03box\x18\x01 \x01(\v2\x14.bank.savings.v1.BoxR\x03box\"T\n" +
 	"\x12RunScheduleRequest\x12\x15\n" +
-	"\x06box_id\x18\x01 \x01(\tR\x05boxId\"t\n" +
+	"\x06box_id\x18\x01 \x01(\tR\x05boxId\x12'\n" +
+	"\x0fidempotency_key\x18\x02 \x01(\tR\x0eidempotencyKey\"t\n" +
 	"\x13RunScheduleResponse\x125\n" +
 	"\bmovement\x18\x01 \x01(\v2\x19.bank.savings.v1.MovementR\bmovement\x12&\n" +
 	"\x03box\x18\x02 \x01(\v2\x14.bank.savings.v1.BoxR\x03box\"I\n" +

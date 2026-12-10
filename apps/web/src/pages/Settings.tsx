@@ -7,6 +7,7 @@ import { DoorClosed, FileDown, KeyRound, LogOut, MonitorSmartphone, Palette, Sli
 import { ThemeSwitch } from '../components/ThemeSwitch'
 import { Alert, Badge, Button, Field, Modal, PageTitle, Panel } from '../components/ui'
 import { api, logout } from '../lib/api'
+import { withMinDuration } from '../lib/actionTiming'
 import { closureBlockerText, errorMessage, formatBRL, lastSeen, type ClosureCheck, type Session } from '@bank/core'
 import { Link } from 'react-router'
 import { useStepUp } from '../components/StepUp'
@@ -54,7 +55,7 @@ function ClosePanel({ accountId }: { accountId: string }) {
     queryFn: () => api<ClosureCheck>('GET', `/v1/accounts/${accountId}/closure`),
   })
   const close = useMutation({
-    mutationFn: async () => api('POST', `/v1/accounts/${accountId}/close`, { body: { reason }, stepUp: await confirm() }),
+    mutationFn: async () => withMinDuration(api('POST', `/v1/accounts/${accountId}/close`, { body: { reason }, stepUp: await confirm() })),
     onSuccess: () => { setOpen(false); qc.invalidateQueries() },
     onError: (e) => { setError(errorMessage(e)); check.refetch() },
   })
@@ -97,7 +98,9 @@ function ClosePanel({ accountId }: { accountId: string }) {
                 </ul>
                 <Field label="Por que você está saindo? (opcional)" maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} />
                 <Alert>{error}</Alert>
-                <Button variant="danger" className="w-full" loading={close.isPending} onClick={() => { setError(''); close.mutate() }}>Encerrar definitivamente</Button>
+                <Button variant="danger" className="w-full" loading={close.isPending} onClick={() => { setError(''); close.mutate() }}>
+                  {close.isPending ? 'Enviando…' : error ? 'Tentar de novo' : 'Encerrar definitivamente'}
+                </Button>
               </>
             )}
           </div>
