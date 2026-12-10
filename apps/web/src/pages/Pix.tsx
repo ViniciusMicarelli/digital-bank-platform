@@ -10,6 +10,7 @@ import { MoneyActionConfirmation } from '../components/MoneyActionConfirmation'
 import { Alert, Amount, Badge, Button, Empty, Field, IconTile, Loading, Modal, PageTitle, Panel, Sandbox, Select, Tabs, Toggle } from '../components/ui'
 import { dateTimeBR } from '../lib/format'
 import { api, newIdempotencyKey } from '../lib/api'
+import { createSubmissionKey } from '../lib/idempotency'
 import { withMinDuration } from '../lib/actionTiming'
 import { errorMessage, formatBRL, type Money, type Party, type PixContact, type PixKey, type PixTransfer } from '@bank/core'
 
@@ -116,7 +117,7 @@ function SendPix({ accountId }: { accountId: string }) {
   const [done, setDone] = useState<PixTransfer | null>(null)
   const [error, setError] = useState('')
   const [confirming, setConfirming] = useState(false)
-  const [idem, setIdem] = useState(newIdempotencyKey)
+  const submissionKey = useRef(createSubmissionKey()).current
 
   const lookup = useMutation({
     mutationFn: (k: string = key) => api<{ owner: Party }>('GET', `/v1/pix/keys/${encodeURIComponent(k.trim())}`),
@@ -124,11 +125,11 @@ function SendPix({ accountId }: { accountId: string }) {
     onError: (e) => setError(errorMessage(e)),
   })
   const send = useMutation({
-    mutationFn: () => withMinDuration(api<PixTransfer>('POST', `/v1/accounts/${accountId}/pix/transfers`, { body: { key: key.trim(), amount, description }, idempotent: idem })),
-    onSuccess: (t) => { setDone(t); for (const k of ['balance', 'statement', 'pix']) qc.invalidateQueries({ queryKey: [k] }) },
+    mutationFn: (idempotent: string) => withMinDuration(api<PixTransfer>('POST', `/v1/accounts/${accountId}/pix/transfers`, { body: { key: key.trim(), amount, description }, idempotent })),
+    onSuccess: (t) => { submissionKey.reset(); setDone(t); for (const k of ['balance', 'statement', 'pix']) qc.invalidateQueries({ queryKey: [k] }) },
     onError: (e) => setError(errorMessage(e)),
   })
-  const reset = () => { setKey(''); setOwner(null); setDone(null); setError(''); setIdem(newIdempotencyKey()) }
+  const reset = () => { setKey(''); setOwner(null); setDone(null); setError(''); submissionKey.reset() }
 
   if (done) return <Panel><Receipt t={done} title="Pix enviado" /><Button className="mt-6 w-full" variant="secondary" onClick={reset}>Novo Pix</Button></Panel>
 
@@ -169,7 +170,7 @@ function SendPix({ accountId }: { accountId: string }) {
         pending={send.isPending}
         error={error}
         onCancel={() => setConfirming(false)}
-        onConfirm={async () => { setError(''); await send.mutateAsync() }}
+        onConfirm={async () => { setError(''); await send.mutateAsync(submissionKey.forSubmission(JSON.stringify([key.trim(), amount, description]))) }}
       />
     </Panel>
   )
@@ -341,13 +342,14 @@ function History({ accountId }: { accountId: string }) {
   const [amount, setAmount] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [confirming, setConfirming] = useState(false)
+  const submissionKey = useRef(createSubmissionKey()).current
   const list = useQuery({
     queryKey: ['pix', accountId, 'transfers', direction],
     queryFn: async () => (await api<{ transfers: PixTransfer[] }>('GET', `/v1/accounts/${accountId}/pix/transfers?direction=${direction}`)).transfers,
   })
   const refund = useMutation({
-    mutationFn: () => withMinDuration(api('POST', `/v1/accounts/${accountId}/pix/transfers/${refunding!.id}/refunds`, { body: { amount, reason: 'Devolução solicitada' }, idempotent: true })),
-    onSuccess: () => { setRefunding(null); qc.invalidateQueries({ queryKey: ['pix'] }); qc.invalidateQueries({ queryKey: ['balance'] }) },
+    mutationFn: (idempotent: string) => withMinDuration(api('POST', `/v1/accounts/${accountId}/pix/transfers/${refunding!.id}/refunds`, { body: { amount, reason: 'Devolução solicitada' }, idempotent })),
+    onSuccess: () => { submissionKey.reset(); setRefunding(null); qc.invalidateQueries({ queryKey: ['pix'] }); qc.invalidateQueries({ queryKey: ['balance'] }) },
     onError: (e) => setError(errorMessage(e)),
   })
   return (
@@ -392,7 +394,7 @@ function History({ accountId }: { accountId: string }) {
         pending={refund.isPending}
         error={error}
         onCancel={() => setConfirming(false)}
-        onConfirm={async () => { setError(''); await refund.mutateAsync() }}
+        onConfirm={async () => { setError(''); await refund.mutateAsync(submissionKey.forSubmission(JSON.stringify([refunding?.id, amount]))) }}
       />
     </Panel>
   )

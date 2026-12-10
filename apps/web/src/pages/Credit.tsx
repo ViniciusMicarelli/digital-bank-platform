@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarClock, Gauge, Layers, Receipt, ShieldCheck, Wallet } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { BankCard } from '../components/BankCard'
 import { useCountUp } from '../lib/motion'
 import { useAccount } from '../app/queries'
@@ -9,6 +9,7 @@ import { MoneyActionConfirmation } from '../components/MoneyActionConfirmation'
 import { Alert, Amount, Badge, Button, Empty, Loading, Modal, PageTitle, Panel, Sandbox, Select } from '../components/ui'
 import { cx, dateBR, dateTimeBR } from '../lib/format'
 import { api, ApiError } from '../lib/api'
+import { createSubmissionKey } from '../lib/idempotency'
 import { withMinDuration } from '../lib/actionTiming'
 import { errorMessage, compareBRL, formatBRL, scoreBands, scoreFactorText, type CreditLine, type CreditScore, type InstallmentPlan, type Invoice, type LimitRequest, type PlanQuote } from '@bank/core'
 
@@ -28,13 +29,14 @@ function PlanPicker({ base, invoice, onDone }: { base: string; invoice: Invoice;
   const [error, setError] = useState('')
   const [confirming, setConfirming] = useState(false)
   const [completed, setCompleted] = useState(false)
+  const submissionKey = useRef(createSubmissionKey()).current
   const quotes = useQuery({
     queryKey: ['plan-quotes', invoice.id],
     queryFn: async () => (await api<{ quotes: PlanQuote[] }>('GET', `${base}/invoices/${invoice.id}/plans`)).quotes,
   })
   const plan = useMutation({
-    mutationFn: () => withMinDuration(api('POST', `${base}/invoices/${invoice.id}/plans`, { body: { installments: chosen }, idempotent: true })),
-    onSuccess: () => { setCompleted(true); onDone() },
+    mutationFn: (idempotent: string) => withMinDuration(api('POST', `${base}/invoices/${invoice.id}/plans`, { body: { installments: chosen }, idempotent })),
+    onSuccess: () => { submissionKey.reset(); setCompleted(true); onDone() },
     onError: (e) => setError(errorMessage(e)),
   })
   if (quotes.isLoading) return <Loading />
@@ -77,7 +79,7 @@ function PlanPicker({ base, invoice, onDone }: { base: string; invoice: Invoice;
         pending={plan.isPending}
         error={error}
         onCancel={() => setConfirming(false)}
-        onConfirm={async () => { setError(''); await plan.mutateAsync() }}
+        onConfirm={async () => { setError(''); await plan.mutateAsync(submissionKey.forSubmission(`${invoice.id}:${chosen}`)) }}
       />
     </div>
   )
@@ -90,14 +92,15 @@ function InvoiceModal({ base, invoice, onClose }: { base: string; invoice: Invoi
   const [planning, setPlanning] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [paid, setPaid] = useState<{ invoiceId: string; amount: string } | null>(null)
+  const submissionKey = useRef(createSubmissionKey()).current
   const detail = useQuery({
     queryKey: ['invoices', invoice?.id],
     enabled: !!invoice,
     queryFn: () => api<Invoice>('GET', `${base}/invoices/${invoice!.id}`),
   })
   const pay = useMutation({
-    mutationFn: () => withMinDuration(api('POST', `${base}/invoices/${invoice!.id}/payments`, { body: { amount }, idempotent: true })),
-    onSuccess: () => { setError(''); setPaid({ invoiceId: invoice!.id, amount: amount! }); for (const k of ['invoices', 'credit', 'balance', 'credit-score']) qc.invalidateQueries({ queryKey: [k] }) },
+    mutationFn: (idempotent: string) => withMinDuration(api('POST', `${base}/invoices/${invoice!.id}/payments`, { body: { amount }, idempotent })),
+    onSuccess: () => { submissionKey.reset(); setError(''); setPaid({ invoiceId: invoice!.id, amount: amount! }); for (const k of ['invoices', 'credit', 'balance', 'credit-score']) qc.invalidateQueries({ queryKey: [k] }) },
     onError: (e) => setError(errorMessage(e)),
   })
   const inv = detail.data ?? invoice
@@ -151,7 +154,7 @@ function InvoiceModal({ base, invoice, onClose }: { base: string; invoice: Invoi
             pending={pay.isPending}
             error={error}
             onCancel={() => setConfirming(false)}
-            onConfirm={async () => { setError(''); await pay.mutateAsync() }}
+            onConfirm={async () => { setError(''); await pay.mutateAsync(submissionKey.forSubmission(`${invoice?.id}:${amount}`)) }}
           />
         </div>
       )}

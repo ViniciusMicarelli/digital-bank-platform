@@ -25,6 +25,22 @@ describe('client', () => {
     expect(calls.filter((x) => x.includes('refresh'))).toHaveLength(1)
   })
 
+  it('reuses the caller-provided idempotency key when auth refresh retries a request', async () => {
+    const c = createClient({ baseURL: 'http://api', save: () => {} })
+    c.restore('r1')
+    const keys: string[] = []
+    let attempts = 0
+    vi.stubGlobal('fetch', vi.fn(async (u: string, init: RequestInit) => {
+      if (u.endsWith('/v1/auth/refresh')) return json(200, { access_token: 'a2', refresh_token: 'r2' })
+      keys.push((init.headers as Record<string, string>)['Idempotency-Key'])
+      attempts++
+      return attempts === 1 ? json(401, {}) : json(200, { ok: true })
+    }))
+
+    await expect(c.api('POST', '/v1/payments', { idempotent: 'submission-key-1' })).resolves.toEqual({ ok: true })
+    expect(keys).toEqual(['submission-key-1', 'submission-key-1'])
+  })
+
   it('turns error envelopes into ApiError', async () => {
     const c = createClient({ baseURL: '', save: () => {} })
     vi.stubGlobal('fetch', vi.fn(async () => json(422, { error: { code: 'INSUFFICIENT_FUNDS', message: 'no' } })))

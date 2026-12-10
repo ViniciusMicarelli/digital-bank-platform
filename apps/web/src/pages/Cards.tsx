@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useAccount } from '../app/queries'
 import { MoneyField } from '../components/MoneyField'
 import { MoneyActionConfirmation } from '../components/MoneyActionConfirmation'
@@ -9,6 +9,7 @@ import { BankCard } from '../components/BankCard'
 import { Alert, Badge, Button, Empty, Field, IconButton, IconTile, Loading, Modal, PageTitle, Panel, Sandbox, Select, Toggle } from '../components/ui'
 import { cx, dateTimeBR } from '../lib/format'
 import { api } from '../lib/api'
+import { createSubmissionKey } from '../lib/idempotency'
 import { withMinDuration } from '../lib/actionTiming'
 import { declineReasonText, disputeReasons, errorMessage, formatBRL, type Card, type CardDetails, type CardPurchase, type CardToken, type DisputeReason } from '@bank/core'
 
@@ -129,17 +130,19 @@ function SimulatePurchase({ card, reveal }: { card: Card; reveal: () => Promise<
   const [country, setCountry] = useState('BR')
   const [result, setResult] = useState('')
   const [confirming, setConfirming] = useState(false)
+  const submissionKey = useRef(createSubmissionKey()).current
   const buy = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (idempotent: string) => {
       const d = await reveal()
       return withMinDuration((async () => {
         const auth = await api<{ id: string; status: string; response_code: string; reason: string }>('POST', '/v1/sandbox/card-network/authorizations', {
-          body: { pan: d.pan, expiry_month: d.expiry_month, expiry_year: d.expiry_year, cvv: d.cvv, amount, merchant_name: merchant, mcc: '5462', country, channel: 'ONLINE', function: fn, installments: fn === 'CREDIT' ? Number(installments) : 1 } })
+          body: { pan: d.pan, expiry_month: d.expiry_month, expiry_year: d.expiry_year, cvv: d.cvv, amount, merchant_name: merchant, mcc: '5462', country, channel: 'ONLINE', function: fn, installments: fn === 'CREDIT' ? Number(installments) : 1, network_reference: idempotent }, idempotent })
         if (auth.status === 'APPROVED') await api('POST', `/v1/sandbox/card-network/authorizations/${auth.id}/clear`, { body: {} })
         return auth
       })())
     },
     onSuccess: (a) => {
+      submissionKey.reset()
       setResult(a.status === 'APPROVED' ? `Aprovada: ${formatBRL(amount!)} em ${merchant}.` : `Recusada (código ${a.response_code}): ${declineReasonText(a.reason)}.`)
       qc.invalidateQueries({ queryKey: ['balance'] })
       qc.invalidateQueries({ queryKey: ['purchases', card.id] })
@@ -175,7 +178,7 @@ function SimulatePurchase({ card, reveal }: { card: Card; reveal: () => Promise<
         pending={buy.isPending}
         error={buy.isError ? result : undefined}
         onCancel={() => setConfirming(false)}
-        onConfirm={async () => { setResult(''); await buy.mutateAsync() }}
+        onConfirm={async () => { setResult(''); await buy.mutateAsync(submissionKey.forSubmission(JSON.stringify([card.id, amount, merchant, fn, installments, country]))) }}
       />
     </Sandbox>
   )

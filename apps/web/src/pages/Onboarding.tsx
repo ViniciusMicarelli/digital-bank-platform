@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { keys, useAccounts, useProfile } from '../app/queries'
 import { Check, IdCard, Landmark, LogOut, ScanFace, ShieldCheck } from 'lucide-react'
@@ -10,6 +10,7 @@ import { useReveal } from '../lib/motion'
 import { Alert, Badge, Button, Field, Loading, Panel, Sandbox, Select } from '../components/ui'
 import { cx } from '../lib/format'
 import { api, logout } from '../lib/api'
+import { createSubmissionKey } from '../lib/idempotency'
 import { withMinDuration } from '../lib/actionTiming'
 import { errorMessage, type Profile } from '@bank/core'
 import { maskCPF } from '../lib/format'
@@ -104,6 +105,7 @@ export function OnboardingPage() {
   const [editing, setEditing] = useState(false)
   const [confirmingOpen, setConfirmingOpen] = useState(false)
   const [error, setError] = useState('')
+  const openKey = useRef(createSubmissionKey()).current
   const refresh = () => qc.invalidateQueries({ queryKey: keys.profile })
   const scope = useReveal<HTMLElement>([profile.data?.kyc_status])
 
@@ -113,8 +115,9 @@ export function OnboardingPage() {
     onSuccess: refresh,
   })
   const open = useMutation({
-    mutationFn: () => withMinDuration(api('POST', '/v1/accounts', { body: {}, idempotent: true })),
+    mutationFn: (idempotent: string) => withMinDuration(api('POST', '/v1/accounts', { body: {}, idempotent })),
     onSuccess: async () => {
+      openKey.reset()
       await qc.invalidateQueries({ queryKey: keys.accounts })
       nav('/')
     },
@@ -198,7 +201,7 @@ export function OnboardingPage() {
         pending={open.isPending}
         error={error}
         onCancel={() => setConfirmingOpen(false)}
-        onConfirm={async () => { setError(''); await open.mutateAsync() }}
+        onConfirm={async () => { setError(''); await open.mutateAsync(openKey.forSubmission('open-account')) }}
       />
     </div>
   )

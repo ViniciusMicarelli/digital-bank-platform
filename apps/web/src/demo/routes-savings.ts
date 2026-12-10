@@ -128,7 +128,7 @@ export const savingsRoutes: Route[] = [
     return new Reply(204)
   }],
   // ---- sandbox: skip the calendar
-  ['POST', '/v1/sandbox/accounts/:id/savings/:bid/schedule/run', (c, r) => {
+  ['POST', '/v1/sandbox/accounts/:id/savings/:bid/schedule/run', (c, r) => c.once(r.headers['idempotency-key'], () => {
     const b = active(c, r.params.bid)
     if (!b.schedule) fail(404, 'NO_SCHEDULE')
     try {
@@ -141,7 +141,7 @@ export const savingsRoutes: Route[] = [
     b.schedule!.nextRun = addMonths(b.schedule!.nextRun, 1, b.schedule!.day)
     c.save()
     return new Reply(204)
-  }],
+  })],
   ['POST', '/v1/sandbox/accounts/:id/savings/:bid/yield', (c, r) => {
     yieldDays(c, active(c, r.params.bid), Math.max(1, Math.min(365, Number(r.body.days) || 30)))
     c.save()

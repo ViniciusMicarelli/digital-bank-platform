@@ -1,12 +1,13 @@
 import { errorMessage, formatBRL, savingsMovementLabel, type SavingsBox, type SavingsMovement, type SavingsSummary } from '@bank/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowDownLeft, ArrowUpRight, CalendarClock, Pencil, PiggyBank, Plus, Sparkles, Target, TrendingUp, X } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useAccount } from '../app/queries'
 import { MoneyField } from '../components/MoneyField'
 import { MoneyActionConfirmation } from '../components/MoneyActionConfirmation'
 import { Alert, Button, Empty, Field, IconTile, Loading, Modal, PageTitle, Panel, Sandbox, Select, Stat, Tabs, Toggle } from '../components/ui'
 import { api } from '../lib/api'
+import { createSubmissionKey } from '../lib/idempotency'
 import { withMinDuration } from '../lib/actionTiming'
 import { cx, dateBR, dateTimeBR } from '../lib/format'
 
@@ -163,11 +164,14 @@ function BoxDetail({ base, accountId, id, onClosed }: { base: string; accountId:
   const [confirmingSchedule, setConfirmingSchedule] = useState(false)
   const [confirmingRoundUp, setConfirmingRoundUp] = useState(false)
   const [nextRoundUp, setNextRoundUp] = useState(false)
+  const moveKey = useRef(createSubmissionKey()).current
+  const scheduleKey = useRef(createSubmissionKey()).current
   const detail = useQuery({ queryKey: ['savings', accountId, id], queryFn: () => api<SavingsBox>('GET', `${base}/${id}`) })
   const refresh = () => { for (const k of ['savings', 'balance', 'statement']) qc.invalidateQueries({ queryKey: [k] }) }
   const move = useMutation({
-    mutationFn: () => withMinDuration(api<{ movement: SavingsMovement }>('POST', `${base}/${id}/${tab === 'in' ? 'deposits' : 'withdrawals'}`, { body: { amount }, idempotent: true })),
+    mutationFn: (idempotent: string) => withMinDuration(api<{ movement: SavingsMovement }>('POST', `${base}/${id}/${tab === 'in' ? 'deposits' : 'withdrawals'}`, { body: { amount }, idempotent })),
     onSuccess: () => {
+      moveKey.reset()
       setMessage({ tone: 'green', text: tab === 'in' ? `${formatBRL(amount!)} guardados.` : `${formatBRL(amount!)} voltaram para a conta.` })
       refresh()
     },
@@ -184,9 +188,9 @@ function BoxDetail({ base, accountId, id, onClosed }: { base: string; accountId:
     onError: (e) => setMessage({ tone: 'red', text: errorMessage(e) }),
   })
   const runSchedule = useMutation({
-    mutationFn: () => withMinDuration(api('POST', `/v1/sandbox/accounts/${accountId}/savings/${id}/schedule/run`)),
-    onSuccess: refresh,
-    onError: (e) => { setMessage({ tone: 'red', text: errorMessage(e) }); refresh() },
+    mutationFn: (idempotent: string) => withMinDuration(api('POST', `/v1/sandbox/accounts/${accountId}/savings/${id}/schedule/run`, { idempotent })),
+    onSuccess: () => { scheduleKey.reset(); refresh() },
+    onError: (e) => setMessage({ tone: 'red', text: errorMessage(e) }),
   })
   const simulate = useMutation({
     mutationFn: () => api('POST', `/v1/sandbox/accounts/${accountId}/savings/${id}/yield`, { body: { days: 30 } }),
@@ -262,7 +266,7 @@ function BoxDetail({ base, accountId, id, onClosed }: { base: string; accountId:
         pending={move.isPending}
         error={message?.tone === 'red' ? message.text : undefined}
         onCancel={() => setConfirmingMove(false)}
-        onConfirm={async () => { setMessage(null); await move.mutateAsync() }}
+        onConfirm={async () => { setMessage(null); await move.mutateAsync(moveKey.forSubmission(JSON.stringify([id, tab, amount]))) }}
       />
       <MoneyActionConfirmation
         open={closing}
@@ -290,7 +294,7 @@ function BoxDetail({ base, accountId, id, onClosed }: { base: string; accountId:
         pending={runSchedule.isPending}
         error={message?.tone === 'red' ? message.text : undefined}
         onCancel={() => setConfirmingSchedule(false)}
-        onConfirm={async () => { setMessage(null); await runSchedule.mutateAsync() }}
+        onConfirm={async () => { setMessage(null); await runSchedule.mutateAsync(scheduleKey.forSubmission(`${id}:${b.schedule?.next_run ?? 'none'}`)) }}
       />
       <MoneyActionConfirmation
         open={confirmingRoundUp}
