@@ -1,6 +1,6 @@
-import { addBRL, errorMessage, formatBRL, type BoletoPayment, type BoletoQuote } from '@bank/core'
+import { addBRL, createSubmissionKey, errorMessage, formatBRL, type BoletoPayment, type BoletoQuote } from '@bank/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Barcode, Check, ReceiptText } from 'lucide-react-native'
 import { Button, Card, Field, MoneyField, Muted, Notice, Row, Sandbox, Screen, Txt } from '../components/ui'
 import { font } from '../lib/theme'
@@ -17,6 +17,7 @@ export default function Boletos() {
   const [done, setDone] = useState('')
   const [error, setError] = useState('')
   const [amount, setAmount] = useState<string | null>(null)
+  const payKey = useRef(createSubmissionKey()).current
   const base = `/v1/accounts/${account?.id}/boleto-payments`
   const payments = useQuery({ queryKey: ['boletos', account?.id], enabled: !!account, queryFn: async () => (await api<{ payments: BoletoPayment[] }>('GET', base)).payments })
   const lookup = useMutation({
@@ -24,8 +25,8 @@ export default function Boletos() {
     onSuccess: (q) => { setQuote(q); setError(''); setDone('') }, onError: (e) => setError(errorMessage(e)),
   })
   const pay = useMutation({
-    mutationFn: () => api<BoletoPayment>('POST', base, { body: { line: quote!.line }, idempotent: true }),
-    onSuccess: (p) => { setDone(`${formatBRL(p.amount)} para ${p.payee.name}`); setQuote(null); setLine(''); qc.invalidateQueries({ queryKey: ['boletos'] }); qc.invalidateQueries({ queryKey: ['balance'] }) },
+    mutationFn: (idempotencyKey: string) => api<BoletoPayment>('POST', base, { body: { line: quote!.line }, idempotent: idempotencyKey }),
+    onSuccess: (p) => { payKey.reset(); setDone(`${formatBRL(p.amount)} para ${p.payee.name}`); setQuote(null); setLine(''); qc.invalidateQueries({ queryKey: ['boletos'] }); qc.invalidateQueries({ queryKey: ['balance'] }) },
     onError: (e) => setError(errorMessage(e)),
   })
   const issue = useMutation({
@@ -42,7 +43,7 @@ export default function Boletos() {
             <Row icon={Barcode} tone="amber" title={quote.payee.name} subtitle={`${quote.payee.bank} · vence ${date(quote.due_date)}`} />
             <Muted>Valor {formatBRL(quote.nominal)} · multa e juros {formatBRL(addBRL(quote.fine.amount, quote.interest.amount))}</Muted>
             <Txt variant="title">{formatBRL(quote.total)}</Txt>
-            <Button title="Pagar agora" loading={pay.isPending} onPress={() => pay.mutate()} />
+            <Button title="Pagar agora" loading={pay.isPending} onPress={() => pay.mutate(payKey.forSubmission(quote.line))} />
           </>
         )}
         <Notice tone="green">{done && `Boleto pago: ${done}`}</Notice>

@@ -44,6 +44,25 @@ export function newIdempotencyKey(): string {
   })
 }
 
+/** Keeps one idempotency key for a logical submission until it succeeds or its input changes. */
+export function createSubmissionKey(generate: () => string = newIdempotencyKey) {
+  let identity: string | null = null
+  let key: string | null = null
+  return {
+    forSubmission(nextIdentity: string): string {
+      if (identity !== nextIdentity || key === null) {
+        identity = nextIdentity
+        key = generate()
+      }
+      return key
+    },
+    reset() {
+      identity = null
+      key = null
+    },
+  }
+}
+
 export function createClient(opts: ClientOptions) {
   let access: string | null = null
   let refreshToken: string | null = null
