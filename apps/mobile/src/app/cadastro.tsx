@@ -1,7 +1,7 @@
-import { errorMessage } from '@bank/core'
+import { createSubmissionKey, errorMessage } from '@bank/core'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Redirect } from 'expo-router'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Check, IdCard, Landmark, LogOut, ScanFace, ShieldCheck } from 'lucide-react-native'
 import { View } from 'react-native'
 import Animated, { FadeInDown } from 'react-native-reanimated'
@@ -43,6 +43,7 @@ export default function Onboarding() {
   const accounts = useAccounts()
   const [f, setF] = useState({ name: '', cpf: '', birth: '', cep: '', street: '', number: '', city: '', state: 'SP' })
   const [error, setError] = useState('')
+  const accountKey = useRef(createSubmissionKey()).current
   const refresh = () => qc.invalidateQueries({ queryKey: ['profile'] })
   const fail = (e: unknown) => setError(errorMessage(e))
   const save = useMutation({
@@ -53,8 +54,8 @@ export default function Onboarding() {
   const kyc = useMutation({ mutationFn: () => api('POST', '/v1/me/kyc'), onSuccess: refresh, onError: fail })
   const review = useMutation({ mutationFn: () => api('POST', '/v1/sandbox/kyc/review', { body: { approve: true } }), onSuccess: refresh })
   const open = useMutation({
-    mutationFn: () => api('POST', '/v1/accounts', { body: {}, idempotent: true }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['accounts'] }), onError: fail,
+    mutationFn: (idempotencyKey: string) => api('POST', '/v1/accounts', { body: {}, idempotent: idempotencyKey }),
+    onSuccess: () => { accountKey.reset(); return qc.invalidateQueries({ queryKey: ['accounts'] }) }, onError: fail,
   })
   if (profile.isLoading || accounts.isLoading) return <Screen><Loading rows={4} /></Screen>
   const p = profile.data
@@ -100,7 +101,7 @@ export default function Onboarding() {
           <View style={{ alignItems: 'center', paddingVertical: 6 }}><IconTile icon={Check} tone="brand" size={56} /></View>
           <Muted>Tudo certo, {p.full_name.split(' ')[0]}. A conta será aberta com o nome e o CPF verificados.</Muted>
           <Notice>{error}</Notice>
-          <Button title="Abrir minha conta" loading={open.isPending} onPress={() => open.mutate()} />
+          <Button title="Abrir minha conta" loading={open.isPending} onPress={() => open.mutate(accountKey.forSubmission('open-account'))} />
         </Card>
       )}
       <Button title="Sair" variant="ghost" icon={LogOut} onPress={() => client.logout()} />

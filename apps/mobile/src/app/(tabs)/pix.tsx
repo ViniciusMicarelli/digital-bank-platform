@@ -1,8 +1,8 @@
-import { errorMessage, formatBRL, type Party, type PixContact, type PixKey } from '@bank/core'
+import { createSubmissionKey, errorMessage, formatBRL, type Party, type PixContact, type PixKey } from '@bank/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, IdCard, KeyRound, Mail, QrCode, Send, Share2, Smartphone, Star, type LucideIcon } from 'lucide-react-native'
 import QRCode from 'qrcode'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ScrollView, Share, View } from 'react-native'
 import Animated, { ZoomIn } from 'react-native-reanimated'
 import { SvgXml } from 'react-native-svg'
@@ -50,7 +50,7 @@ function SendPix({ accountId }: { accountId: string }) {
   const [amount, setAmount] = useState<string | null>(null)
   const [done, setDone] = useState<string | null>(null)
   const [error, setError] = useState('')
-  const [idem, setIdem] = useState(() => crypto.randomUUID())
+  const sendKey = useRef(createSubmissionKey()).current
   const contacts = useQuery({
     queryKey: ['pix', accountId, 'contacts'],
     queryFn: async () => (await api<{ contacts: PixContact[] }>('GET', `/v1/accounts/${accountId}/pix/contacts`)).contacts,
@@ -67,11 +67,11 @@ function SendPix({ accountId }: { accountId: string }) {
     onSuccess: (r) => { setOwner(r.owner); setError('') }, onError: (e) => setError(errorMessage(e)),
   })
   const send = useMutation({
-    mutationFn: () => api('POST', `/v1/accounts/${accountId}/pix/transfers`, { body: { key: key.trim(), amount, description: '' }, idempotent: idem }),
-    onSuccess: () => { setDone(`${formatBRL(amount!)} para ${owner!.name}`); for (const k of ['balance', 'pix']) qc.invalidateQueries({ queryKey: [k] }) },
+    mutationFn: (idempotencyKey: string) => api('POST', `/v1/accounts/${accountId}/pix/transfers`, { body: { key: key.trim(), amount, description: '' }, idempotent: idempotencyKey }),
+    onSuccess: () => { sendKey.reset(); setDone(`${formatBRL(amount!)} para ${owner!.name}`); for (const k of ['balance', 'pix']) qc.invalidateQueries({ queryKey: [k] }) },
     onError: (e) => setError(errorMessage(e)),
   })
-  const reset = () => { setKey(''); setOwner(null); setDone(null); setError(''); setIdem(crypto.randomUUID()) }
+  const reset = () => { setKey(''); setOwner(null); setDone(null); setError(''); sendKey.reset() }
   if (done) return <Success title="Pix enviado ✓" detail={done} onAgain={reset} />
   return (
     <Card title="Enviar Pix" icon={Send}>
@@ -109,7 +109,7 @@ function SendPix({ accountId }: { accountId: string }) {
           </View>
           <MoneyField label="Valor" onValue={setAmount} />
           <Notice>{error}</Notice>
-          <Button title={`Enviar ${amount ? formatBRL(amount) : ''}`} icon={Send} disabled={!amount} loading={send.isPending} onPress={() => send.mutate()} />
+          <Button title={`Enviar ${amount ? formatBRL(amount) : ''}`} icon={Send} disabled={!amount} loading={send.isPending} onPress={() => send.mutate(sendKey.forSubmission(JSON.stringify([accountId, key.trim(), amount])))} />
           <Button title="Voltar" variant="ghost" onPress={reset} />
         </>
       )}
@@ -186,13 +186,14 @@ function PayQR({ accountId }: { accountId: string }) {
   const [amount, setAmount] = useState<string | null>(null)
   const [result, setResult] = useState('')
   const [error, setError] = useState('')
+  const payKey = useRef(createSubmissionKey()).current
   const decode = useMutation({
     mutationFn: () => api<typeof info>('POST', '/v1/pix/qr-codes/decode', { body: { payload: payload.trim() } }),
     onSuccess: (d) => { setInfo(d); setError('') }, onError: (e) => setError(errorMessage(e)),
   })
   const pay = useMutation({
-    mutationFn: () => api('POST', `/v1/accounts/${accountId}/pix/qr-payments`, { body: { payload: payload.trim(), amount: info?.amount ? undefined : amount }, idempotent: true }),
-    onSuccess: () => { setResult('Pago ✓'); qc.invalidateQueries({ queryKey: ['balance'] }) }, onError: (e) => setError(errorMessage(e)),
+    mutationFn: (idempotencyKey: string) => api('POST', `/v1/accounts/${accountId}/pix/qr-payments`, { body: { payload: payload.trim(), amount: info?.amount ? undefined : amount }, idempotent: idempotencyKey }),
+    onSuccess: () => { payKey.reset(); setResult('Pago ✓'); qc.invalidateQueries({ queryKey: ['balance'] }) }, onError: (e) => setError(errorMessage(e)),
   })
   return (
     <Card title="Pagar Pix copia e cola" icon={QrCode}>
@@ -201,7 +202,7 @@ function PayQR({ accountId }: { accountId: string }) {
         <>
           <Row icon={Send} tone="brand" title={info.receiver.name} subtitle={info.receiver.bank} />
           {info.amount ? <Txt variant="title">{formatBRL(info.amount.amount)}</Txt> : <MoneyField label="Valor" onValue={setAmount} />}
-          <Button title="Pagar" loading={pay.isPending} onPress={() => pay.mutate()} />
+          <Button title="Pagar" loading={pay.isPending} onPress={() => pay.mutate(payKey.forSubmission(JSON.stringify([payload.trim(), info.amount?.amount ?? amount])))} />
         </>
       )}
       <Notice tone="green">{result}</Notice>

@@ -1,7 +1,7 @@
-import { errorMessage, formatBRL, savingsMovementLabel, type SavingsBox, type SavingsSummary } from '@bank/core'
+import { createSubmissionKey, errorMessage, formatBRL, reconcileDefinitiveFailure, savingsMovementLabel, type SavingsBox, type SavingsSummary } from '@bank/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowDownLeft, ArrowUpRight, CalendarClock, PiggyBank, Plus, Sparkles, X } from 'lucide-react-native'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { View } from 'react-native'
 import { Button, Card, Field, Loading, MoneyField, Muted, Notice, Press, Row, Sandbox, Screen, Segmented, Toggle, Txt } from '../components/ui'
 import { api } from '../lib/client'
@@ -14,9 +14,10 @@ function NewBox({ base, onDone }: { base: string; onDone: (b: SavingsBox) => voi
   const [name, setName] = useState('')
   const [goal, setGoal] = useState<string | null>(null)
   const [error, setError] = useState('')
+  const createKey = useRef(createSubmissionKey()).current
   const create = useMutation({
-    mutationFn: () => api<SavingsBox>('POST', base, { body: { name, goal: goal ?? '' }, idempotent: true }),
-    onSuccess: onDone,
+    mutationFn: (key: string) => api<SavingsBox>('POST', base, { body: { name, goal: goal ?? '' }, idempotent: key }),
+    onSuccess: (box) => { createKey.reset(); onDone(box) },
     onError: (e) => setError(errorMessage(e)),
   })
   return (
@@ -24,7 +25,7 @@ function NewBox({ base, onDone }: { base: string; onDone: (b: SavingsBox) => voi
       <Field label="Nome" placeholder="Viagem, reserva…" maxLength={40} value={name} onChangeText={setName} />
       <MoneyField label="Meta (opcional)" onValue={setGoal} />
       <Notice>{error}</Notice>
-      <Button title="Criar caixinha" icon={Plus} disabled={!name.trim()} loading={create.isPending} onPress={() => create.mutate()} />
+      <Button title="Criar caixinha" icon={Plus} disabled={!name.trim()} loading={create.isPending} onPress={() => create.mutate(createKey.forSubmission(JSON.stringify([name.trim(), goal ?? ''])))} />
     </Card>
   )
 }
@@ -85,20 +86,26 @@ function BoxDetail({ base, accountId, id, onClosed }: { base: string; accountId:
   const [tab, setTab] = useState<'in' | 'out'>('in')
   const [amount, setAmount] = useState<string | null>(null)
   const [message, setMessage] = useState<{ tone: 'green' | 'red'; text: string } | null>(null)
+  const moveKey = useRef(createSubmissionKey()).current
+  const closeKey = useRef(createSubmissionKey()).current
+  const scheduleKey = useRef(createSubmissionKey()).current
   const detail = useQuery({ queryKey: ['savings', accountId, id], queryFn: () => api<SavingsBox>('GET', `${base}/${id}`) })
-  const refresh = () => { for (const k of ['savings', 'balance', 'statement']) qc.invalidateQueries({ queryKey: [k] }) }
+  const refresh = () => Promise.all(['savings', 'balance', 'statement'].map((k) => qc.invalidateQueries({ queryKey: [k] })))
   const fail = (e: unknown) => setMessage({ tone: 'red', text: errorMessage(e) })
   const move = useMutation({
-    mutationFn: () => api('POST', `${base}/${id}/${tab === 'in' ? 'deposits' : 'withdrawals'}`, { body: { amount }, idempotent: true }),
-    onSuccess: () => { setMessage({ tone: 'green', text: tab === 'in' ? `${formatBRL(amount!)} guardados.` : `${formatBRL(amount!)} voltaram para a conta.` }); refresh() },
+    mutationFn: (key: string) => api('POST', `${base}/${id}/${tab === 'in' ? 'deposits' : 'withdrawals'}`, { body: { amount }, idempotent: key }),
+    onSuccess: () => { moveKey.reset(); setMessage({ tone: 'green', text: tab === 'in' ? `${formatBRL(amount!)} guardados.` : `${formatBRL(amount!)} voltaram para a conta.` }); refresh() },
     onError: fail,
   })
-  const close = useMutation({ mutationFn: () => api('DELETE', `${base}/${id}`, { idempotent: true }), onSuccess: () => { refresh(); onClosed() }, onError: fail })
+  const close = useMutation({ mutationFn: (key: string) => api('DELETE', `${base}/${id}`, { idempotent: key }), onSuccess: () => { closeKey.reset(); refresh(); onClosed() }, onError: fail })
   const roundUp = useMutation({ mutationFn: (enabled: boolean) => api('PUT', `${base}/${id}/round-up`, { body: { enabled } }), onSuccess: refresh, onError: fail })
   const runSchedule = useMutation({
-    mutationFn: () => api('POST', `/v1/sandbox/accounts/${accountId}/savings/${id}/schedule/run`),
-    onSuccess: refresh,
-    onError: (e) => { fail(e); refresh() },
+    mutationFn: (key: string) => api('POST', `/v1/sandbox/accounts/${accountId}/savings/${id}/schedule/run`, { idempotent: key }),
+    onSuccess: () => { scheduleKey.reset(); refresh() },
+    onError: async (e) => {
+      fail(e)
+      await reconcileDefinitiveFailure(e, () => scheduleKey.reset(), refresh)
+    },
   })
   const simulate = useMutation({ mutationFn: () => api('POST', `/v1/sandbox/accounts/${accountId}/savings/${id}/yield`, { body: { days: 30 } }), onSuccess: refresh, onError: fail })
   const b = detail.data
@@ -113,7 +120,7 @@ function BoxDetail({ base, accountId, id, onClosed }: { base: string; accountId:
         <Txt variant="caption" tone="muted">Rende {rate(b.annual_rate_bp)} ao ano, todo dia. Resgate quando quiser.</Txt>
         <Segmented value={tab} onChange={(t) => { setTab(t); setMessage(null) }} options={[['in', 'Guardar'], ['out', 'Resgatar']]} />
         <MoneyField key={tab} label={tab === 'in' ? 'Quanto guardar' : 'Quanto resgatar'} onValue={setAmount} />
-        <Button title={tab === 'in' ? 'Guardar' : 'Resgatar'} icon={tab === 'in' ? ArrowDownLeft : ArrowUpRight} disabled={!amount} loading={move.isPending} onPress={() => move.mutate()} />
+        <Button title={tab === 'in' ? 'Guardar' : 'Resgatar'} icon={tab === 'in' ? ArrowDownLeft : ArrowUpRight} disabled={!amount} loading={move.isPending} onPress={() => move.mutate(moveKey.forSubmission(JSON.stringify([id, tab, amount])))} />
         {message && <Notice tone={message.tone}>{message.text}</Notice>}
       </Card>
       <ScheduleCard base={base} box={b} onChange={refresh} />
@@ -130,10 +137,10 @@ function BoxDetail({ base, accountId, id, onClosed }: { base: string; accountId:
         <Button title="Simular 30 dias de rendimento" icon={Sparkles} variant="secondary" loading={simulate.isPending} onPress={() => simulate.mutate()} />
         {b.schedule && (
           <Button title="Fazer o depósito programado agora" icon={CalendarClock} variant="secondary" loading={runSchedule.isPending}
-            onPress={() => { setMessage(null); runSchedule.mutate() }} />
+            onPress={() => { setMessage(null); runSchedule.mutate(scheduleKey.forSubmission(JSON.stringify([id, b.schedule?.next_run]))) }} />
         )}
       </Sandbox>
-      <Button title="Encerrar e resgatar tudo" icon={X} variant="danger" loading={close.isPending} onPress={() => close.mutate()} />
+      <Button title="Encerrar e resgatar tudo" icon={X} variant="danger" loading={close.isPending} onPress={() => close.mutate(closeKey.forSubmission(id))} />
     </>
   )
 }

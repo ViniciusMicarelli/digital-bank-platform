@@ -1,6 +1,6 @@
-import { ApiError, compareBRL, errorMessage, formatBRL, scoreBands, scoreFactorText, type CreditLine, type CreditScore, type InstallmentPlan, type Invoice, type LimitRequest, type PlanQuote } from '@bank/core'
+import { ApiError, compareBRL, createSubmissionKey, errorMessage, formatBRL, scoreBands, scoreFactorText, type CreditLine, type CreditScore, type InstallmentPlan, type Invoice, type LimitRequest, type PlanQuote } from '@bank/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { View } from 'react-native'
 import { CalendarClock, Gauge, Layers, Receipt, ShieldCheck, Wallet } from 'lucide-react-native'
 import { LinearGradient } from 'expo-linear-gradient'
@@ -33,8 +33,9 @@ function PlanPicker({ base, invoice, onDone }: { base: string; invoice: Invoice;
   const { c } = useTheme()
   const [chosen, setChosen] = useState<number | null>(null)
   const [error, setError] = useState('')
+  const planKey = useRef(createSubmissionKey()).current
   const quotes = useQuery({ queryKey: ['plan-quotes', invoice.id], queryFn: async () => (await api<{ quotes: PlanQuote[] }>('GET', `${base}/invoices/${invoice.id}/plans`)).quotes })
-  const plan = useMutation({ mutationFn: () => api('POST', `${base}/invoices/${invoice.id}/plans`, { body: { installments: chosen }, idempotent: true }), onSuccess: onDone, onError: (e) => setError(errorMessage(e)) })
+  const plan = useMutation({ mutationFn: (key: string) => api('POST', `${base}/invoices/${invoice.id}/plans`, { body: { installments: chosen }, idempotent: key }), onSuccess: () => { planKey.reset(); onDone() }, onError: (e) => setError(errorMessage(e)) })
   if (!quotes.data) return <Loading />
   const pick = quotes.data.find((q) => q.installments === chosen)
   return (
@@ -50,7 +51,7 @@ function PlanPicker({ base, invoice, onDone }: { base: string; invoice: Invoice;
       ))}
       {pick && <Txt variant="caption" tone="muted">Juros de {pick.monthly_rate.toLocaleString('pt-BR')}% ao mês · CET de {pick.annual_cost.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% ao ano. A primeira parcela entra na fatura atual.</Txt>}
       <Notice>{error}</Notice>
-      <Button title={pick ? `Parcelar em ${pick.installments}x` : 'Escolha as parcelas'} variant="credit" disabled={!pick} loading={plan.isPending} onPress={() => plan.mutate()} />
+      <Button title={pick ? `Parcelar em ${pick.installments}x` : 'Escolha as parcelas'} variant="credit" disabled={!pick} loading={plan.isPending} onPress={() => plan.mutate(planKey.forSubmission(`${invoice.id}:${chosen}`))} />
     </View>
   )
 }
@@ -90,11 +91,13 @@ function ScoreCard({ score }: { score: CreditScore }) {
 function LimitCard({ base, line, score }: { base: string; line: CreditLine; score?: CreditScore }) {
   const qc = useQueryClient()
   const [amount, setAmount] = useState<string | null>(null)
+  const limitKey = useRef(createSubmissionKey()).current
   const [message, setMessage] = useState<{ tone: 'green' | 'red' | 'amber'; text: string } | null>(null)
   const requests = useQuery({ queryKey: ['limit-requests', base], queryFn: async () => (await api<{ requests: LimitRequest[] }>('GET', `${base}/limit-requests`)).requests })
   const ask = useMutation({
-    mutationFn: () => api<LimitRequest>('POST', `${base}/limit`, { body: { amount }, idempotent: true }),
+    mutationFn: (key: string) => api<LimitRequest>('POST', `${base}/limit`, { body: { amount }, idempotent: key }),
     onSuccess: (r) => {
+      limitKey.reset()
       setMessage(r.status === 'APPROVED' ? { tone: 'green', text: `Seu limite agora é ${formatBRL(r.granted)}.` }
         : r.status === 'IN_REVIEW' ? { tone: 'amber', text: 'Pedido em análise. Avisamos quando terminar.' }
           : { tone: 'red', text: r.reason === 'LOW_SCORE' ? 'Seu score ainda está baixo para aumentar o limite.' : 'Não foi possível aumentar o limite agora.' })
@@ -113,7 +116,7 @@ function LimitCard({ base, line, score }: { base: string; line: CreditLine; scor
               : 'Diminuir é na hora; aumentos passam por um analista.'}
           </Muted>
           <MoneyField label="Novo limite" onValue={setAmount} />
-          <Button title="Pedir novo limite" variant="credit" disabled={!amount} loading={ask.isPending} onPress={() => ask.mutate()} />
+          <Button title="Pedir novo limite" variant="credit" disabled={!amount} loading={ask.isPending} onPress={() => ask.mutate(limitKey.forSubmission(`${base}:${amount}`))} />
         </>
       )}
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
@@ -128,6 +131,8 @@ export default function Credit() {
   const [amount, setAmount] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [planning, setPlanning] = useState(false)
+  const activationKey = useRef(createSubmissionKey()).current
+  const paymentKey = useRef(createSubmissionKey()).current
   const line = useQuery({
     queryKey: ['credit', account?.id], enabled: !!account,
     queryFn: async () => { try { return await api<CreditLine>('GET', base) } catch (e) { if (e instanceof ApiError && e.status === 404) return null; throw e } },
@@ -136,16 +141,16 @@ export default function Credit() {
   const score = useQuery({ queryKey: ['credit-score', account?.id], enabled: !!line.data, queryFn: () => api<CreditScore>('GET', `${base}/score`) })
   const plans = useQuery({ queryKey: ['installments', account?.id], enabled: !!line.data, queryFn: async () => (await api<{ plans: InstallmentPlan[] }>('GET', `${base}/installments`)).plans })
   const refresh = () => { for (const k of ['credit', 'invoices', 'balance', 'installments', 'plan-quotes', 'credit-score']) qc.invalidateQueries({ queryKey: [k] }) }
-  const activate = useMutation({ mutationFn: () => api('POST', base, { body: { closing_day: 10 }, idempotent: true }), onSuccess: refresh, onError: (e) => setError(errorMessage(e)) })
+  const activate = useMutation({ mutationFn: (key: string) => api('POST', base, { body: { closing_day: 10 }, idempotent: key }), onSuccess: () => { activationKey.reset(); return refresh() }, onError: (e) => setError(errorMessage(e)) })
   const toPay = invoices.data?.find((i) => i.status === 'CLOSED')
-  const pay = useMutation({ mutationFn: () => api('POST', `${base}/invoices/${toPay!.id}/payments`, { body: { amount }, idempotent: true }), onSuccess: () => { setError(''); refresh() }, onError: (e) => setError(errorMessage(e)) })
+  const pay = useMutation({ mutationFn: (key: string) => api('POST', `${base}/invoices/${toPay!.id}/payments`, { body: { amount }, idempotent: key }), onSuccess: () => { paymentKey.reset(); setError(''); refresh() }, onError: (e) => setError(errorMessage(e)) })
   const cycle = useMutation({ mutationFn: (action: string) => api('POST', `/v1/sandbox/accounts/${account!.id}/credit/cycle`, { body: { action } }), onSuccess: refresh })
   if (!account || line.isLoading) return <Loading />
   if (!line.data) {
     return (
       <Screen>
         <Card title="Ativar crédito" icon={Wallet}><Muted>Limite inicial de R$ 1.000,00, fatura fechando todo dia 10.</Muted><Notice>{error}</Notice>
-          <Button title="Ativar crédito" variant="credit" loading={activate.isPending} onPress={() => activate.mutate()} /></Card>
+          <Button title="Ativar crédito" variant="credit" loading={activate.isPending} onPress={() => activate.mutate(activationKey.forSubmission(`${account.id}:activate-credit`))} /></Card>
       </Screen>
     )
   }
@@ -162,7 +167,7 @@ export default function Credit() {
             <>
               <MoneyField label="Pagar" onValue={setAmount} />
               <Notice>{error}</Notice>
-              <Button title="Pagar com saldo" variant="credit" disabled={!amount} loading={pay.isPending} onPress={() => pay.mutate()} />
+              <Button title="Pagar com saldo" variant="credit" disabled={!amount} loading={pay.isPending} onPress={() => pay.mutate(paymentKey.forSubmission(`${toPay.id}:${amount}`))} />
               {compareBRL(toPay.remaining.amount, '100.00') >= 0 && <Button title="Parcelar fatura" variant="secondary" onPress={() => setPlanning(true)} />}
             </>
           )}

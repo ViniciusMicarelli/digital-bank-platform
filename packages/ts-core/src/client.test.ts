@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, createClient } from './client'
+import { ApiError, createClient, createSubmissionKey } from './client'
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status })
 
@@ -47,6 +47,33 @@ describe('client', () => {
     const err = await c.api('POST', '/v1/x').catch((e) => e)
     expect(err).toBeInstanceOf(ApiError)
     expect(err.code).toBe('INSUFFICIENT_FUNDS')
+  })
+
+  it('reuses a key for retries and creates a new key for changed or successful submissions', () => {
+    let next = 0
+    const keys = createSubmissionKey(() => `key-${++next}`)
+    expect(keys.forSubmission('invoice:1:100')).toBe('key-1')
+    expect(keys.forSubmission('invoice:1:100')).toBe('key-1')
+    expect(keys.forSubmission('invoice:1:200')).toBe('key-2')
+    keys.reset()
+    expect(keys.forSubmission('invoice:1:200')).toBe('key-3')
+  })
+
+  it('sends the same submission key on retry and does not duplicate the action', async () => {
+    const actionKeys: string[] = []
+    const responses = new Map<string, unknown>()
+    const c = createClient({ baseURL: '', save: () => {}, fetch: async (_url, init) => {
+      const key = (init?.headers as Record<string, string>)['Idempotency-Key']
+      actionKeys.push(key)
+      if (!responses.has(key)) responses.set(key, { movement_id: 'movement-1' })
+      return json(200, responses.get(key))
+    } })
+    const keys = createSubmissionKey(() => 'stable-submission-key')
+    const key = keys.forSubmission('box-1:deposit:25.00')
+    await expect(c.api('POST', '/deposit', { body: { amount: '25.00' }, idempotent: key })).resolves.toEqual({ movement_id: 'movement-1' })
+    await expect(c.api('POST', '/deposit', { body: { amount: '25.00' }, idempotent: keys.forSubmission('box-1:deposit:25.00') })).resolves.toEqual({ movement_id: 'movement-1' })
+    expect(actionKeys).toEqual(['stable-submission-key', 'stable-submission-key'])
+    expect(responses.size).toBe(1)
   })
 
   it('keeps the session when the gateway is down during refresh', async () => {
