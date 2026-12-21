@@ -121,6 +121,19 @@ test('credit invoice and boleto', async ({ page }) => {
   await expect(page.getByText('Boleto pago').first()).toBeVisible()
   await expect(page.getByText('Cadastro aprovado')).toBeVisible()
   await shot(page, '08-notifications')
+
+  // Category filter and "only unread" combine; clearing restores the list.
+  await page.getByRole('tab', { name: 'Boleto' }).click()
+  await expect(page.getByRole('tab', { name: 'Boleto' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByText('Cadastro aprovado')).toHaveCount(0)
+  await expect(page.getByText('Boleto pago').first()).toBeVisible()
+  const unreadOnly = page.getByRole('button', { name: 'Só não lidas' })
+  await unreadOnly.click()
+  await expect(unreadOnly).toHaveAttribute('aria-pressed', 'true')
+  await unreadOnly.click()
+  await expect(unreadOnly).toHaveAttribute('aria-pressed', 'false')
+  await page.getByRole('tab', { name: 'Todas' }).click()
+  await expect(page.getByText('Cadastro aprovado')).toBeVisible()
 })
 
 test('savings box: create, save, withdraw, yield, monthly deposit, close', async ({ page }) => {
