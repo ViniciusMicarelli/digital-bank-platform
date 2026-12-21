@@ -1,9 +1,11 @@
+import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLiveConnected } from '../app/contexts'
 import { ArrowLeftRight, Bell, CheckCheck, CreditCard, FileText, ShieldCheck, Wallet, type LucideIcon } from 'lucide-react'
-import { Badge, Button, Empty, IconTile, Loading, PageTitle, Panel, Toggle } from '../components/ui'
+import { Alert, Badge, Button, Empty, IconTile, Loading, PageTitle, Panel, Tabs, Toggle } from '../components/ui'
 import { cx, dateTimeBR } from '../lib/format'
 import { api } from '../lib/api'
+import { ALL_CATEGORIES, filterNotifications, presentCategories } from '../lib/notification-filter'
 import type { Notification } from '@bank/core'
 
 const categoryIcons: Record<string, [LucideIcon, 'brand' | 'credit' | 'amber' | 'slate' | 'green']> = {
@@ -28,32 +30,69 @@ export function NotificationsPage() {
     mutationFn: (p: { push: boolean; email: boolean }) => api('PUT', '/v1/notifications/preferences', { body: p }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications', 'prefs'] }),
   })
+  const [category, setCategory] = useState(ALL_CATEGORIES)
+  const [unreadOnly, setUnreadOnly] = useState(false)
+  const all = list.data?.notifications ?? []
+  const present = presentCategories(all)
+  // A category that vanished after a refetch falls back to "Todas".
+  const activeCategory = present.includes(category) ? category : ALL_CATEGORIES
+  const shown = filterNotifications(all, { category: activeCategory, unreadOnly })
+  const filtering = activeCategory !== ALL_CATEGORIES || unreadOnly
+  const clearFilters = () => { setCategory(ALL_CATEGORIES); setUnreadOnly(false) }
   return (
     <div className="grid gap-6 lg:grid-cols-3">
       <div className="lg:col-span-2">
         <PageTitle subtitle={live ? 'Chegam aqui na hora em que acontecem.' : 'Reconectando…'}>Notificações</PageTitle>
         <Panel title={list.data ? `${list.data.unread_count} não lidas` : undefined}
           action={list.data?.unread_count ? <Button variant="ghost" size="sm" icon={CheckCheck} loading={readAll.isPending} onClick={() => readAll.mutate()}>Marcar todas como lidas</Button> : undefined}>
-          {list.isLoading ? <Loading /> : !list.data?.notifications.length ? <Empty icon={Bell}>Nenhuma notificação ainda.</Empty> : (
+          {list.isLoading ? <Loading /> : list.isError && !list.data ? (
+            <div className="space-y-3">
+              <Alert>Não foi possível carregar as notificações.</Alert>
+              <Button variant="secondary" size="sm" loading={list.isFetching} onClick={() => list.refetch()}>Tentar de novo</Button>
+            </div>
+          ) : !all.length ? <Empty icon={Bell}>Nenhuma notificação ainda.</Empty> : (
+            <>
+              <div className="mb-4 flex flex-wrap items-center gap-3">
+                <div className="min-w-0 max-w-full">
+                  <Tabs inline value={activeCategory} onChange={setCategory}
+                    tabs={[[ALL_CATEGORIES, 'Todas'], ...present.map((c): [string, string] => [c, categories[c] ?? c])]} />
+                </div>
+                <button type="button" aria-pressed={unreadOnly} onClick={() => setUnreadOnly(!unreadOnly)}
+                  className={cx('rounded-full px-3.5 py-2 text-[13px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
+                    unreadOnly ? 'bg-brand text-brand-fg' : 'bg-surface-2 text-muted hover:text-fg-2')}>
+                  {unreadOnly ? '✓ ' : ''}Só não lidas
+                </button>
+              </div>
+              <p aria-live="polite" className="mb-2 text-xs text-muted">
+                {shown.length === 1 ? '1 notificação' : `${shown.length} notificações`}{filtering ? ` de ${all.length}` : ''}
+              </p>
+              {!shown.length ? (
+                <div>
+                  <Empty icon={Bell}>Nenhuma notificação com esses filtros</Empty>
+                  <div className="flex justify-center"><Button variant="secondary" size="sm" onClick={clearFilters}>Limpar filtros</Button></div>
+                </div>
+              ) : (
             <ul className="-my-1 divide-y divide-line">
-              {list.data.notifications.map((n) => {
+              {shown.map((n) => {
                 const [Icon, tone] = categoryIcons[n.category] ?? [Bell, 'slate']
                 return (
                   <li key={n.id} className="flex gap-3.5 py-3.5">
                     <IconTile icon={Icon} tone={tone} />
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <p className={cx('text-sm text-fg', n.read ? 'font-medium' : 'font-semibold')}>{n.title}</p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className={cx('min-w-0 text-sm text-fg', n.read ? 'font-medium' : 'font-semibold')}>{n.title}</p>
                         <Badge>{categories[n.category] ?? n.category}</Badge>
-                        {!n.read && <span aria-label="não lida" className="ml-auto size-2 shrink-0 rounded-full bg-brand" />}
+                        {!n.read && <span role="img" aria-label="não lida" className="ml-auto size-2 shrink-0 rounded-full bg-brand" />}
                       </div>
-                      <p className="mt-0.5 text-sm text-fg-2">{n.body}</p>
+                      <p className="mt-0.5 break-words text-sm text-fg-2">{n.body}</p>
                       <p className="mt-1 text-xs text-subtle">{dateTimeBR(n.occurred_at)}</p>
                     </div>
                   </li>
                 )
               })}
             </ul>
+              )}
+            </>
           )}
         </Panel>
       </div>
