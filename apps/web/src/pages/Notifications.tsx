@@ -60,7 +60,7 @@ export function NotificationsPage() {
                 <button type="button" aria-pressed={unreadOnly} onClick={() => setUnreadOnly(!unreadOnly)}
                   className={cx('rounded-full px-3.5 py-2 text-[13px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
                     unreadOnly ? 'bg-brand text-brand-fg' : 'bg-surface-2 text-muted hover:text-fg-2')}>
-                  {unreadOnly ? '✓ ' : ''}Só não lidas
+                  {unreadOnly && <span aria-hidden>✓ </span>}Só não lidas
                 </button>
               </div>
               <p aria-live="polite" className="mb-2 text-xs text-muted">

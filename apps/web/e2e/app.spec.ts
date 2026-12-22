@@ -134,6 +134,27 @@ test('credit invoice and boleto', async ({ page }) => {
   await expect(unreadOnly).toHaveAttribute('aria-pressed', 'false')
   await page.getByRole('tab', { name: 'Todas' }).click()
   await expect(page.getByText('Cadastro aprovado')).toBeVisible()
+
+  // The toggle keeps its name without the check mark; tabs follow the arrow keys.
+  await unreadOnly.click()
+  await expect(page.getByRole('button', { name: 'Só não lidas', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await unreadOnly.click()
+  await page.getByRole('tab', { name: 'Todas' }).focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByRole('tab', { selected: true })).not.toHaveText('Todas')
+  await page.keyboard.press('Home')
+  await expect(page.getByRole('tab', { name: 'Todas' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('tab', { name: 'Todas' })).toHaveAttribute('tabindex', '0')
+
+  // With everything read, "only unread" empties the list; clearing the filters restores it.
+  await page.getByRole('tab', { name: 'Boleto' }).click()
+  await page.getByRole('button', { name: 'Marcar todas como lidas' }).click()
+  await unreadOnly.click()
+  await expect(page.getByText('Nenhuma notificação com esses filtros')).toBeVisible()
+  await page.getByRole('button', { name: 'Limpar filtros' }).click()
+  await expect(unreadOnly).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.getByRole('tab', { name: 'Todas' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByText('Cadastro aprovado')).toBeVisible()
 })
 
 test('savings box: create, save, withdraw, yield, monthly deposit, close', async ({ page }) => {
