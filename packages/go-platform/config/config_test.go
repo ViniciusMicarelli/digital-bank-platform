@@ -73,9 +73,12 @@ func TestLogger(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			// Logger writes to os.Stdout, read at call time and not injectable
+			// without changing production code. Register the restore before the
+			// swap so it runs even on failure; this test must not use t.Parallel.
 			original := os.Stdout
-			os.Stdout = output
 			t.Cleanup(func() { os.Stdout = original; output.Close() })
+			os.Stdout = output
 			logger := config.Logger("config-test")
 			ctx := context.Background()
 			if got := logger.Enabled(ctx, slog.LevelDebug); got != tc.debug {
