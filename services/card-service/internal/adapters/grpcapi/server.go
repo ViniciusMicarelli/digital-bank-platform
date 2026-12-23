@@ -44,7 +44,7 @@ func cardPB(c domain.Card) *cardv1.Card {
 	out := &cardv1.Card{
 		Id: c.ID.String(), AccountId: c.AccountID.String(), StatusReason: c.StatusReason, Last4: c.Last4,
 		ExpiryMonth: int32(c.ExpiryMonth), ExpiryYear: int32(c.ExpiryYear), HolderName: c.HolderName,
-		Controls:  &cardv1.Controls{Online: c.Controls.Online, International: c.Controls.International, Contactless: c.Controls.Contactless},
+		Controls:  &cardv1.Controls{Online: c.Controls.Online, International: c.Controls.International, Contactless: c.Controls.Contactless, Frozen: c.Controls.Frozen},
 		CreatedAt: timestamppb.New(c.CreatedAt),
 		ValidUntil: func() *timestamppb.Timestamp {
 			if c.ValidUntil == nil {
@@ -323,12 +323,24 @@ func (s *Server) UpdateControls(ctx context.Context, req *cardv1.UpdateControlsR
 	if err != nil {
 		return nil, err
 	}
-	ctl := req.GetControls()
-	c, err := s.app.UpdateControls(ctx, id, domain.Controls{Online: ctl.GetOnline(), International: ctl.GetInternational(), Contactless: ctl.GetContactless()})
+	var c domain.Card
+	if req.Controls != nil {
+		if req.Frozen != nil || req.AllowOnline != nil || req.AllowInternational != nil || req.AllowContactless != nil || req.MonthlySpendLimitCents != nil {
+			return nil, grpcserver.Error(codes.InvalidArgument, "INVALID_ARGUMENT", "cannot mix replacement and partial controls")
+		}
+		ctl := req.GetControls()
+		c, err = s.app.UpdateControls(ctx, id, domain.Controls{Online: ctl.GetOnline(), International: ctl.GetInternational(), Contactless: ctl.GetContactless()})
+	} else {
+		account, parseErr := parseID(req.GetAccountId())
+		if parseErr != nil || account == uuid.Nil {
+			return nil, grpcserver.Error(codes.InvalidArgument, "INVALID_ARGUMENT", "owner account is required")
+		}
+		c, err = s.app.PatchControls(ctx, id, account, domain.ControlsPatch{Frozen: req.Frozen, Online: req.AllowOnline, International: req.AllowInternational, Contactless: req.AllowContactless, MonthlySpendLimitCents: req.MonthlySpendLimitCents})
+	}
 	if err != nil {
 		return nil, toStatus(err)
 	}
-	return &cardv1.UpdateControlsResponse{Card: cardPB(c)}, nil
+	return &cardv1.UpdateControlsResponse{Card: s.withUsage(ctx, c)}, nil
 }
 
 // withUsage is the card with this month's spending, when it has a limit.

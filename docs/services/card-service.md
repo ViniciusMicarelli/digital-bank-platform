@@ -90,3 +90,35 @@ Defined in [`contracts/proto/bank/card/v1/card.proto`](../../contracts/proto/ban
 ## Data
 
 `cards`, `card_vault`, `card_tokens`, `authorizations` (with `token_id` when paid by token), `outbox`, `inbox`.
+
+## Partial security controls (HTTP)
+
+`PATCH /v1/cards/{cardID}/controls` and
+`PATCH /v1/accounts/{id}/cards/{cardID}/controls` require a customer access token.
+The gateway verifies account ownership; a foreign or missing card answers 404.
+The service also checks the verified account during the atomic update.
+
+```json
+{"frozen":true,"allow_online":false,"allow_international":false,"allow_contactless":true,"monthly_spend_limit_cents":1234}
+```
+
+Every field is optional: omitted fields (including JSON null) preserve their current
+value. Explicit false and zero are updates. The monthly limit accepts integer
+centavos from 0 through 5000000; zero removes it. The existing whole-real
+`PUT /monthly-limit` contract is preserved. Invalid changes roll back together.
+Concurrent partial updates merge under a card row lock, with the event committed
+in the same transaction. Cancelled cards cannot change controls.
+
+Responses retain the existing card fields and add `frozen`, `allow_online`,
+`allow_international`, `allow_contactless`, and `monthly_spend_limit_cents`.
+Legacy `PUT /controls` replaces the three channel switches while preserving the
+freeze and monthly limit. Freeze is independent of lifecycle status; unfreezing
+cannot undo an account or fraud block. New and existing cards default to unfrozen.
+
+Authorization applies these controls to both card and wallet-token purchases:
+freeze declines with code 62 and reason `card frozen`; disabled online,
+international and contactless usage decline with code 57 and their existing
+explicit reasons. Exceeding the monthly limit returns code 61, `card monthly limit`.
+Monthly usage retains the existing Brasília calendar, authorization reservations,
+refund and reversal rules. Purchases already being processed when a preference
+changes may complete using the preference snapshot loaded at authorization start.

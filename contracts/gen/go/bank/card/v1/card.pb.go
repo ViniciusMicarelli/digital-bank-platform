@@ -405,6 +405,7 @@ type Controls struct {
 	Online        bool                   `protobuf:"varint,1,opt,name=online,proto3" json:"online,omitempty"`
 	International bool                   `protobuf:"varint,2,opt,name=international,proto3" json:"international,omitempty"`
 	Contactless   bool                   `protobuf:"varint,3,opt,name=contactless,proto3" json:"contactless,omitempty"`
+	Frozen        bool                   `protobuf:"varint,4,opt,name=frozen,proto3" json:"frozen,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -456,6 +457,13 @@ func (x *Controls) GetInternational() bool {
 func (x *Controls) GetContactless() bool {
 	if x != nil {
 		return x.Contactless
+	}
+	return false
+}
+
+func (x *Controls) GetFrozen() bool {
+	if x != nil {
+		return x.Frozen
 	}
 	return false
 }
@@ -1076,9 +1084,17 @@ func (x *UnblockCardResponse) GetCard() *Card {
 }
 
 type UpdateControlsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Controls      *Controls              `protobuf:"bytes,2,opt,name=controls,proto3" json:"controls,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Id       string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Controls *Controls              `protobuf:"bytes,2,opt,name=controls,proto3" json:"controls,omitempty"`
+	// Partial updates preserve absent fields. Legacy controls replaces channel switches.
+	Frozen                 *bool  `protobuf:"varint,3,opt,name=frozen,proto3,oneof" json:"frozen,omitempty"`
+	AllowOnline            *bool  `protobuf:"varint,4,opt,name=allow_online,json=allowOnline,proto3,oneof" json:"allow_online,omitempty"`
+	AllowInternational     *bool  `protobuf:"varint,5,opt,name=allow_international,json=allowInternational,proto3,oneof" json:"allow_international,omitempty"`
+	AllowContactless       *bool  `protobuf:"varint,6,opt,name=allow_contactless,json=allowContactless,proto3,oneof" json:"allow_contactless,omitempty"`
+	MonthlySpendLimitCents *int64 `protobuf:"varint,7,opt,name=monthly_spend_limit_cents,json=monthlySpendLimitCents,proto3,oneof" json:"monthly_spend_limit_cents,omitempty"`
+	// Gateway-verified owner account, required for partial updates.
+	AccountId     string `protobuf:"bytes,8,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1125,6 +1141,48 @@ func (x *UpdateControlsRequest) GetControls() *Controls {
 		return x.Controls
 	}
 	return nil
+}
+
+func (x *UpdateControlsRequest) GetFrozen() bool {
+	if x != nil && x.Frozen != nil {
+		return *x.Frozen
+	}
+	return false
+}
+
+func (x *UpdateControlsRequest) GetAllowOnline() bool {
+	if x != nil && x.AllowOnline != nil {
+		return *x.AllowOnline
+	}
+	return false
+}
+
+func (x *UpdateControlsRequest) GetAllowInternational() bool {
+	if x != nil && x.AllowInternational != nil {
+		return *x.AllowInternational
+	}
+	return false
+}
+
+func (x *UpdateControlsRequest) GetAllowContactless() bool {
+	if x != nil && x.AllowContactless != nil {
+		return *x.AllowContactless
+	}
+	return false
+}
+
+func (x *UpdateControlsRequest) GetMonthlySpendLimitCents() int64 {
+	if x != nil && x.MonthlySpendLimitCents != nil {
+		return *x.MonthlySpendLimitCents
+	}
+	return 0
+}
+
+func (x *UpdateControlsRequest) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
 }
 
 type UpdateControlsResponse struct {
@@ -3203,11 +3261,12 @@ var File_bank_card_v1_card_proto protoreflect.FileDescriptor
 
 const file_bank_card_v1_card_proto_rawDesc = "" +
 	"\n" +
-	"\x17bank/card/v1/card.proto\x12\fbank.card.v1\x1a\x1abank/common/v1/money.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"j\n" +
+	"\x17bank/card/v1/card.proto\x12\fbank.card.v1\x1a\x1abank/common/v1/money.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x82\x01\n" +
 	"\bControls\x12\x16\n" +
 	"\x06online\x18\x01 \x01(\bR\x06online\x12$\n" +
 	"\rinternational\x18\x02 \x01(\bR\rinternational\x12 \n" +
-	"\vcontactless\x18\x03 \x01(\bR\vcontactless\"\xd1\x04\n" +
+	"\vcontactless\x18\x03 \x01(\bR\vcontactless\x12\x16\n" +
+	"\x06frozen\x18\x04 \x01(\bR\x06frozen\"\xd1\x04\n" +
 	"\x04Card\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -3254,10 +3313,22 @@ const file_bank_card_v1_card_proto_rawDesc = "" +
 	"\x12UnblockCardRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"=\n" +
 	"\x13UnblockCardResponse\x12&\n" +
-	"\x04card\x18\x01 \x01(\v2\x12.bank.card.v1.CardR\x04card\"[\n" +
+	"\x04card\x18\x01 \x01(\v2\x12.bank.card.v1.CardR\x04card\"\xcf\x03\n" +
 	"\x15UpdateControlsRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x122\n" +
-	"\bcontrols\x18\x02 \x01(\v2\x16.bank.card.v1.ControlsR\bcontrols\"@\n" +
+	"\bcontrols\x18\x02 \x01(\v2\x16.bank.card.v1.ControlsR\bcontrols\x12\x1b\n" +
+	"\x06frozen\x18\x03 \x01(\bH\x00R\x06frozen\x88\x01\x01\x12&\n" +
+	"\fallow_online\x18\x04 \x01(\bH\x01R\vallowOnline\x88\x01\x01\x124\n" +
+	"\x13allow_international\x18\x05 \x01(\bH\x02R\x12allowInternational\x88\x01\x01\x120\n" +
+	"\x11allow_contactless\x18\x06 \x01(\bH\x03R\x10allowContactless\x88\x01\x01\x12>\n" +
+	"\x19monthly_spend_limit_cents\x18\a \x01(\x03H\x04R\x16monthlySpendLimitCents\x88\x01\x01\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\b \x01(\tR\taccountIdB\t\n" +
+	"\a_frozenB\x0f\n" +
+	"\r_allow_onlineB\x16\n" +
+	"\x14_allow_internationalB\x14\n" +
+	"\x12_allow_contactlessB\x1c\n" +
+	"\x1a_monthly_spend_limit_cents\"@\n" +
 	"\x16UpdateControlsResponse\x12&\n" +
 	"\x04card\x18\x01 \x01(\v2\x12.bank.card.v1.CardR\x04card\"W\n" +
 	"\x16SetMonthlyLimitRequest\x12\x0e\n" +
@@ -3656,6 +3727,7 @@ func file_bank_card_v1_card_proto_init() {
 	if File_bank_card_v1_card_proto != nil {
 		return
 	}
+	file_bank_card_v1_card_proto_msgTypes[12].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
