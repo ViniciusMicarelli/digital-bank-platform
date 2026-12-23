@@ -221,7 +221,7 @@ func (s *Server) SetSchedule(ctx context.Context, req *savingsv1.SetScheduleRequ
 	if err != nil {
 		return nil, err
 	}
-	v, err := s.app.SetSchedule(ctx, id, amt, int(req.GetDay()))
+	v, err := s.app.SetScheduleIdem(ctx, req.GetIdempotencyKey(), id, amt, int(req.GetDay()))
 	if err != nil {
 		return nil, toStatus(err)
 	}

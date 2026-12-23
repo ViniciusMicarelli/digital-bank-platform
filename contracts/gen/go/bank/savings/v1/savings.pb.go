@@ -1246,10 +1246,15 @@ type SetScheduleRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	BoxId string                 `protobuf:"bytes,1,opt,name=box_id,json=boxId,proto3" json:"box_id,omitempty"`
 	// Zero removes the schedule.
-	Amount        *v1.Money `protobuf:"bytes,2,opt,name=amount,proto3" json:"amount,omitempty"`
-	Day           int32     `protobuf:"varint,3,opt,name=day,proto3" json:"day,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Amount *v1.Money `protobuf:"bytes,2,opt,name=amount,proto3" json:"amount,omitempty"`
+	Day    int32     `protobuf:"varint,3,opt,name=day,proto3" json:"day,omitempty"`
+	// Optional (ADR-0016). With a key, a resend of the same request does not
+	// apply the change again and answers the box as it is now (the client
+	// should refresh its state); the same key with another amount or day fails
+	// with IDEMPOTENCY_CONFLICT. Empty keeps the previous behaviour (no key).
+	IdempotencyKey string `protobuf:"bytes,4,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *SetScheduleRequest) Reset() {
@@ -1301,6 +1306,13 @@ func (x *SetScheduleRequest) GetDay() int32 {
 		return x.Day
 	}
 	return 0
+}
+
+func (x *SetScheduleRequest) GetIdempotencyKey() string {
+	if x != nil {
+		return x.IdempotencyKey
+	}
+	return ""
 }
 
 type SetScheduleResponse struct {
@@ -1826,11 +1838,12 @@ const file_bank_savings_v1_savings_proto_rawDesc = "" +
 	"\x04days\x18\x02 \x01(\x05R\x04days\"v\n" +
 	"\x15SimulateYieldResponse\x125\n" +
 	"\bmovement\x18\x01 \x01(\v2\x19.bank.savings.v1.MovementR\bmovement\x12&\n" +
-	"\x03box\x18\x02 \x01(\v2\x14.bank.savings.v1.BoxR\x03box\"l\n" +
+	"\x03box\x18\x02 \x01(\v2\x14.bank.savings.v1.BoxR\x03box\"\x95\x01\n" +
 	"\x12SetScheduleRequest\x12\x15\n" +
 	"\x06box_id\x18\x01 \x01(\tR\x05boxId\x12-\n" +
 	"\x06amount\x18\x02 \x01(\v2\x15.bank.common.v1.MoneyR\x06amount\x12\x10\n" +
-	"\x03day\x18\x03 \x01(\x05R\x03day\"=\n" +
+	"\x03day\x18\x03 \x01(\x05R\x03day\x12'\n" +
+	"\x0fidempotency_key\x18\x04 \x01(\tR\x0eidempotencyKey\"=\n" +
 	"\x13SetScheduleResponse\x12&\n" +
 	"\x03box\x18\x01 \x01(\v2\x14.bank.savings.v1.BoxR\x03box\"T\n" +
 	"\x12RunScheduleRequest\x12\x15\n" +

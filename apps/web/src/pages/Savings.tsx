@@ -45,7 +45,7 @@ function BoxForm({ base, box, onDone }: { base: string; box?: SavingsBox; onDone
 const days = Array.from({ length: 28 }, (_, i) => i + 1)
 
 /** The monthly deposit: set, change or remove it. */
-function SchedulePanel({ base, box, onChange }: { base: string; box: SavingsBox; onChange: () => void }) {
+export function SchedulePanel({ base, box, onChange }: { base: string; box: SavingsBox; onChange: () => void }) {
   const sc = box.schedule
   const [editing, setEditing] = useState(false)
   const [amount, setAmount] = useState<string | null>(null)
@@ -53,10 +53,18 @@ function SchedulePanel({ base, box, onChange }: { base: string; box: SavingsBox;
   const [error, setError] = useState('')
   const [confirmSave, setConfirmSave] = useState(false)
   const [confirmRemove, setConfirmRemove] = useState(false)
+  const saveKey = useRef(createSubmissionKey()).current
   const save = useMutation({
-    mutationFn: () => withMinDuration(api<SavingsBox>('PUT', `${base}/${box.id}/schedule`, { body: { amount, day } })),
-    onSuccess: () => { setEditing(false); setConfirmSave(false); setError(''); onChange() },
-    onError: (e) => setError(errorMessage(e)),
+    // Same box, amount and day: same key, so a retry after an uncertain failure never schedules twice.
+    mutationFn: () => {
+      const key = saveKey.forSubmission(JSON.stringify([box.id, amount, day]))
+      return withMinDuration(api<SavingsBox>('PUT', `${base}/${box.id}/schedule`, { body: { amount, day }, idempotent: key }))
+    },
+    onSuccess: () => { saveKey.reset(); setEditing(false); setConfirmSave(false); setError(''); onChange() },
+    onError: async (e) => {
+      setError(errorMessage(e))
+      await reconcileScheduleRunFailure(e, () => saveKey.reset(), async () => { onChange() })
+    },
   })
   const remove = useMutation({
     mutationFn: () => withMinDuration(api<SavingsBox>('DELETE', `${base}/${box.id}/schedule`)),

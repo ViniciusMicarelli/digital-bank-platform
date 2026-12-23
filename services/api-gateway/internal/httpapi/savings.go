@@ -205,10 +205,15 @@ func (a *API) simulateYield(w http.ResponseWriter, r *http.Request, b *savingsv1
 	writeJSON(w, http.StatusOK, map[string]any{"movement": movementJSON(resp.GetMovement()), "box": boxJSON(resp.GetBox())})
 }
 
-// setSchedule sets the monthly deposit {amount, day} (PUT) or removes it (DELETE).
+// setSchedule sets the monthly deposit {amount, day} (PUT, Idempotency-Key required) or removes it (DELETE).
 func (a *API) setSchedule(w http.ResponseWriter, r *http.Request, b *savingsv1.Box) {
 	req := &savingsv1.SetScheduleRequest{BoxId: b.GetId()}
 	if r.Method == http.MethodPut {
+		key, ok := idempotencyKey(w, r)
+		if !ok {
+			return
+		}
+		req.IdempotencyKey = key
 		var body struct {
 			Amount string `json:"amount"`
 			Day    int32  `json:"day"`

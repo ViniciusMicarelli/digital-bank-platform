@@ -167,6 +167,17 @@ func (u *unit) SaveBox(b domain.Box) error {
 	return err
 }
 
+func (u *unit) ClaimSchedule(box uuid.UUID, key, fingerprint string) (string, error) {
+	tag, err := u.tx.Exec(u.ctx, `INSERT INTO schedule_requests (box_id, idempotency_key, fingerprint) VALUES ($1, $2, $3)
+		ON CONFLICT (box_id, idempotency_key) DO NOTHING`, box, key, fingerprint)
+	if err != nil || tag.RowsAffected() == 1 {
+		return "", err
+	}
+	var stored string
+	err = u.tx.QueryRow(u.ctx, `SELECT fingerprint FROM schedule_requests WHERE box_id = $1 AND idempotency_key = $2`, box, key).Scan(&stored)
+	return stored, err
+}
+
 func (u *unit) InsertMovement(m domain.Movement) (*domain.Movement, error) {
 	tag, err := u.tx.Exec(u.ctx, `INSERT INTO movements (id, box_id, idempotency_key, kind, amount, status, created_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (box_id, idempotency_key) DO NOTHING`,

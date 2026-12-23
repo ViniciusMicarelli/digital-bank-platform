@@ -32,3 +32,21 @@ func TestContestationTextIsBounded(t *testing.T) {
 		t.Fatalf("open: %d %s", w.Code, w.Body)
 	}
 }
+
+// Setting a monthly deposit needs an Idempotency-Key (ADR-0016); removing it does not need one.
+func TestSetScheduleNeedsAnIdempotencyKey(t *testing.T) {
+	a := &API{}
+	r := httptest.NewRequest(http.MethodPut, "/", strings.NewReader(`{"amount":"150.00","day":5}`))
+	w := httptest.NewRecorder()
+	a.setSchedule(w, r, nil)
+	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "IDEMPOTENCY_KEY_REQUIRED") {
+		t.Fatalf("put without a key: %d %s", w.Code, w.Body)
+	}
+	r = httptest.NewRequest(http.MethodPut, "/", strings.NewReader(`{"amount":"150.00","day":5}`))
+	r.Header.Set("Idempotency-Key", "short")
+	w = httptest.NewRecorder()
+	a.setSchedule(w, r, nil)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("put with a bad key: %d", w.Code)
+	}
+}

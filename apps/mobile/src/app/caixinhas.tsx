@@ -39,10 +39,15 @@ function ScheduleCard({ base, box, onChange }: { base: string; box: SavingsBox; 
   const [error, setError] = useState('')
   const n = Number(day)
   const validDay = Number.isInteger(n) && n >= 1 && n <= 28
+  const saveKey = useRef(createSubmissionKey()).current
   const save = useMutation({
-    mutationFn: () => api('PUT', `${base}/${box.id}/schedule`, { body: { amount, day: n } }),
-    onSuccess: () => { setEditing(false); setError(''); onChange() },
-    onError: (e) => setError(errorMessage(e)),
+    // Same box, amount and day: same key, so a retry after an uncertain failure never schedules twice.
+    mutationFn: () => api('PUT', `${base}/${box.id}/schedule`, { body: { amount, day: n }, idempotent: saveKey.forSubmission(JSON.stringify([box.id, amount, n])) }),
+    onSuccess: () => { saveKey.reset(); setEditing(false); setError(''); onChange() },
+    onError: async (e) => {
+      setError(errorMessage(e))
+      await reconcileDefinitiveFailure(e, () => saveKey.reset(), async () => { onChange() })
+    },
   })
   const remove = useMutation({
     mutationFn: () => api('DELETE', `${base}/${box.id}/schedule`),
