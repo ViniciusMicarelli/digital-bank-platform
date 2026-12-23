@@ -287,6 +287,11 @@ func (a *API) approvals(w http.ResponseWriter, r *http.Request) {
 				item["score"] = sc.GetScore()
 			}
 		}
+		if p.GetKind() == backofficev1.ApprovalKind_APPROVAL_KIND_PIX_CONTESTATION {
+			a.contestationForApproval(r, item, p.GetTargetId())
+			out = append(out, item)
+			continue
+		}
 		if acc, err := a.c.Accounts.GetAccount(r.Context(), &accountv1.GetAccountRequest{Id: accountID}); err == nil {
 			item["customer_id"] = acc.GetAccount().GetCustomerId()
 			item["account"] = accountJSON(acc.GetAccount())
