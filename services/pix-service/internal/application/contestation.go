@@ -91,7 +91,15 @@ func (s *Service) Contestation(ctx context.Context, id uuid.UUID) (domain.Contes
 // Contestations lists a payer's contestations, or (receiver true) those that
 // blocked money of the account.
 func (s *Service) Contestations(ctx context.Context, account uuid.UUID, receiver bool, limit int) ([]domain.Contestation, error) {
-	return s.store.ContestationsFor(ctx, account, receiver, limit)
+	return s.store.ContestationsFor(ctx, account, receiver, pageSize(limit))
+}
+
+// pageSize keeps a missing or absurd limit from returning nothing or everything.
+func pageSize(limit int) int {
+	if limit <= 0 || limit > 100 {
+		return 50
+	}
+	return limit
 }
 
 // ContestationQueue is the analysts' queue: the contestations in the given
@@ -100,7 +108,7 @@ func (s *Service) ContestationQueue(ctx context.Context, statuses []domain.Conte
 	if len(statuses) == 0 {
 		statuses = []domain.ContestationStatus{domain.ContestationBlocked}
 	}
-	return s.store.ContestationQueue(ctx, statuses, limit)
+	return s.store.ContestationQueue(ctx, statuses, pageSize(limit))
 }
 
 // DecideContestation records an analyst's decision and finishes it. Above the

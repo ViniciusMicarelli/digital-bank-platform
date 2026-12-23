@@ -110,9 +110,9 @@ func TestPixContestation(t *testing.T) {
 	if status, got := staff.call("POST", decide, map[string]any{"accept": false, "reason": "mudei de ideia"}, nil); status != 422 || errorCode(got) != "CONTESTATION_DECIDED" {
 		t.Fatalf("opposite: %d %v", status, got)
 	}
-	// 200 - 60 (sent) + 40 (returned); Bruno: 60 - 20 (spent) - 40 (returned) = 0.
-	if got := balance(ana, anaID); got != "180.00" {
-		t.Fatalf("ana = %s, want 180.00", got)
+	// Ana: 200 - 60 (sent) + 20 (Bruno's Pix) + 40 (returned); Bruno: 60 - 20 (spent) - 40 (returned) = 0.
+	if got := balance(ana, anaID); got != "200.00" {
+		t.Fatalf("ana = %s, want 200.00", got)
 	}
 	if got := balance(bruno, brunoID); got != "0.00" {
 		t.Fatalf("bruno = %s, want 0.00", got)
@@ -132,8 +132,8 @@ func TestPixContestation(t *testing.T) {
 	if got := balance(bruno, brunoID); got != "30.00" {
 		t.Fatalf("bruno after the release = %s, want 30.00", got)
 	}
-	if got := balance(ana, anaID); got != "150.00" {
-		t.Fatalf("ana after the reject = %s, want 150.00", got)
+	if got := balance(ana, anaID); got != "170.00" {
+		t.Fatalf("ana after the reject = %s, want 170.00", got)
 	}
 
 	// Both are told; the audit trail verifies.
@@ -159,5 +159,60 @@ func TestPixContestation(t *testing.T) {
 	}
 	if status, v := staff.call("GET", "/v1/backoffice/audit/verify", nil, nil); status != 200 || v["intact"] != true {
 		t.Fatalf("audit chain: %d %v", status, v)
+	}
+}
+
+// Above R$ 10.000,00 the decision needs a second, different analyst.
+func TestPixContestationFourEyes(t *testing.T) {
+	ana := login(t, "ana-med4-"+uuid.NewString()[:8])
+	bruno := login(t, "bruno-med4-"+uuid.NewString()[:8])
+	_, a := ana.call("POST", "/v1/accounts", map[string]string{"holder_name": "Ana Souza"}, idem())
+	_, b := bruno.call("POST", "/v1/accounts", map[string]string{"holder_name": "Bruno Lima"}, idem())
+	anaID, brunoID := a["id"].(string), b["id"].(string)
+	anaKey := "ana." + uuid.NewString()[:8] + "@example.com"
+	brunoKey := "bruno." + uuid.NewString()[:8] + "@example.com"
+	ana.call("POST", "/v1/accounts/"+anaID+"/pix/keys", map[string]string{"type": "EMAIL", "value": anaKey}, nil)
+	bruno.call("POST", "/v1/accounts/"+brunoID+"/pix/keys", map[string]string{"type": "EMAIL", "value": brunoKey}, nil)
+	staff := analyst(t, analystEmail, analystSecret)
+	reviewer := analyst(t, reviewerEmail, reviewerSecret)
+	// Several sandbox deposits to stay within the per-transaction limits.
+	for range 3 {
+		if status, body := ana.call("POST", "/v1/sandbox/pix-in", map[string]string{"key": anaKey, "amount": "4000.00", "payer_name": "Loja X"}, nil); status != 201 {
+			t.Fatalf("pix-in: %d %v", status, body)
+		}
+	}
+	if status, got := ana.call("PUT", "/v1/accounts/"+anaID+"/limits", map[string]string{"per_transaction": "20000.00", "daily": "50000.00", "nightly": "20000.00"}, nil); status != 200 {
+		t.Fatalf("limits: %d %v", status, got)
+	}
+	status, tr := ana.call("POST", "/v1/accounts/"+anaID+"/pix/transfers", map[string]string{"key": brunoKey, "amount": "10500.00", "description": "pix"}, idem())
+	if status != 201 {
+		t.Fatalf("send: %d %v", status, tr)
+	}
+	_, c := ana.call("POST", "/v1/accounts/"+anaID+"/pix/transfers/"+tr["id"].(string)+"/contestations", map[string]string{"reason": "SCAM"}, idem())
+	if c["status"] != "BLOCKED" || amountOf(c["blocked"]) != "10500.00" {
+		t.Fatalf("block: %v", c)
+	}
+	decide := "/v1/backoffice/pix-contestations/" + c["id"].(string) + "/decide"
+	status, ask := staff.call("POST", decide, map[string]any{"accept": true, "reason": "Golpe confirmado"}, nil)
+	if status != 202 {
+		t.Fatalf("ask: %d %v", status, ask)
+	}
+	if status, got := staff.call("POST", decide, map[string]any{"accept": true, "reason": "de novo"}, nil); status != 409 || errorCode(got) != "APPROVAL_ALREADY_PENDING" {
+		t.Fatalf("second ask: %d %v", status, got)
+	}
+	approve := "/v1/backoffice/approvals/" + ask["id"].(string) + "/approve"
+	if status, got := staff.call("POST", approve, map[string]string{}, nil); status == 200 {
+		t.Fatalf("the requester approved their own request: %v", got)
+	}
+	if status, done := reviewer.call("POST", approve, map[string]string{}, nil); status != 200 || done["status"] != "EXECUTED" {
+		t.Fatalf("approve: %d %v", status, done)
+	}
+	_, after := ana.call("GET", "/v1/accounts/"+anaID+"/pix/contestations/"+c["id"].(string), nil, nil)
+	if after["status"] != "RETURNED" || amountOf(after["returned"]) != "10500.00" {
+		t.Fatalf("after: %v", after)
+	}
+	_, v := staff.call("GET", "/v1/backoffice/audit/verify", nil, nil)
+	if v["intact"] != true {
+		t.Fatalf("audit chain: %v", v)
 	}
 }
