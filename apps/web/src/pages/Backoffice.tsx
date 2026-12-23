@@ -1,4 +1,4 @@
-import { contestationReasons, disputeReasons, errorMessage, formatBRL, type Account, type Dispute, type LimitRequest, type Money, type PixContestation, type Profile } from '@bank/core'
+import { contestationReasons, contestationTextMax, disputeReasons, errorMessage, formatBRL, type Account, type Dispute, type LimitRequest, type Money, type PixContestation, type Profile } from '@bank/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, CreditCard, FileClock, Gauge, HandCoins, Inbox, Landmark, Lock, LockOpen, LogOut, Search, ShieldAlert, ShieldCheck, UserRound, Users, X } from 'lucide-react'
 import { useState } from 'react'
@@ -451,7 +451,7 @@ function PixContestationItem({ item }: { item: PixContestation }) {
       </div>
       {mode !== 'idle' ? (
         <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); decide.mutate(mode === 'accept') }}>
-          <div className="flex-1"><Field label={mode === 'accept' ? 'Motivo da devolução' : 'Motivo da recusa'} value={reason} onChange={(e) => setReason(e.target.value)} /></div>
+          <div className="flex-1"><Field label={mode === 'accept' ? 'Motivo da devolução' : 'Motivo da recusa'} maxLength={contestationTextMax} value={reason} onChange={(e) => setReason(e.target.value)} /></div>
           <Button type="submit" variant={mode === 'accept' ? 'primary' : 'danger'} size="sm" disabled={!reason.trim()} loading={decide.isPending}>{mode === 'accept' ? 'Devolver' : 'Recusar'}</Button>
           <Button type="button" variant="ghost" size="sm" onClick={() => setMode('idle')}>Voltar</Button>
         </form>

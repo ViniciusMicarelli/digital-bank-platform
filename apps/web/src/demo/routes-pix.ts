@@ -196,7 +196,9 @@ export const pixRoutes: Route[] = [
     if (c.s.contestations.some((x) => x.transferId === t.id)) return fail(409, 'CONTESTATION_ALREADY_ACTIVE')
     const reason = String(r.body.reason ?? '')
     if (reason !== 'SCAM' && reason !== 'ACCOUNT_TAKEOVER') return fail(400, 'INVALID_REASON')
-    const rec = { id: c.uid('med'), transferId: t.id, reason, description: String(r.body.description ?? '').slice(0, 500), cents: t.cents, at: new Date().toISOString() }
+    const description = String(r.body.description ?? '').trim()
+    if ([...description].length > 280) return fail(400, 'DESCRIPTION_TOO_LONG')
+    const rec = { id: c.uid('med'), transferId: t.id, reason, description, cents: t.cents, at: new Date().toISOString() }
     c.s.contestations.push(rec)
     c.notify('PIX', 'Contestação aberta', `Bloqueamos ${dec(t.cents).replace('.', ',')} reais na conta de quem recebeu, enquanto o banco analisa.`)
     c.save()

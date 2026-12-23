@@ -12,7 +12,7 @@ import { dateTimeBR } from '../lib/format'
 import { api, newIdempotencyKey } from '../lib/api'
 import { createSubmissionKey } from '../lib/idempotency'
 import { withMinDuration } from '../lib/actionTiming'
-import { contestationReasons, contestationStatusLabels, errorMessage, formatBRL, type Money, type Party, type PixContact, type PixContestation, type PixKey, type PixTransfer } from '@bank/core'
+import { contestationReasons, contestationStep, contestationTextMax, contestationTone, contestationStatusLabels, errorMessage, formatBRL, type Money, type Party, type PixContact, type PixContestation, type PixKey, type PixTransfer } from '@bank/core'
 
 type Tab = 'enviar' | 'cobrar' | 'pagar' | 'chaves' | 'historico' | 'contestacoes'
 
@@ -39,7 +39,6 @@ function useContestations(accountId: string, role: 'payer' | 'receiver') {
   })
 }
 
-const statusTone = { OPEN: 'amber', BLOCKED: 'amber', RETURNED: 'green', REJECTED: 'slate', EXPIRED: 'slate', NOT_RECOVERABLE: 'red' } as const
 
 /** Asks the bank to contest a sent Pix: the money still on the receiver's account is blocked during the analysis. */
 function ContestPix({ accountId, transfer, onClose }: { accountId: string; transfer: PixTransfer | null; onClose: () => void }) {
@@ -66,7 +65,7 @@ function ContestPix({ accountId, transfer, onClose }: { accountId: string; trans
         <Select label="O que aconteceu?" data-autofocus value={reason} onChange={(e) => setReason(e.target.value)}>
           {Object.entries(contestationReasons).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </Select>
-        <Field label="Conte mais (opcional)" maxLength={500} value={description} onChange={(e) => setDescription(e.target.value)} />
+        <Field label="Conte mais (opcional)" maxLength={contestationTextMax} value={description} onChange={(e) => setDescription(e.target.value)} />
         <Alert tone="amber">Simulação: os prazos e limites deste fluxo são do banco de testes, não as regras oficiais do Banco Central.</Alert>
         <Alert>{error}</Alert>
         <Button type="submit" loading={open.isPending}>Contestar Pix</Button>
@@ -76,12 +75,8 @@ function ContestPix({ accountId, transfer, onClose }: { accountId: string; trans
 }
 
 function Tracking({ c }: { c: PixContestation }) {
-  const decided = ['RETURNED', 'REJECTED', 'EXPIRED', 'NOT_RECOVERABLE'].includes(c.status)
-  const steps: [string, boolean][] = [
-    ['Contestação aberta', true],
-    [c.status === 'NOT_RECOVERABLE' ? 'Nada para bloquear na conta de quem recebeu' : `Valor bloqueado: ${formatBRL(c.blocked)}`, c.status !== 'OPEN'],
-    [c.status === 'RETURNED' ? `Devolvido a você: ${formatBRL(c.returned)}` : c.status === 'REJECTED' ? 'Contestação recusada, o valor foi liberado' : c.status === 'EXPIRED' ? 'Prazo da análise encerrado, o valor foi liberado' : 'Decisão do banco', decided],
-  ]
+  const { block, decision } = contestationStep(c, formatBRL)
+  const steps: [string, boolean][] = [['Contestação aberta', true], block, decision]
   return (
     <ol aria-label="Andamento" className="mt-3 space-y-1.5 text-sm">
       {steps.map(([label, done]) => (
@@ -106,7 +101,7 @@ function Contestations({ accountId }: { accountId: string }) {
               <li key={c.id} className="py-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="min-w-0 flex-1 text-sm font-semibold">{formatBRL(c.amount)} · {c.reason ? contestationReasons[c.reason] : ''}</p>
-                  <Badge tone={statusTone[c.status]}>{contestationStatusLabels[c.status]}</Badge>
+                  <Badge tone={contestationTone[c.status]}>{contestationStatusLabels[c.status]}</Badge>
                 </div>
                 <p className="text-xs text-muted">Aberta em {dateTimeBR(c.created_at)}{c.status === 'BLOCKED' && c.analysis_deadline_at ? ` · decisão até ${dateTimeBR(c.analysis_deadline_at)}` : ''}</p>
                 {c.unrecoverable && c.unrecoverable.amount !== '0.00' && <p className="text-xs text-muted">{formatBRL(c.unrecoverable)} já tinham saído da conta de quem recebeu e não podem ser bloqueados.</p>}
@@ -123,8 +118,8 @@ function Contestations({ accountId }: { accountId: string }) {
             {notices.data.map((c) => (
               <li key={c.id} className="py-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="min-w-0 flex-1 text-sm font-semibold">{formatBRL(c.blocked)} {c.released ? 'liberado' : c.status === 'RETURNED' ? 'devolvido ao pagador' : 'bloqueado'}</p>
-                  <Badge tone={statusTone[c.status]}>{contestationStatusLabels[c.status]}</Badge>
+                  <p className="min-w-0 flex-1 text-sm font-semibold">{c.status === 'REQUESTED' ? 'Verificando o valor' : `${formatBRL(c.blocked)} ${c.released ? 'liberado' : c.status === 'RETURNED' ? 'devolvido ao pagador' : 'bloqueado'}`}</p>
+                  <Badge tone={contestationTone[c.status]}>{contestationStatusLabels[c.status]}</Badge>
                 </div>
                 <p className="text-xs text-muted">Contestação de um Pix recebido, em {dateTimeBR(c.created_at)}.{c.status === 'BLOCKED' && c.analysis_deadline_at ? ` O banco decide até ${dateTimeBR(c.analysis_deadline_at)}.` : ''} Se for recusada, o valor volta para você.</p>
               </li>

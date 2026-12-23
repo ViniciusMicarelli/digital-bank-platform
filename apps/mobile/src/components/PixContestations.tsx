@@ -1,4 +1,4 @@
-import { contestationReasons, contestationStatusLabels, createSubmissionKey, errorMessage, formatBRL, type PixContestation, type PixTransfer } from '@bank/core'
+import { contestationReasons, contestationStatusLabels, contestationStep, contestationTextMax, createSubmissionKey, errorMessage, formatBRL, type PixContestation, type PixTransfer } from '@bank/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, ShieldAlert } from 'lucide-react-native'
 import { useRef, useState } from 'react'
@@ -44,7 +44,7 @@ export function ContestForm({ accountId, transfer, onDone, onCancel }: { account
           </View>
         </Press>
       ))}
-      <Field label="Conte mais (opcional)" value={description} maxLength={500} onChangeText={setDescription} />
+      <Field label="Conte mais (opcional)" value={description} maxLength={contestationTextMax} onChangeText={setDescription} />
       <Notice tone="amber">Simulação: os prazos e limites deste fluxo são do banco de testes, não as regras oficiais do Banco Central.</Notice>
       <Notice>{error}</Notice>
       <Button title="Enviar contestação" icon={ShieldAlert} loading={open.isPending} onPress={() => open.mutate(submissionKey.forSubmission(JSON.stringify([transfer.id, reason, description])))} />
@@ -54,13 +54,8 @@ export function ContestForm({ accountId, transfer, onDone, onCancel }: { account
 }
 
 function Tracking({ item }: { item: PixContestation }) {
-  const decided = ['RETURNED', 'REJECTED', 'EXPIRED', 'NOT_RECOVERABLE'].includes(item.status)
-  const steps: [string, boolean][] = [
-    ['Contestação aberta', true],
-    [item.status === 'NOT_RECOVERABLE' ? 'Nada para bloquear na conta de quem recebeu' : `Valor bloqueado: ${formatBRL(item.blocked)}`, item.status !== 'OPEN'],
-    [item.status === 'RETURNED' ? `Devolvido a você: ${formatBRL(item.returned)}` : item.status === 'REJECTED' ? 'Contestação recusada, o valor foi liberado'
-      : item.status === 'EXPIRED' ? 'Prazo da análise encerrado, o valor foi liberado' : 'Decisão do banco', decided],
-  ]
+  const { block, decision } = contestationStep(item, formatBRL)
+  const steps: [string, boolean][] = [['Contestação aberta', true], block, decision]
   return (
     <View accessibilityLabel="Andamento" style={{ gap: 4, paddingBottom: 8 }}>
       {steps.map(([label, done]) => <Txt key={label} variant="caption" tone={done ? 'fg' : 'muted'}>{done ? '✓' : '○'} {label}{done ? '' : ' (aguardando)'}</Txt>)}
@@ -102,7 +97,7 @@ export function Contestations({ accountId, onContest }: { accountId: string; onC
         <Card title="Valores bloqueados na sua conta" icon={ShieldAlert} index={2}>
           {notices.data.map((x) => (
             <View key={x.id}>
-              <Row title={`${formatBRL(x.blocked)} ${x.released ? 'liberado' : x.status === 'RETURNED' ? 'devolvido ao pagador' : 'bloqueado'}`}
+              <Row title={x.status === 'REQUESTED' ? 'Verificando o valor' : `${formatBRL(x.blocked)} ${x.released ? 'liberado' : x.status === 'RETURNED' ? 'devolvido ao pagador' : 'bloqueado'}`}
                 subtitle={`${contestationStatusLabels[x.status]} · ${dateTime(x.created_at)}`} />
               <Muted>Contestação de um Pix recebido.{x.status === 'BLOCKED' && x.analysis_deadline_at ? ` O banco decide até ${dateTime(x.analysis_deadline_at)}.` : ''} Se for recusada, o valor volta para você.</Muted>
             </View>

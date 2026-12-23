@@ -89,6 +89,19 @@ describe('the seeded customer', () => {
   })
 })
 
+describe('Pix contestation', () => {
+  it('limits the description to 280 characters, as the backend does', () => {
+    const { server } = boot()
+    const sent = ok(server, 'POST', `/v1/accounts/${ACC}/pix/transfers`, { key: 'maria@outrobanco.example', amount: '10.00' }, { 'idempotency-key': 'send-0001' })
+    const url = `/v1/accounts/${ACC}/pix/transfers/${sent.id}/contestations`
+    const tooLong = call(server, 'POST', url, { reason: 'SCAM', description: 'ã'.repeat(281) }, { 'idempotency-key': 'open-0001' })
+    expect(tooLong.status).toBe(400)
+    expect(code(tooLong)).toBe('DESCRIPTION_TOO_LONG')
+    const fits = call(server, 'POST', url, { reason: 'SCAM', description: 'ã'.repeat(280) }, { 'idempotency-key': 'open-0002' })
+    expect(fits.status).toBe(200)
+  })
+})
+
 describe('Pix', () => {
   it('sends a Pix: balance down, statement and notifications updated, same key twice is one transfer', () => {
     const { server } = boot()
