@@ -26,13 +26,13 @@ export function resolveCardSecurityControls(card: Card): CardSecurityControls {
 
 /**
  * Updates security controls and/or monthly spend limit for a card via
- * `PATCH /cards/{id}/controls`.
+ * `PATCH /v1/cards/{id}/controls`.
  */
 export function updateCardControls(
   cardId: string,
   patch: CardControlsPatch,
 ): Promise<CardSecurityControls | void> {
-  return api<CardSecurityControls | void>('PATCH', `/cards/${cardId}/controls`, {
+  return api<CardSecurityControls | void>('PATCH', `/v1/cards/${cardId}/controls`, {
     body: patch,
   })
 }

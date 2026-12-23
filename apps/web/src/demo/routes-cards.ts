@@ -186,7 +186,7 @@ export const cardRoutes: Route[] = [
     c.save()
     return new Reply(204)
   }],
-  ['PATCH', '/cards/:cid/controls', (c, r) => {
+  ['PATCH', '/v1/cards/:cid/controls', (c, r) => {
     const k = find(c, r.params.cid)
     if (typeof r.body.frozen === 'boolean' && k.reason !== 'FRAUD_SUSPECTED' && k.status !== 'CANCELLED') {
       k.status = r.body.frozen ? 'BLOCKED' : 'ACTIVE'

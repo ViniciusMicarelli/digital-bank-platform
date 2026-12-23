@@ -23,8 +23,8 @@ function centsToDecimal(cents: number): string {
   return `${cents < 0 ? '-' : ''}${units}.${rem}`
 }
 
-/** Security controls and monthly spend limit for a card, backed by PATCH /cards/{id}/controls. */
-export function CardSecurityControlsPanel({ card, onChange, compromised }: { card: Card; onChange: () => void; compromised: boolean }) {
+/** Security controls and monthly spend limit for a card, backed by PATCH /v1/cards/{id}/controls. */
+export function CardSecurityControlsPanel({ card, onChange, compromised, spent = false }: { card: Card; onChange: () => void; compromised: boolean; spent?: boolean }) {
   const baseControls = resolveCardSecurityControls(card)
   const [override, setOverride] = useState<{ cardRef: Card; controls: CardSecurityControls } | null>(null)
   const controls = override && override.cardRef === card ? override.controls : baseControls
@@ -49,6 +49,7 @@ export function CardSecurityControlsPanel({ card, onChange, compromised }: { car
           },
         }
       })
+      if (patch.monthly_spend_limit_cents === null) setLimitInput('')
       setStatusMessage('Controles salvos.')
       onChange()
     },
@@ -91,7 +92,7 @@ export function CardSecurityControlsPanel({ card, onChange, compromised }: { car
           label="Congelar Cartão"
           description="Bloqueia temporariamente novas compras no cartão"
           checked={controls.frozen}
-          disabled={disabled || compromised || mutation.isPending}
+          disabled={disabled || compromised || spent || mutation.isPending}
           onChange={toggle('frozen')}
         />
         <Toggle
@@ -171,7 +172,6 @@ export function CardSecurityControlsPanel({ card, onChange, compromised }: { car
                     variant="ghost"
                     loading={mutation.isPending}
                     onClick={() => {
-                      setLimitInput('')
                       mutation.mutate({ monthly_spend_limit_cents: null })
                     }}
                   >
@@ -448,7 +448,7 @@ function CardView({ accountId, card }: { accountId: string; card: Card }) {
         <SimulatePurchase card={card} reveal={reveal} />
       </div>
       <div className="space-y-6">
-        <CardSecurityControlsPanel card={card} onChange={refresh} compromised={compromised} />
+        <CardSecurityControlsPanel card={card} onChange={refresh} compromised={compromised} spent={spent} />
         <Purchases accountId={accountId} card={card} />
         {!temporary && <Wallets accountId={accountId} card={card} confirm={confirm} />}
       </div>

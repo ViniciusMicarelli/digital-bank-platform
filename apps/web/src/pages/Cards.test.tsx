@@ -60,7 +60,7 @@ describe('CardSecurityControlsPanel', () => {
     expect(screen.getByLabelText(/Limite Mensal/i)).toBeInTheDocument()
   })
 
-  it('persists toggle changes via PATCH /cards/{id}/controls and shows saving feedback', async () => {
+  it('persists toggle changes via PATCH /v1/cards/{id}/controls and shows saving feedback', async () => {
     const onChange = vi.fn()
     mockApi.mockResolvedValue({
       frozen: true,
@@ -77,7 +77,7 @@ describe('CardSecurityControlsPanel', () => {
     fireEvent.click(freezeSwitch)
 
     await waitFor(() => {
-      expect(mockApi).toHaveBeenCalledWith('PATCH', '/cards/card-1/controls', {
+      expect(mockApi).toHaveBeenCalledWith('PATCH', '/v1/cards/card-1/controls', {
         body: { frozen: true },
       })
     })
@@ -86,7 +86,7 @@ describe('CardSecurityControlsPanel', () => {
     expect(onChange).toHaveBeenCalledTimes(1)
   })
 
-  it('saves and removes monthly_spend_limit_cents via PATCH /cards/{id}/controls', async () => {
+  it('saves and removes monthly_spend_limit_cents via PATCH /v1/cards/{id}/controls', async () => {
     mockApi.mockResolvedValue({
       frozen: false,
       allow_online: true,
@@ -102,7 +102,7 @@ describe('CardSecurityControlsPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Salvar limite' }))
 
     await waitFor(() => {
-      expect(mockApi).toHaveBeenCalledWith('PATCH', '/cards/card-1/controls', {
+      expect(mockApi).toHaveBeenCalledWith('PATCH', '/v1/cards/card-1/controls', {
         body: { monthly_spend_limit_cents: 150050 },
       })
     })
@@ -118,10 +118,37 @@ describe('CardSecurityControlsPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remover limite' }))
 
     await waitFor(() => {
-      expect(mockApi).toHaveBeenCalledWith('PATCH', '/cards/card-1/controls', {
+      expect(mockApi).toHaveBeenCalledWith('PATCH', '/v1/cards/card-1/controls', {
         body: { monthly_spend_limit_cents: null },
       })
     })
+  })
+
+  it('preserves limitInput if removing the monthly limit fails and disables freeze when spent', async () => {
+    mockApi.mockRejectedValueOnce(new ApiError(500, 'INTERNAL', 'Erro ao remover limite'))
+
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
+        <CardSecurityControlsPanel
+          card={makeCard({ monthly_spend_limit_cents: 50000 })}
+          onChange={vi.fn()}
+          compromised={false}
+          spent={true}
+        />
+      </QueryClientProvider>,
+    )
+
+    expect(screen.getByRole('switch', { name: 'Congelar Cartão' })).toBeDisabled()
+
+    const input = screen.getByLabelText(/Limite Mensal/i)
+    expect(input).toHaveValue('500,00')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remover limite' }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toBeVisible()
+    })
+    expect(input).toHaveValue('500,00')
   })
 
   it('shows a clear error message and reverts the toggle state when PATCH fails', async () => {
