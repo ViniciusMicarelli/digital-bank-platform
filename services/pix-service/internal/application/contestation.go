@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -25,6 +26,82 @@ import (
 //
 // All deadlines, the monthly limit and the four-eyes threshold are
 // configuration of the simulation (domain.ContestationRules).
+
+// decideLockWait is how long a decision waits for another one on the same
+// contestation. A holder is busy with at most a few calls to the ledger, so
+// waiting that long never hides a real outage: if it runs out the caller gets
+// ErrBusy (IN_PROGRESS, retry with the same Idempotency-Key), not RETRY_LATER.
+const decideLockWait = 30 * time.Second
+
+// contestationLocks serializes work on one contestation inside this process,
+// so waiters queue here and only the one that is about to run holds a database
+// connection (a pile of waiters cannot starve the pool the holder needs).
+type contestationLocks struct {
+	mu sync.Mutex
+	m  map[uuid.UUID]*localLock
+}
+
+type localLock struct {
+	ch   chan struct{}
+	refs int
+}
+
+func (l *contestationLocks) acquire(ctx context.Context, id uuid.UUID, wait time.Duration) (func(), error) {
+	l.mu.Lock()
+	if l.m == nil {
+		l.m = map[uuid.UUID]*localLock{}
+	}
+	e := l.m[id]
+	if e == nil {
+		e = &localLock{ch: make(chan struct{}, 1)}
+		l.m[id] = e
+	}
+	e.refs++
+	l.mu.Unlock()
+	drop := func() {
+		l.mu.Lock()
+		if e.refs--; e.refs == 0 {
+			delete(l.m, id)
+		}
+		l.mu.Unlock()
+	}
+	if wait <= 0 {
+		select {
+		case e.ch <- struct{}{}:
+		default:
+			drop()
+			return nil, fmt.Errorf("%w: contestation %s", domain.ErrBusy, id)
+		}
+	} else {
+		timer := time.NewTimer(wait)
+		defer timer.Stop()
+		select {
+		case e.ch <- struct{}{}:
+		case <-timer.C:
+			drop()
+			return nil, fmt.Errorf("%w: contestation %s", domain.ErrBusy, id)
+		case <-ctx.Done():
+			drop()
+			return nil, ctx.Err()
+		}
+	}
+	return func() { <-e.ch; drop() }, nil
+}
+
+// lockContestation serializes decisions and effects on one contestation: first
+// in this process, then across instances in the database.
+func (s *Service) lockContestation(ctx context.Context, id uuid.UUID, wait time.Duration) (func(), error) {
+	local, err := s.locks.acquire(ctx, id, wait)
+	if err != nil {
+		return nil, err
+	}
+	remote, err := s.store.LockContestation(ctx, id, wait)
+	if err != nil {
+		local()
+		return nil, err
+	}
+	return func() { remote(); local() }, nil
+}
 
 // SetContestationRules replaces the simulation parameters.
 func (s *Service) SetContestationRules(r domain.ContestationRules) { s.rules = r }
@@ -93,6 +170,45 @@ func (s *Service) OpenContestation(ctx context.Context, idemKey string, account,
 	return s.processContestation(ctx, c.ID)
 }
 
+// BackfillContestationCustomers gives every old contestation its payer's
+// customer (account-service is the source: pix-service cannot join its
+// database). Idempotent and safe to run at every startup; an account that
+// cannot be read now is left for the next run, and the monthly count meanwhile
+// falls back to the account. It returns how many rows it filled.
+func (s *Service) BackfillContestationCustomers(ctx context.Context) int {
+	const accountsPerPass, rowsPerBatch = 200, 1000
+	filled := 0
+	seen := map[uuid.UUID]bool{}
+	for {
+		accounts, err := s.store.ContestationAccountsWithoutCustomer(ctx, accountsPerPass)
+		if err != nil {
+			s.log.ErrorContext(ctx, "contestation customer backfill scan", "error", err)
+			return filled
+		}
+		progress := false
+		for _, account := range accounts {
+			if seen[account] {
+				continue
+			}
+			seen[account] = true
+			holder, err := s.accounts.Holder(ctx, account)
+			if err != nil || holder.CustomerID == uuid.Nil {
+				s.log.WarnContext(ctx, "contestation customer backfill: customer unknown", "account_id", account, "error", err)
+				continue
+			}
+			n, err := s.store.SetContestationCustomer(ctx, account, holder.CustomerID, rowsPerBatch)
+			filled += n
+			progress = progress || n > 0
+			if err != nil {
+				s.log.ErrorContext(ctx, "contestation customer backfill update", "account_id", account, "error", err)
+			}
+		}
+		if !progress {
+			return filled
+		}
+	}
+}
+
 // Contestation returns one contestation.
 func (s *Service) Contestation(ctx context.Context, id uuid.UUID) (domain.Contestation, error) {
 	return s.store.Contestation(ctx, id)
@@ -128,7 +244,17 @@ func (s *Service) ContestationQueue(ctx context.Context, statuses []domain.Conte
 // retry, or two analysts racing) is harmless: the money moves once. A decision
 // at or after the deadline is refused and the block is released instead.
 func (s *Service) DecideContestation(ctx context.Context, id uuid.UUID, d domain.Decision, reason, by, approvedBy string) (domain.Contestation, error) {
-	by, approvedBy, err := s.verifiedAnalysts(ctx, id, d, by, approvedBy)
+	// One decision at a time on this contestation, from the check of the
+	// analysts to the last ledger call. The first to get here decides; the next
+	// finds the outcome already recorded and gets the same answer (same
+	// decision) or ErrContestationDecided (another one), never a ledger error
+	// caused by two settlements racing.
+	release, err := s.lockContestation(ctx, id, decideLockWait)
+	if err != nil {
+		return domain.Contestation{}, err
+	}
+	defer release()
+	by, approvedBy, err = s.verifiedAnalysts(ctx, id, d, by, approvedBy)
 	if err != nil {
 		return domain.Contestation{}, err
 	}
@@ -138,7 +264,7 @@ func (s *Service) DecideContestation(ctx context.Context, id uuid.UUID, d domain
 		return ports.ContestationEffects{}, c.Decide(d, reason, by, approvedBy, s.rules, s.now())
 	})
 	if errors.Is(err, domain.ErrContestationExpired) {
-		if _, perr := s.processContestation(ctx, id); perr != nil && !errors.Is(perr, domain.ErrBusy) {
+		if _, perr := s.processLocked(ctx, id); perr != nil && !errors.Is(perr, domain.ErrBusy) {
 			s.log.WarnContext(ctx, "release expired contestation", "contestation_id", id, "error", perr)
 		}
 		return domain.Contestation{}, err
@@ -146,7 +272,7 @@ func (s *Service) DecideContestation(ctx context.Context, id uuid.UUID, d domain
 	if err != nil {
 		return domain.Contestation{}, err
 	}
-	return s.processContestation(ctx, id)
+	return s.processLocked(ctx, id)
 }
 
 // verifiedAnalysts returns the two analysts a decision will be recorded with.
@@ -185,6 +311,17 @@ func (s *Service) verifiedAnalysts(ctx context.Context, id uuid.UUID, d domain.D
 // processContestation advances a contestation until it is finished, waits for
 // an analyst, or a step fails (the recovery worker retries it).
 func (s *Service) processContestation(ctx context.Context, id uuid.UUID) (domain.Contestation, error) {
+	release, err := s.lockContestation(ctx, id, decideLockWait)
+	if err != nil {
+		return domain.Contestation{}, err
+	}
+	defer release()
+	return s.processLocked(ctx, id)
+}
+
+// processLocked is processContestation for a caller that already holds the
+// contestation's lock.
+func (s *Service) processLocked(ctx context.Context, id uuid.UUID) (domain.Contestation, error) {
 	for {
 		c, err := s.store.Contestation(ctx, id)
 		if err != nil {
@@ -431,7 +568,16 @@ func (s *Service) recoverContestations(ctx context.Context, staleAfter time.Dura
 		return 0
 	}
 	for _, id := range ids {
-		_, err := s.processContestation(ctx, id)
+		// Do not queue behind a decision in flight: it is already doing this work.
+		release, err := s.lockContestation(ctx, id, 0)
+		if err != nil {
+			if !errors.Is(err, domain.ErrBusy) {
+				s.log.WarnContext(ctx, "contestation recovery lock", "contestation_id", id, "error", err)
+			}
+			continue
+		}
+		_, err = s.processLocked(ctx, id)
+		release()
 		if err == nil || errors.Is(err, domain.ErrBusy) {
 			continue
 		}

@@ -113,7 +113,7 @@ SELECT id, status, decision, amount, blocked_amount, block_transaction_id,
  ORDER BY manual_review_at;
 ```
 
-You are alerted by the error log `contestation needs manual review` and the counter `pix.contestation.manual_review` (an alert can fire on any increase; no rule is shipped yet). A row that is merely failing, not parked, shows `attempts > 0` and `manual_review_at IS NULL`.
+You are alerted by the `ContestationManualReview` alert (gauge `pix_contestations_manual_review` above 0 for 15 minutes; see the backlog runbook below), the error log `contestation needs manual review` and the counter `pix.contestation.manual_review`. A row that is merely failing, not parked, shows `attempts > 0` and `manual_review_at IS NULL`.
 
 **Understand it.** Look up `block_transaction_id` in transaction-service (`GetTransaction`, or the `transactions` table of its database) and read its `status` and `type` (`PIX_MED_BLOCK`):
 
@@ -135,6 +135,34 @@ UPDATE pix_contestations
 ```
 
 Never edit `status`, `decision` or the amounts by hand: the CHECK constraints protect the four-eyes and the return-equals-block rules, and the ledger is the source of truth for the money. There is no admin screen for this yet; it is the only place where parked rows are visible besides the log and the metric.
+
+### Runbook: contestation backlog
+
+Two gauges from pix-service (scraped as `pix-service:9104`, refreshed every 30 s, `BACKLOG_GAUGES_INTERVAL`) feed two alerts in `infrastructure/monitoring/prometheus/alerts.yml`; both are tested by `make check-alerts`.
+
+| Alert | Fires when | Severity | What it means |
+|---|---|---|---|
+| `ContestationManualReview` | `pix_contestations_manual_review > 0` for 15 min | ticket | A decision could not move the money (`INVALID_STATE`) and was parked. Follow "parked contestations" above |
+| `ContestationBlockedNearDeadline` | `pix_contestations_blocked_near_deadline > 0` for 15 min | page | `BLOCKED` contestations with no decision whose 7-day analysis deadline is less than 24 h away. At the deadline the block is released and the money goes back to the receiver, so the payer loses the chance |
+
+For the second one, list the queue and get an analyst to decide (four-eyes above the threshold still applies; nothing here skips it):
+
+```sql
+SELECT id, amount, blocked_amount, analysis_deadline_at, analysis_deadline_at - now() AS time_left
+  FROM pix_contestations
+ WHERE status = 'BLOCKED' AND decision = '' AND analysis_deadline_at <= now() + interval '24 hours'
+ ORDER BY analysis_deadline_at;
+```
+
+If the alert fires with a short list nobody is working, the analysts' queue (back office) is the problem, not pix-service. If it fires and the queue shows nothing, check that pix-service is up: the gauges stop updating when it is down (an absent series does not fire; the usual service-down alerts cover it).
+
+### Concurrent decisions
+
+All decisions and settlements of one contestation run one at a time (a database advisory lock, plus a queue inside each instance, waiting up to 30 s). The first decision wins. The same decision again is `200` with the contestation as it is; a different one is refused with `CONTESTATION_DECIDED` (HTTP 422 at the gateway, unchanged). `RETRY_LATER` only reaches a caller when the ledger really failed; the decision stays recorded and repeating the request (same Idempotency-Key) finishes it. If the wait runs out, the caller gets `IN_PROGRESS`; the recovery worker never queues behind a decision in flight.
+
+### Old contestations without a customer
+
+Migration 0008 fills `payer_customer_id` of contestations that predate it, in batches of 1000, from other contestations of the same payer account. Pix-service cannot join account-service tables (one database per service, ADR-0003), so rows whose account is unknown to the table are filled at startup from account-service (`BackfillContestationCustomers`, log `contestation customer backfill`). Until then the monthly count falls back to the account for rows without a customer. Check: `SELECT count(*) FROM pix_contestations WHERE payer_customer_id IS NULL;` is 0.
 
 ## Simulators
 

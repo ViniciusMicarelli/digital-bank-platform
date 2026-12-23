@@ -106,6 +106,12 @@ func main() {
 			Brokers: brokers, Group: "pix-service", Topics: []string{"bank.account.events"},
 		}, log, store.HandleAccountEvent)()
 	}
+	go func() { // old contestations get their payer's customer (ADR-0003: asked of account-service, not joined)
+		if n := app.BackfillContestationCustomers(ctx); n > 0 {
+			log.Info("contestation customer backfill", "rows", n)
+		}
+	}()
+	go app.RunBacklogGauges(ctx, config.Duration("BACKLOG_GAUGES_INTERVAL", 30*time.Second))
 	go app.RunRecovery(ctx, config.Duration("RECOVERY_INTERVAL", 5*time.Second), config.Duration("RECOVERY_STALE_AFTER", 10*time.Second))
 
 	// Delete published outbox rows, old inbox rows, expired data.

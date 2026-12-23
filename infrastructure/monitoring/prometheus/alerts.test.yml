@@ -1,0 +1,53 @@
+# promtool test rules infrastructure/monitoring/prometheus/alerts.test.yml
+rule_files:
+  - alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  - interval: 1m
+    name: parked contestation alerts after 15 minutes, not before
+    input_series:
+      - series: 'pix_contestations_manual_review{job="services",instance="pix-service:9104"}'
+        values: "0 0 1+0x30"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: ContestationManualReview
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: ContestationManualReview
+        exp_alerts: []
+      - eval_time: 18m
+        alertname: ContestationManualReview
+        exp_alerts:
+          - exp_labels: { severity: ticket }
+            exp_annotations:
+              summary: "1 Pix contestation(s) parked for manual review: a decision could not move the money"
+              runbook: "docs/services/pix-service.md#runbook-contestation-backlog"
+
+  - interval: 1m
+    name: a backlog that clears in time never alerts
+    input_series:
+      - series: 'pix_contestations_blocked_near_deadline{job="services",instance="pix-service:9104"}'
+        values: "0 2 2 2 2 0x30"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: ContestationBlockedNearDeadline
+        exp_alerts: []
+
+  - interval: 1m
+    name: blocked contestations near the deadline page after 15 minutes
+    input_series:
+      - series: 'pix_contestations_blocked_near_deadline{job="services",instance="pix-service:9104"}'
+        values: "3+0x40"
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: ContestationBlockedNearDeadline
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: ContestationBlockedNearDeadline
+        exp_alerts:
+          - exp_labels: { severity: page }
+            exp_annotations:
+              summary: "3 blocked Pix contestation(s) within 24 h of the 7-day analysis deadline with no decision; the block is released at the deadline"
+              runbook: "docs/services/pix-service.md#runbook-contestation-backlog"
