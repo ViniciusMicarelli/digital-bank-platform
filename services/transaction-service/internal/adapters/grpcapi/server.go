@@ -32,6 +32,7 @@ func NewServer(app *application.Service) *Server { return &Server{app: app} }
 var fundedByTheBank = map[domain.Type]string{
 	domain.TypeSavingsYield: "savings-service",
 	domain.TypeManualCredit: "backoffice-service",
+	domain.TypePixMedBlock:  "pix-service",
 }
 
 // callerMayPost refuses a bank-funded type from any other workload. Without
@@ -63,6 +64,7 @@ var types = map[txv1.TransactionType]domain.Type{
 	txv1.TransactionType_TRANSACTION_TYPE_SAVINGS_WITHDRAWAL:     domain.TypeSavingsWithdrawal,
 	txv1.TransactionType_TRANSACTION_TYPE_SAVINGS_YIELD:          domain.TypeSavingsYield,
 	txv1.TransactionType_TRANSACTION_TYPE_MANUAL_CREDIT:          domain.TypeManualCredit,
+	txv1.TransactionType_TRANSACTION_TYPE_PIX_MED_BLOCK:          domain.TypePixMedBlock,
 }
 
 func (s *Server) CreateTransfer(ctx context.Context, req *txv1.CreateTransferRequest) (*txv1.CreateTransferResponse, error) {
@@ -86,6 +88,9 @@ func (s *Server) CreateTransfer(ctx context.Context, req *txv1.CreateTransferReq
 func (s *Server) ReserveOutgoing(ctx context.Context, req *txv1.ReserveOutgoingRequest) (*txv1.ReserveOutgoingResponse, error) {
 	from, to, amount, err := parse(req.GetFromAccountId(), req.GetToAccountId(), req.GetAmount())
 	if err != nil {
+		return nil, err
+	}
+	if err := callerMayPost(ctx, types[req.GetType()]); err != nil {
 		return nil, err
 	}
 	t, err := s.app.ReserveOutgoing(ctx, req.GetIdempotencyKey(), types[req.GetType()], from, to, amount, req.GetDescription(), req.GetMetadata())

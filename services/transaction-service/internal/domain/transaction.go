@@ -68,11 +68,16 @@ const (
 	// A credit by the back office (manual-adjustments -> customer), approved
 	// by two analysts.
 	TypeManualCredit Type = "MANUAL_CREDIT"
+	// Precautionary block of a contested Pix (simulated MED): holds what the
+	// receiver still has available, up to the Pix amount, until the
+	// contestation is decided. Capture returns it to the payer, compensation
+	// releases it. It consumes no limit and never expires on its own.
+	TypePixMedBlock Type = "PIX_MED_BLOCK"
 )
 
 var validTypes = []Type{TypeInternalTransfer, TypePixOut, TypePixIn, TypeDebitCard,
 	TypeCreditPurchase, TypeCreditInvoicePayment, TypeCreditCharges, TypeBoletoPayment, TypeCardRefund, TypeCreditCardRefund,
-	TypeSavingsDeposit, TypeSavingsWithdrawal, TypeSavingsYield, TypeManualCredit}
+	TypeSavingsDeposit, TypeSavingsWithdrawal, TypeSavingsYield, TypeManualCredit, TypePixMedBlock}
 
 type Status string
 
@@ -160,8 +165,12 @@ func (t Transaction) CreditsCustomer() bool {
 
 // TwoPhase reports whether the money is held before an external confirmation.
 func (t Transaction) TwoPhase() bool {
-	return t.Type == TypePixOut || t.Type == TypeDebitCard || t.Type == TypeBoletoPayment
+	return t.Type == TypePixOut || t.Type == TypeDebitCard || t.Type == TypeBoletoPayment || t.Type == TypePixMedBlock
 }
+
+// HoldsUpTo reports whether the hold takes what is available instead of
+// failing when the requested amount is not.
+func (t Transaction) HoldsUpTo() bool { return t.Type == TypePixMedBlock }
 
 // Idempotency keys for downstream calls, derived from the transaction id so
 // that replaying a step never moves money twice.
