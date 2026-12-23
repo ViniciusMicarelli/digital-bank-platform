@@ -36,6 +36,9 @@ type Tx interface {
 	CountActive(account uuid.UUID) (int, error)
 	LockBox(id uuid.UUID) (domain.Box, error)
 	SaveBox(b domain.Box) error
+	// ClaimSchedule records the key of a SetSchedule request with its fingerprint (ADR-0016). It returns "" when the key was
+	// new, or the fingerprint stored by the first request.
+	ClaimSchedule(box uuid.UUID, key, fingerprint string) (stored string, err error)
 	// ClearRoundUp turns round-ups off for every box of the account.
 	ClearRoundUp(account uuid.UUID) error
 	// InsertMovement returns the stored movement when (box, key) exists.

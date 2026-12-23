@@ -16,6 +16,7 @@ Every operation that moves money or creates something is **idempotent on a calle
 - Each store saves a SHA-256 **fingerprint** of the request next to the key. Same key + same fingerprint returns the original result; same key + different fingerprint fails with `IDEMPOTENCY_CONFLICT`.
 - The key is claimed with `INSERT … ON CONFLICT DO NOTHING` in the same transaction as the effect, so a failed attempt rolls back the claim and the key can be retried.
 - **Concurrent requests with the same key** are not an error: both get the original result (a contestation opened twice, or the same decision taken twice, moves money once). Logical conflicts keep their own codes: a second contestation on the same transfer is `409 CONTESTATION_ACTIVE`, and opposite decisions on one contestation give `422 CONTESTATION_NOT_PENDING` to the loser. `503 RETRY_LATER` is reserved for a transient failure of a dependency (for example a contested lock on the ledger while two requests race); the client retries with the same key and gets the final answer. It is the documented contract in `docs/api/README.md`.
+- Setting a savings box schedule (`PUT .../schedule`) follows the same rule: the key is claimed with the fingerprint of `{amount, day}` in the same transaction as the change, under the box lock, so concurrent resends set it once.
 - Account IDs are UUIDv5 of the opening key, so a retried `OpenAccount` targets the same ledger account.
 
 ## Alternatives Considered

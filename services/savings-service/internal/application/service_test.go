@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/pgtest"
 	pgstore "github.com/ViniciusMicarelli/digital-bank-platform/services/savings-service/internal/adapters/postgres"
@@ -88,6 +89,7 @@ func (f *fakeBank) Post(_ context.Context, key, _ string, from, to uuid.UUID, am
 type env struct {
 	ctx     context.Context
 	svc     *application.Service
+	pool    *pgxpool.Pool
 	bank    *fakeBank
 	account uuid.UUID
 	now     time.Time
@@ -96,7 +98,7 @@ type env struct {
 func setup(t *testing.T) *env {
 	t.Helper()
 	pool := pgtest.NewDB(t, migrations.FS, ".")
-	e := &env{ctx: context.Background(), account: uuid.New(), now: time.Date(2026, 11, 18, 15, 0, 0, 0, time.UTC)}
+	e := &env{pool: pool, ctx: context.Background(), account: uuid.New(), now: time.Date(2026, 11, 18, 15, 0, 0, 0, time.UTC)}
 	e.bank = &fakeBank{now: &e.now, byKey: map[string]ports.TxResult{}, accounts: map[uuid.UUID]bool{}}
 	e.bank.postings = append(e.bank.postings, posting{e.account, 1_000_00, e.now.Add(-time.Hour)}) // R$ 1.000 in checking
 	e.svc = application.New(pgstore.NewStore(pool), e.bank, e.bank, slog.New(slog.NewTextHandler(io.Discard, nil)), 1065)
@@ -397,5 +399,82 @@ func TestRoundUps(t *testing.T) {
 	}
 	if v, _ := e.svc.Box(e.ctx, a.ID); v.Balance != 71 {
 		t.Fatalf("after the outage = %d", v.Balance)
+	}
+}
+
+// ADR-0016 for SetSchedule: same key and body replay, another body with the same key conflicts, and ten concurrent resends
+// leave one request row and one schedule (real Postgres).
+func TestSetScheduleIsIdempotent(t *testing.T) {
+	e := setup(t)
+	b, _ := e.svc.Create(e.ctx, "k1", e.account, "Reserva", 0)
+	first, err := e.svc.SetScheduleIdem(e.ctx, "sched-key-1", b.ID, 300_00, 20)
+	if err != nil || first.Schedule.Amount != 300_00 {
+		t.Fatalf("first = %+v %v", first, err)
+	}
+	again, err := e.svc.SetScheduleIdem(e.ctx, "sched-key-1", b.ID, 300_00, 20)
+	if err != nil || again.Schedule != first.Schedule {
+		t.Fatalf("replay = %+v %v", again, err)
+	}
+	if _, err := e.svc.SetScheduleIdem(e.ctx, "sched-key-1", b.ID, 400_00, 20); !errors.Is(err, domain.ErrConflict) {
+		t.Fatalf("same key, other amount: %v", err)
+	}
+	if _, err := e.svc.SetScheduleIdem(e.ctx, "sched-key-1", b.ID, 300_00, 21); !errors.Is(err, domain.ErrConflict) {
+		t.Fatalf("same key, other day: %v", err)
+	}
+	if v, _ := e.svc.SetScheduleIdem(e.ctx, "", b.ID, 100_00, 5); v.Schedule.Amount != 100_00 {
+		t.Fatalf("no key keeps the old behaviour: %+v", v.Schedule)
+	}
+	// a failed attempt rolls the claim back: the key can be retried with a valid body
+	if _, err := e.svc.SetScheduleIdem(e.ctx, "sched-key-2", b.ID, 300_00, 29); !errors.Is(err, domain.ErrInvalidArgument) {
+		t.Fatalf("day 29: %v", err)
+	}
+	if v, err := e.svc.SetScheduleIdem(e.ctx, "sched-key-2", b.ID, 300_00, 10); err != nil || v.Schedule.Day != 10 {
+		t.Fatalf("retry after a refusal = %+v %v", v, err)
+	}
+}
+
+func TestSetScheduleTenConcurrentResendsMakeOneRequest(t *testing.T) {
+	e := setup(t)
+	b, _ := e.svc.Create(e.ctx, "k1", e.account, "Reserva", 0)
+	var wg sync.WaitGroup
+	views := make([]application.View, 10)
+	errs := make([]error, 10)
+	for i := range views {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			views[i], errs[i] = e.svc.SetScheduleIdem(e.ctx, "sched-race-1", b.ID, 250_00, 12)
+		}()
+	}
+	wg.Wait()
+	for i := range views {
+		if errs[i] != nil || views[i].Schedule != views[0].Schedule || views[i].Schedule.Amount != 250_00 {
+			t.Fatalf("resend %d = %+v %v", i, views[i].Schedule, errs[i])
+		}
+	}
+	var n int
+	if err := e.pool.QueryRow(e.ctx, `SELECT count(*) FROM schedule_requests WHERE box_id = $1`, b.ID).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("rows = %d %v", n, err)
+	}
+	// ten concurrent resends with two different bodies: the five of the first body that claims the key succeed, the five of the other body conflict
+	var conflicts, ok int
+	var mu sync.Mutex
+	for i := 0; i < 10; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, err := e.svc.SetScheduleIdem(e.ctx, "sched-race-2", b.ID, int64(100_00+(i%2)*100), 12)
+			mu.Lock()
+			defer mu.Unlock()
+			if errors.Is(err, domain.ErrConflict) {
+				conflicts++
+			} else if err == nil {
+				ok++
+			}
+		}()
+	}
+	wg.Wait()
+	if ok != 5 || conflicts != 5 {
+		t.Fatalf("ok=%d conflicts=%d", ok, conflicts)
 	}
 }

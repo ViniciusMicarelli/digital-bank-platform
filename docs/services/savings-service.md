@@ -35,7 +35,7 @@ flowchart LR
 |---|---|
 | `CreateBox` / `GetBox` / `ListBoxes` / `UpdateBox` / `CloseBox` | Boxes |
 | `Deposit` / `Withdraw` / `ListMovements` | Money in and out, history |
-| `SetSchedule` | Set or (zero amount) remove the monthly deposit |
+| `SetSchedule` | Set or (zero amount) remove the monthly deposit; the optional `idempotency_key` (ADR-0016, per box, with a SHA-256 fingerprint of `{amount, day}` in `schedule_requests`) replays the same request and answers `IDEMPOTENCY_CONFLICT` for another body |
 | `SetRoundUp` | Round-ups on for this box (off for the others) or off |
 | `SimulateYield` / `RunSchedule` | Sandbox |
 

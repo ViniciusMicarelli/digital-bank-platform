@@ -4,6 +4,8 @@ package application
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -390,11 +392,33 @@ func (s *Service) Run(ctx context.Context, interval time.Duration) {
 
 // SetSchedule sets (or, with amount 0, removes) the box's monthly deposit.
 func (s *Service) SetSchedule(ctx context.Context, id uuid.UUID, amount int64, day int) (View, error) {
+	return s.SetScheduleIdem(ctx, "", id, amount, day)
+}
+
+// SetScheduleIdem is SetSchedule with an idempotency key (ADR-0016). The key and a fingerprint of {amount, day} are claimed in
+// the same transaction as the change, under the box lock: the same key and body replay the original answer (the change is made
+// once, whatever the number of concurrent resends), and the same key with another body is ErrConflict. An empty key keeps the
+// previous behaviour.
+func (s *Service) SetScheduleIdem(ctx context.Context, key string, id uuid.UUID, amount int64, day int) (View, error) {
 	var b domain.Box
 	err := s.store.InTx(ctx, func(tx ports.Tx) error {
 		var err error
 		if b, err = tx.LockBox(id); err != nil {
 			return err
+		}
+		if key != "" {
+			sum := sha256.Sum256([]byte(fmt.Sprintf("schedule|%d|%d", amount, day)))
+			fp := hex.EncodeToString(sum[:])
+			stored, err := tx.ClaimSchedule(id, key, fp)
+			if err != nil {
+				return err
+			}
+			if stored != "" {
+				if stored != fp {
+					return fmt.Errorf("%w: %q", domain.ErrConflict, key)
+				}
+				return nil // a replay: the schedule was already set by the first request
+			}
 		}
 		if err := b.SetSchedule(amount, day, s.now()); err != nil {
 			return err

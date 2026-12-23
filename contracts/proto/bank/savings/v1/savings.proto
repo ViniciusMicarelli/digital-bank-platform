@@ -181,6 +181,10 @@ message SetScheduleRequest {
   // Zero removes the schedule.
   bank.common.v1.Money amount = 2;
   int32 day = 3;
+  // Optional (ADR-0016). With a key, a retry of the same request replays the
+  // original answer and the same key with another amount or day fails with
+  // IDEMPOTENCY_CONFLICT. Empty keeps the previous behaviour (no key).
+  string idempotency_key = 4;
 }
 
 message SetScheduleResponse {
