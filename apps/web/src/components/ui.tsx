@@ -71,15 +71,15 @@ export function Select({ label, children, ...rest }: SelectHTMLAttributes<HTMLSe
   )
 }
 
-export function Toggle({ label, checked, onChange, description }: { label: string; checked: boolean; onChange: (v: boolean) => void; description?: string }) {
+export function Toggle({ label, checked, onChange, description, disabled }: { label: string; checked: boolean; onChange: (v: boolean) => void; description?: string; disabled?: boolean }) {
   return (
-    <label className="flex cursor-pointer items-center justify-between gap-4 py-3">
+    <label className={cx('flex items-center justify-between gap-4 py-3', disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer')}>
       <span>
         <span className="block text-sm font-medium text-fg">{label}</span>
         {description && <span className="block text-xs text-muted">{description}</span>}
       </span>
-      <button type="button" role="switch" aria-checked={checked} onClick={() => onChange(!checked)}
-        className={cx('relative h-[31px] w-[51px] shrink-0 rounded-full transition-colors duration-300', checked ? 'bg-brand' : 'bg-surface-3')}>
+      <button type="button" role="switch" aria-checked={checked} aria-label={label} disabled={disabled} onClick={() => onChange(!checked)}
+        className={cx('relative h-[31px] w-[51px] shrink-0 rounded-full transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:pointer-events-none', checked ? 'bg-brand' : 'bg-surface-3')}>
         <span className={cx('absolute top-[2px] size-[27px] rounded-full bg-white shadow-[0_3px_8px_rgb(0_0_0/0.15),0_1px_1px_rgb(0_0_0/0.16)] transition-all duration-300 ease-[cubic-bezier(.34,1.56,.64,1)]', checked ? 'left-[22px]' : 'left-[2px]')} />
       </button>
     </label>

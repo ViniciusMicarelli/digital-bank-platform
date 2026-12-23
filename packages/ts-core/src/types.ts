@@ -70,6 +70,16 @@ export interface PixTransfer {
   refunded?: Money
 }
 
+export interface CardSecurityControls {
+  frozen: boolean
+  allow_online: boolean
+  allow_international: boolean
+  allow_contactless: boolean
+  monthly_spend_limit_cents: number | null
+}
+
+export type CardControlsPatch = Partial<CardSecurityControls>
+
 export interface Card {
   id: string
   kind: 'PHYSICAL' | 'VIRTUAL' | 'TEMPORARY'
@@ -82,6 +92,9 @@ export interface Card {
   expiry_month: number
   expiry_year: number
   controls: { online: boolean; international: boolean; contactless: boolean }
+  frozen?: boolean
+  monthly_spend_limit_cents?: number | null
+  security_controls?: CardSecurityControls
   /** The spending limit per calendar month and what was used of it, when set. */
   monthly_limit?: { amount: Money; used: Money }
 }

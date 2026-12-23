@@ -11,51 +11,194 @@ import { cx, dateTimeBR } from '../lib/format'
 import { api } from '../lib/api'
 import { createSubmissionKey } from '../lib/idempotency'
 import { withMinDuration } from '../lib/actionTiming'
-import { declineReasonText, disputeReasons, errorMessage, formatBRL, type Card, type CardDetails, type CardPurchase, type CardToken, type DisputeReason } from '@bank/core'
+import { declineReasonText, disputeReasons, errorMessage, formatBRL, parseBRL, type Card, type CardControlsPatch, type CardDetails, type CardPurchase, type CardSecurityControls, type CardToken, type DisputeReason } from '@bank/core'
+import { normalizeMonthlyLimitCents, resolveCardSecurityControls, updateCardControls } from '../lib/cards'
 
 const wallets: Record<string, string> = { APPLE_PAY: 'Apple Pay', GOOGLE_PAY: 'Google Pay', SAMSUNG_PAY: 'Samsung Pay', MERCHANT: 'Loja' }
 
-/** A spending limit per month for this card (e.g. a virtual card for subscriptions). */
-function MonthlyLimit({ base, card, onChange }: { base: string; card: Card; onChange: () => void }) {
-  const ml = card.monthly_limit
-  const [editing, setEditing] = useState(false)
-  const [amount, setAmount] = useState<string | null>(null)
+function centsToDecimal(cents: number): string {
+  const abs = Math.abs(cents)
+  const units = Math.floor(abs / 100)
+  const rem = String(abs % 100).padStart(2, '0')
+  return `${cents < 0 ? '-' : ''}${units}.${rem}`
+}
+
+/** Security controls and monthly spend limit for a card, backed by PATCH /v1/cards/{id}/controls. */
+export function CardSecurityControlsPanel({ card, onChange, compromised, spent = false }: { card: Card; onChange: () => void; compromised: boolean; spent?: boolean }) {
+  const baseControls = resolveCardSecurityControls(card)
+  const [override, setOverride] = useState<{ cardRef: Card; controls: CardSecurityControls } | null>(null)
+  const controls = override && override.cardRef === card ? override.controls : baseControls
+  const [limitInput, setLimitInput] = useState(
+    baseControls.monthly_spend_limit_cents !== null ? centsToDecimal(baseControls.monthly_spend_limit_cents).replace('.', ',') : '',
+  )
+  const [statusMessage, setStatusMessage] = useState('')
   const [error, setError] = useState('')
-  const save = useMutation({
-    mutationFn: (remove: boolean) => remove ? api('DELETE', `${base}/monthly-limit`) : api('PUT', `${base}/monthly-limit`, { body: { amount } }),
-    onSuccess: () => { setEditing(false); setError(''); onChange() },
-    onError: (e) => setError(errorMessage(e)),
+
+  const mutation = useMutation({
+    mutationFn: (patch: CardControlsPatch) => updateCardControls(card.id, patch),
+    onSuccess: (updated, patch) => {
+      setError('')
+      setOverride((prev) => {
+        const current = prev && prev.cardRef === card ? prev.controls : baseControls
+        const merged = {
+          ...current,
+          ...patch,
+          ...(updated ?? {}),
+        }
+        return {
+          cardRef: card,
+          controls: {
+            ...merged,
+            monthly_spend_limit_cents: normalizeMonthlyLimitCents(merged.monthly_spend_limit_cents),
+          },
+        }
+      })
+      if (patch.monthly_spend_limit_cents === 0) setLimitInput('')
+      setStatusMessage('Controles salvos.')
+      onChange()
+    },
+    onError: (e) => {
+      setOverride(null)
+      setStatusMessage('')
+      setError(errorMessage(e))
+    },
+    onMutate: (patch) => {
+      setError('')
+      setStatusMessage('Salvando...')
+      const next = { ...controls, ...patch }
+      setOverride({
+        cardRef: card,
+        controls: {
+          ...next,
+          monthly_spend_limit_cents: normalizeMonthlyLimitCents(next.monthly_spend_limit_cents),
+        },
+      })
+    },
   })
+
+  const disabled = card.status === 'CANCELLED'
+  const ml = card.monthly_limit
   const pct = ml ? Math.min(100, (Number(ml.used.amount) / Number(ml.amount.amount)) * 100) : 0
+  const parsedLimit = limitInput.trim() === '' ? null : parseBRL(limitInput)
+  const invalidLimit = limitInput.trim() !== '' && parsedLimit === null
+
+  const toggle = (key: 'frozen' | 'allow_online' | 'allow_international' | 'allow_contactless') => (next: boolean) => {
+    mutation.mutate({ [key]: next })
+  }
+
+  const handleSaveLimit = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (invalidLimit || parsedLimit === null) return
+    const cents = Number(parsedLimit.replace('.', ''))
+    mutation.mutate({ monthly_spend_limit_cents: cents })
+  }
+
   return (
-    <div className="space-y-3 pt-3">
-      <p className="text-sm font-medium text-fg">Limite mensal deste cartão</p>
-      {ml && !editing && (
-        <>
-          <div className="h-1.5 overflow-hidden rounded-full bg-surface-2" role="meter" aria-label="Limite mensal do cartão"
-            aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}>
-            <div className={cx('h-full rounded-full', pct >= 100 ? 'bg-danger' : pct >= 80 ? 'bg-warning' : 'bg-positive')} style={{ width: `${pct}%` }} />
+    <Panel title="Controles de Segurança" icon={Lock}>
+      <div className="-my-2 divide-y divide-line">
+        <Toggle
+          label="Congelar Cartão"
+          description="Bloqueia temporariamente novas compras no cartão"
+          checked={controls.frozen}
+          disabled={disabled || compromised || spent || mutation.isPending}
+          onChange={toggle('frozen')}
+        />
+        <Toggle
+          label="Compras Online"
+          description="Sites e aplicativos"
+          checked={controls.allow_online}
+          disabled={disabled || mutation.isPending}
+          onChange={toggle('allow_online')}
+        />
+        <Toggle
+          label="Compras Internacionais"
+          description="Fora do Brasil"
+          checked={controls.allow_international}
+          disabled={disabled || mutation.isPending}
+          onChange={toggle('allow_international')}
+        />
+        <Toggle
+          label="Contactless"
+          description="Pagamento por aproximação na maquininha"
+          checked={controls.allow_contactless}
+          disabled={disabled || mutation.isPending}
+          onChange={toggle('allow_contactless')}
+        />
+
+        <div className="space-y-3 py-4">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm font-medium text-fg">Limite Mensal</p>
+            {controls.monthly_spend_limit_cents !== null && (
+              <span className="text-xs font-semibold tabular-nums text-fg-2">
+                {formatBRL(centsToDecimal(controls.monthly_spend_limit_cents))}
+              </span>
+            )}
           </div>
-          <p className="text-xs text-muted"><span className="tabular font-semibold text-fg">{formatBRL(ml.used)}</span> de {formatBRL(ml.amount)} usados este mês. Acima disso, as compras são recusadas.</p>
-        </>
-      )}
-      {!ml && !editing && <p className="text-xs text-muted">Sem limite próprio: vale o saldo da conta (débito) ou o limite do crédito.</p>}
-      {editing ? (
-        <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); save.mutate(false) }}>
-          <MoneyField label="Limite por mês" hint="Em reais inteiros." onValue={setAmount} />
-          <div className="flex gap-2">
-            <Button type="submit" size="sm" disabled={!amount} loading={save.isPending}>Salvar limite</Button>
-            <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>Cancelar</Button>
-          </div>
-        </form>
-      ) : card.status !== 'CANCELLED' && (
-        <div className="flex gap-2">
-          <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>{ml ? 'Alterar limite' : 'Definir limite mensal'}</Button>
-          {ml && <Button size="sm" variant="ghost" loading={save.isPending} onClick={() => save.mutate(true)}>Remover</Button>}
+
+          {ml && (
+            <>
+              <div
+                className="h-1.5 overflow-hidden rounded-full bg-surface-2"
+                role="meter"
+                aria-label="Limite mensal do cartão"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(pct)}
+              >
+                <div className={cx('h-full rounded-full', pct >= 100 ? 'bg-danger' : pct >= 80 ? 'bg-warning' : 'bg-positive')} style={{ width: `${pct}%` }} />
+              </div>
+              <p className="text-xs text-muted">
+                <span className="tabular font-semibold text-fg">{formatBRL(ml.used)}</span> de {formatBRL(ml.amount)} usados este mês. Acima disso, as compras são recusadas.
+              </p>
+            </>
+          )}
+
+          {controls.monthly_spend_limit_cents === null && !ml && (
+            <p className="text-xs text-muted">Sem limite próprio: vale o saldo da conta (débito) ou o limite do crédito.</p>
+          )}
+
+          {!disabled && (
+            <form className="space-y-2.5" onSubmit={handleSaveLimit}>
+              <Field
+                label="Limite Mensal (R$)"
+                inputMode="decimal"
+                placeholder="0,00"
+                value={limitInput}
+                disabled={mutation.isPending}
+                error={invalidLimit ? 'Valor inválido' : undefined}
+                hint="Deixe um valor positivo em reais (ex: 1.500,00)."
+                onChange={(e) => setLimitInput(e.target.value)}
+              />
+              <div className="flex flex-wrap gap-2">
+                <Button type="submit" size="sm" disabled={!parsedLimit || invalidLimit} loading={mutation.isPending}>
+                  Salvar limite
+                </Button>
+                {controls.monthly_spend_limit_cents !== null && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    loading={mutation.isPending}
+                    onClick={() => {
+                      mutation.mutate({ monthly_spend_limit_cents: 0 })
+                    }}
+                  >
+                    Remover limite
+                  </Button>
+                )}
+              </div>
+            </form>
+          )}
         </div>
+      </div>
+
+      {statusMessage && (
+        <p role="status" aria-live="polite" className="mt-3 text-xs font-medium text-positive">
+          {statusMessage}
+        </p>
       )}
       <Alert>{error}</Alert>
-    </div>
+    </Panel>
   )
 }
 
@@ -278,11 +421,6 @@ function CardView({ accountId, card }: { accountId: string; card: Card }) {
     mutationFn: () => card.status === 'ACTIVE' ? api('POST', `${base}/block`, { body: { reason: 'Bloqueado pelo cliente' } }) : api('POST', `${base}/unblock`),
     onSuccess: refresh,
   })
-  const controls = useMutation({
-    mutationFn: (c: Card['controls']) => api('PUT', `${base}/controls`, { body: c }),
-    onSuccess: refresh,
-  })
-  const setControl = (k: keyof Card['controls']) => (v: boolean) => controls.mutate({ ...card.controls, [k]: v })
   const compromised = card.status_reason === 'FRAUD_SUSPECTED'
   const temporary = card.kind === 'TEMPORARY'
   const [now] = useState(Date.now) // when the screen opened
@@ -318,14 +456,7 @@ function CardView({ accountId, card }: { accountId: string; card: Card }) {
         <SimulatePurchase card={card} reveal={reveal} />
       </div>
       <div className="space-y-6">
-        <Panel title="Controles" icon={Lock}>
-          <div className="-my-2 divide-y divide-line">
-            <Toggle label="Compras online" description="Sites e aplicativos" checked={card.controls.online} onChange={setControl('online')} />
-            <Toggle label="Compras internacionais" description="Fora do Brasil" checked={card.controls.international} onChange={setControl('international')} />
-            <Toggle label="Pagamento por aproximação" description="Encostar o cartão na maquininha" checked={card.controls.contactless} onChange={setControl('contactless')} />
-            <MonthlyLimit base={base} card={card} onChange={refresh} />
-          </div>
-        </Panel>
+        <CardSecurityControlsPanel card={card} onChange={refresh} compromised={compromised} spent={spent} />
         <Purchases accountId={accountId} card={card} />
         {!temporary && <Wallets accountId={accountId} card={card} confirm={confirm} />}
       </div>
