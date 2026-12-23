@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLiveConnected } from '../app/contexts'
 import { ArrowLeftRight, Bell, CheckCheck, CreditCard, FileText, ShieldCheck, Wallet, type LucideIcon } from 'lucide-react'
 import { Alert, Badge, Button, Empty, IconTile, Loading, PageTitle, Panel, Tabs, Toggle } from '../components/ui'
+import { tabButtonId } from '../lib/tabs'
 import { cx, dateTimeBR } from '../lib/format'
 import { api } from '../lib/api'
 import { ALL_CATEGORIES, filterNotifications, presentCategories } from '../lib/notification-filter'
@@ -16,6 +17,8 @@ const categoryIcons: Record<string, [LucideIcon, 'brand' | 'credit' | 'amber' | 
 const categories: Record<string, string> = {
   PIX: 'Pix', TRANSFER: 'Transferência', CARD: 'Cartão', CREDIT: 'Crédito', BOLETO: 'Boleto', ACCOUNT: 'Conta', PROFILE: 'Cadastro',
 }
+
+const panelId = 'notifications-tabpanel'
 
 export function NotificationsPage() {
   const qc = useQueryClient()
@@ -54,7 +57,7 @@ export function NotificationsPage() {
             <>
               <div className="mb-4 flex flex-wrap items-center gap-3">
                 <div className="min-w-0 max-w-full">
-                  <Tabs inline value={activeCategory} onChange={setCategory}
+                  <Tabs inline value={activeCategory} onChange={setCategory} panelId={panelId}
                     tabs={[[ALL_CATEGORIES, 'Todas'], ...present.map((c): [string, string] => [c, categories[c] ?? c])]} />
                 </div>
                 <button type="button" aria-pressed={unreadOnly} onClick={() => setUnreadOnly(!unreadOnly)}
@@ -63,6 +66,7 @@ export function NotificationsPage() {
                   {unreadOnly && <span aria-hidden>✓ </span>}Só não lidas
                 </button>
               </div>
+              <div role="tabpanel" id={panelId} aria-labelledby={tabButtonId(panelId, activeCategory)}>
               <p aria-live="polite" className="mb-2 text-xs text-muted">
                 {shown.length === 1 ? '1 notificação' : `${shown.length} notificações`}{filtering ? ` de ${all.length}` : ''}
               </p>
@@ -92,6 +96,7 @@ export function NotificationsPage() {
               })}
             </ul>
               )}
+              </div>
             </>
           )}
         </Panel>

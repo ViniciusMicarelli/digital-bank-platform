@@ -8,6 +8,7 @@ import { useAccount } from '../app/queries'
 import { MoneyField } from '../components/MoneyField'
 import { MoneyActionConfirmation } from '../components/MoneyActionConfirmation'
 import { Alert, Amount, Badge, Button, Empty, Field, IconTile, Loading, Modal, PageTitle, Panel, Sandbox, Select, Tabs, Toggle } from '../components/ui'
+import { resolveTab, tabButtonId } from '../lib/tabs'
 import { dateTimeBR } from '../lib/format'
 import { api, newIdempotencyKey } from '../lib/api'
 import { createSubmissionKey } from '../lib/idempotency'
@@ -15,6 +16,8 @@ import { withMinDuration } from '../lib/actionTiming'
 import { contestationReasons, contestationStep, contestationTextMax, contestationTone, contestationStatusLabels, errorMessage, formatBRL, type Money, type Party, type PixContact, type PixContestation, type PixKey, type PixTransfer } from '@bank/core'
 
 type Tab = 'enviar' | 'cobrar' | 'pagar' | 'chaves' | 'historico' | 'contestacoes'
+const pixTabs: [Tab, string][] = [['enviar', 'Enviar'], ['cobrar', 'Cobrar'], ['pagar', 'Pagar QR Code'], ['chaves', 'Minhas chaves'], ['historico', 'Histórico'], ['contestacoes', 'Contestações']]
+const pixPanelId = 'pix-tabpanel'
 
 function usePixKeys(accountId?: string) {
   return useQuery({
@@ -545,22 +548,24 @@ function ReceiveSandbox({ keys }: { keys: PixKey[] }) {
 export function PixPage() {
   const account = useAccount()
   const [params, setParams] = useSearchParams()
-  const tab = (params.get('aba') as Tab) || 'enviar'
+  const tab = resolveTab(params.get('aba'), pixTabs.map(([id]) => id))
   const keys = usePixKeys(account?.id)
-  useEffect(() => { if (!params.get('aba')) setParams({ aba: 'enviar' }, { replace: true }) }, [params, setParams])
+  // A missing or invalid ?aba= is rewritten to the first tab.
+  useEffect(() => { if (params.get('aba') !== tab) setParams({ aba: tab }, { replace: true }) }, [params, setParams, tab])
   if (!account || keys.isLoading) return <Loading />
   const k = keys.data ?? []
   return (
     <div className="space-y-6">
       <PageTitle subtitle="Transferências instantâneas, 24 horas por dia.">Pix</PageTitle>
-      <Tabs<Tab> value={tab} onChange={(t) => setParams({ aba: t })} tabs={[
-        ['enviar', 'Enviar'], ['cobrar', 'Cobrar'], ['pagar', 'Pagar QR Code'], ['chaves', 'Minhas chaves'], ['historico', 'Histórico'], ['contestacoes', 'Contestações']]} />
-      {tab === 'enviar' && <SendPix accountId={account.id} />}
-      {tab === 'cobrar' && <ChargePix accountId={account.id} keys={k} />}
-      {tab === 'pagar' && <PayQR accountId={account.id} />}
-      {tab === 'chaves' && <Keys accountId={account.id} keys={k} />}
-      {tab === 'historico' && <History accountId={account.id} />}
-      {tab === 'contestacoes' && <Contestations accountId={account.id} />}
+      <Tabs<Tab> value={tab} onChange={(t) => setParams({ aba: t })} panelId={pixPanelId} tabs={pixTabs} />
+      <div role="tabpanel" id={pixPanelId} aria-labelledby={tabButtonId(pixPanelId, tab)} className="space-y-6">
+        {tab === 'enviar' && <SendPix accountId={account.id} />}
+        {tab === 'cobrar' && <ChargePix accountId={account.id} keys={k} />}
+        {tab === 'pagar' && <PayQR accountId={account.id} />}
+        {tab === 'chaves' && <Keys accountId={account.id} keys={k} />}
+        {tab === 'historico' && <History accountId={account.id} />}
+        {tab === 'contestacoes' && <Contestations accountId={account.id} />}
+      </div>
       <ReceiveSandbox keys={k} />
     </div>
   )
