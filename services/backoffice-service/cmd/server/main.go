@@ -80,6 +80,7 @@ func main() {
 		log.Error("tls", "error", err)
 		os.Exit(1)
 	}
+	srvOpts.UnaryInterceptors = append(srvOpts.UnaryInterceptors, grpcapi.CallerPolicy())
 	srv := grpcserver.New(log, srvOpts)
 	backofficev1.RegisterBackOfficeServiceServer(srv, grpcapi.NewServer(app))
 	if err := grpcserver.Serve(ctx, log, srv, config.String("GRPC_ADDR", ":9013")); err != nil {

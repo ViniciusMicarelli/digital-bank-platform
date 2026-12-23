@@ -152,11 +152,13 @@ var _ ports.Approvals = (*Approvals)(nil)
 // calls this service while the approval is APPROVED, before it settles it).
 func (a *Approvals) ContestationApproval(ctx context.Context, contestation uuid.UUID, d domain.Decision) (ports.ContestationApproval, error) {
 	resp, err := a.c.ListApprovals(ctx, &backofficev1.ListApprovalsRequest{
-		Status: backofficev1.ApprovalStatus_APPROVAL_STATUS_APPROVED, Limit: 500})
+		Status: backofficev1.ApprovalStatus_APPROVAL_STATUS_APPROVED, Kind: backofficev1.ApprovalKind_APPROVAL_KIND_PIX_CONTESTATION,
+		TargetId: contestation.String(), Limit: 50})
 	if err != nil {
 		return ports.ContestationApproval{}, err
 	}
 	for _, p := range resp.GetApprovals() {
+		// The server already filtered by kind and target; the decision lives in params.
 		if p.GetKind() == backofficev1.ApprovalKind_APPROVAL_KIND_PIX_CONTESTATION &&
 			p.GetTargetId() == contestation.String() && p.GetParams()["decision"] == string(d) {
 			return ports.ContestationApproval{RequestedBy: p.GetRequestedBy(), ApprovedBy: p.GetDecidedBy()}, nil

@@ -846,8 +846,12 @@ func (x *RequestApprovalResponse) GetApproval() *Approval {
 type ListApprovalsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Unspecified lists every status.
-	Status        ApprovalStatus `protobuf:"varint,1,opt,name=status,proto3,enum=bank.backoffice.v1.ApprovalStatus" json:"status,omitempty"`
-	Limit         int32          `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
+	Status ApprovalStatus `protobuf:"varint,1,opt,name=status,proto3,enum=bank.backoffice.v1.ApprovalStatus" json:"status,omitempty"`
+	Limit  int32          `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
+	// Unspecified lists every kind.
+	Kind ApprovalKind `protobuf:"varint,3,opt,name=kind,proto3,enum=bank.backoffice.v1.ApprovalKind" json:"kind,omitempty"`
+	// Empty lists every target.
+	TargetId      string `protobuf:"bytes,4,opt,name=target_id,json=targetId,proto3" json:"target_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -894,6 +898,20 @@ func (x *ListApprovalsRequest) GetLimit() int32 {
 		return x.Limit
 	}
 	return 0
+}
+
+func (x *ListApprovalsRequest) GetKind() ApprovalKind {
+	if x != nil {
+		return x.Kind
+	}
+	return ApprovalKind_APPROVAL_KIND_UNSPECIFIED
+}
+
+func (x *ListApprovalsRequest) GetTargetId() string {
+	if x != nil {
+		return x.TargetId
+	}
+	return ""
 }
 
 type ListApprovalsResponse struct {
@@ -1127,10 +1145,12 @@ const file_bank_backoffice_v1_backoffice_proto_rawDesc = "" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"S\n" +
 	"\x17RequestApprovalResponse\x128\n" +
-	"\bapproval\x18\x01 \x01(\v2\x1c.bank.backoffice.v1.ApprovalR\bapproval\"h\n" +
+	"\bapproval\x18\x01 \x01(\v2\x1c.bank.backoffice.v1.ApprovalR\bapproval\"\xbb\x01\n" +
 	"\x14ListApprovalsRequest\x12:\n" +
 	"\x06status\x18\x01 \x01(\x0e2\".bank.backoffice.v1.ApprovalStatusR\x06status\x12\x14\n" +
-	"\x05limit\x18\x02 \x01(\x05R\x05limit\"S\n" +
+	"\x05limit\x18\x02 \x01(\x05R\x05limit\x124\n" +
+	"\x04kind\x18\x03 \x01(\x0e2 .bank.backoffice.v1.ApprovalKindR\x04kind\x12\x1b\n" +
+	"\ttarget_id\x18\x04 \x01(\tR\btargetId\"S\n" +
 	"\x15ListApprovalsResponse\x12:\n" +
 	"\tapprovals\x18\x01 \x03(\v2\x1c.bank.backoffice.v1.ApprovalR\tapprovals\"z\n" +
 	"\x15DecideApprovalRequest\x12\x0e\n" +
@@ -1217,25 +1237,26 @@ var file_bank_backoffice_v1_backoffice_proto_depIdxs = []int32{
 	19, // 12: bank.backoffice.v1.RequestApprovalRequest.params:type_name -> bank.backoffice.v1.RequestApprovalRequest.ParamsEntry
 	9,  // 13: bank.backoffice.v1.RequestApprovalResponse.approval:type_name -> bank.backoffice.v1.Approval
 	1,  // 14: bank.backoffice.v1.ListApprovalsRequest.status:type_name -> bank.backoffice.v1.ApprovalStatus
-	9,  // 15: bank.backoffice.v1.ListApprovalsResponse.approvals:type_name -> bank.backoffice.v1.Approval
-	9,  // 16: bank.backoffice.v1.DecideApprovalResponse.approval:type_name -> bank.backoffice.v1.Approval
-	3,  // 17: bank.backoffice.v1.BackOfficeService.RecordAudit:input_type -> bank.backoffice.v1.RecordAuditRequest
-	5,  // 18: bank.backoffice.v1.BackOfficeService.ListAudit:input_type -> bank.backoffice.v1.ListAuditRequest
-	7,  // 19: bank.backoffice.v1.BackOfficeService.VerifyAudit:input_type -> bank.backoffice.v1.VerifyAuditRequest
-	10, // 20: bank.backoffice.v1.BackOfficeService.RequestApproval:input_type -> bank.backoffice.v1.RequestApprovalRequest
-	12, // 21: bank.backoffice.v1.BackOfficeService.ListApprovals:input_type -> bank.backoffice.v1.ListApprovalsRequest
-	14, // 22: bank.backoffice.v1.BackOfficeService.DecideApproval:input_type -> bank.backoffice.v1.DecideApprovalRequest
-	4,  // 23: bank.backoffice.v1.BackOfficeService.RecordAudit:output_type -> bank.backoffice.v1.RecordAuditResponse
-	6,  // 24: bank.backoffice.v1.BackOfficeService.ListAudit:output_type -> bank.backoffice.v1.ListAuditResponse
-	8,  // 25: bank.backoffice.v1.BackOfficeService.VerifyAudit:output_type -> bank.backoffice.v1.VerifyAuditResponse
-	11, // 26: bank.backoffice.v1.BackOfficeService.RequestApproval:output_type -> bank.backoffice.v1.RequestApprovalResponse
-	13, // 27: bank.backoffice.v1.BackOfficeService.ListApprovals:output_type -> bank.backoffice.v1.ListApprovalsResponse
-	15, // 28: bank.backoffice.v1.BackOfficeService.DecideApproval:output_type -> bank.backoffice.v1.DecideApprovalResponse
-	23, // [23:29] is the sub-list for method output_type
-	17, // [17:23] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	0,  // 15: bank.backoffice.v1.ListApprovalsRequest.kind:type_name -> bank.backoffice.v1.ApprovalKind
+	9,  // 16: bank.backoffice.v1.ListApprovalsResponse.approvals:type_name -> bank.backoffice.v1.Approval
+	9,  // 17: bank.backoffice.v1.DecideApprovalResponse.approval:type_name -> bank.backoffice.v1.Approval
+	3,  // 18: bank.backoffice.v1.BackOfficeService.RecordAudit:input_type -> bank.backoffice.v1.RecordAuditRequest
+	5,  // 19: bank.backoffice.v1.BackOfficeService.ListAudit:input_type -> bank.backoffice.v1.ListAuditRequest
+	7,  // 20: bank.backoffice.v1.BackOfficeService.VerifyAudit:input_type -> bank.backoffice.v1.VerifyAuditRequest
+	10, // 21: bank.backoffice.v1.BackOfficeService.RequestApproval:input_type -> bank.backoffice.v1.RequestApprovalRequest
+	12, // 22: bank.backoffice.v1.BackOfficeService.ListApprovals:input_type -> bank.backoffice.v1.ListApprovalsRequest
+	14, // 23: bank.backoffice.v1.BackOfficeService.DecideApproval:input_type -> bank.backoffice.v1.DecideApprovalRequest
+	4,  // 24: bank.backoffice.v1.BackOfficeService.RecordAudit:output_type -> bank.backoffice.v1.RecordAuditResponse
+	6,  // 25: bank.backoffice.v1.BackOfficeService.ListAudit:output_type -> bank.backoffice.v1.ListAuditResponse
+	8,  // 26: bank.backoffice.v1.BackOfficeService.VerifyAudit:output_type -> bank.backoffice.v1.VerifyAuditResponse
+	11, // 27: bank.backoffice.v1.BackOfficeService.RequestApproval:output_type -> bank.backoffice.v1.RequestApprovalResponse
+	13, // 28: bank.backoffice.v1.BackOfficeService.ListApprovals:output_type -> bank.backoffice.v1.ListApprovalsResponse
+	15, // 29: bank.backoffice.v1.BackOfficeService.DecideApproval:output_type -> bank.backoffice.v1.DecideApprovalResponse
+	24, // [24:30] is the sub-list for method output_type
+	18, // [18:24] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_bank_backoffice_v1_backoffice_proto_init() }

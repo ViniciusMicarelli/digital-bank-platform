@@ -16,13 +16,20 @@ type AuditFilter struct {
 	Limit             int
 }
 
+// ApprovalFilter narrows a listing; a zero field matches everything.
+type ApprovalFilter struct {
+	Status   domain.Status
+	Kind     domain.Kind
+	TargetID string
+}
+
 type Store interface {
 	InTx(ctx context.Context, fn func(Tx) error) error
 	ListAudit(ctx context.Context, f AuditFilter) ([]domain.Event, error)
 	// ScanAudit visits every event in chain order.
 	ScanAudit(ctx context.Context, visit func(domain.Event) error) error
 	Approval(ctx context.Context, id uuid.UUID) (domain.Approval, error)
-	ListApprovals(ctx context.Context, status domain.Status, limit int) ([]domain.Approval, error)
+	ListApprovals(ctx context.Context, f ApprovalFilter, limit int) ([]domain.Approval, error)
 	// ApprovedBefore lists approved actions still running (for recovery).
 	ApprovedBefore(ctx context.Context, before time.Time) ([]domain.Approval, error)
 }
