@@ -1,0 +1,221 @@
+package postgres
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/outbox"
+	pg "github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/postgres"
+	"github.com/ViniciusMicarelli/digital-bank-platform/services/pix-service/internal/domain"
+	"github.com/ViniciusMicarelli/digital-bank-platform/services/pix-service/internal/ports"
+)
+
+const contestationCols = `id, idempotency_key, transfer_id, end_to_end_id, payer_account_id, receiver_account_id,
+	incoming_transfer_id, amount, reason, description, status, reserved_amount, blocked_amount, unrecoverable_amount,
+	returned_amount, block_transaction_id, return_transfer_id, analysis_deadline_at, decision, decision_reason,
+	decided_by, approved_by, decided_at, created_at, updated_at`
+
+func scanContestation(row pgx.Row) (domain.Contestation, error) {
+	var (
+		c                                           domain.Contestation
+		receiver, incoming, blockTx, returnTransfer *uuid.UUID
+		reason, status, decision                    string
+		deadline, decidedAt                         *time.Time
+	)
+	err := row.Scan(&c.ID, &c.IdempotencyKey, &c.TransferID, &c.EndToEndID, &c.PayerAccountID, &receiver,
+		&incoming, &c.Amount, &reason, &c.Description, &status, &c.ReservedAmount, &c.BlockedAmount, &c.UnrecoverableAmount,
+		&c.ReturnedAmount, &blockTx, &returnTransfer, &deadline, &decision, &c.DecisionReason,
+		&c.DecidedBy, &c.ApprovedBy, &decidedAt, &c.CreatedAt, &c.UpdatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return c, fmt.Errorf("%w: contestation", domain.ErrNotFound)
+	}
+	if err != nil {
+		return c, err
+	}
+	c.Reason, c.Status, c.Decision = domain.ContestationReason(reason), domain.ContestationStatus(status), domain.Decision(decision)
+	for dst, src := range map[*uuid.UUID]*uuid.UUID{&c.ReceiverAccountID: receiver, &c.IncomingTransferID: incoming,
+		&c.BlockTransactionID: blockTx, &c.ReturnTransferID: returnTransfer} {
+		if src != nil {
+			*dst = *src
+		}
+	}
+	if deadline != nil {
+		c.AnalysisDeadlineAt = *deadline
+	}
+	if decidedAt != nil {
+		c.DecidedAt = *decidedAt
+	}
+	return c, nil
+}
+
+func (s *Store) CreateContestation(ctx context.Context, c domain.Contestation, rules domain.ContestationRules, now time.Time, event outbox.Message) (*domain.Contestation, []byte, error) {
+	var (
+		existing *domain.Contestation
+		fp       []byte
+	)
+	err := pg.InTx(ctx, s.pool, func(tx pgx.Tx) error {
+		// One creation per payer at a time: the monthly limit cannot be raced.
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1::TEXT, 0))`, "med:"+c.PayerAccountID.String()); err != nil {
+			return err
+		}
+		prev, err := scanContestation(tx.QueryRow(ctx, `SELECT `+contestationCols+` FROM pix_contestations WHERE idempotency_key = $1`, c.IdempotencyKey))
+		if err == nil {
+			if err := tx.QueryRow(ctx, `SELECT fingerprint FROM pix_contestations WHERE id = $1`, prev.ID).Scan(&fp); err != nil {
+				return err
+			}
+			existing = &prev
+			return nil
+		}
+		if !errors.Is(err, domain.ErrNotFound) {
+			return err
+		}
+		monthStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
+		var n int
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM pix_contestations WHERE payer_account_id = $1 AND created_at >= $2`,
+			c.PayerAccountID, monthStart).Scan(&n); err != nil {
+			return err
+		}
+		if n >= rules.MonthlyLimit {
+			return fmt.Errorf("%w: %d per month", domain.ErrContestationLimit, rules.MonthlyLimit)
+		}
+		if c.Internal() {
+			// Reserve room on the receiver's incoming Pix before anything is
+			// blocked, so a refund by the receiver cannot spend it meanwhile.
+			in, err := scanTransfer(tx.QueryRow(ctx, `SELECT `+transferCols+` FROM pix_transfers
+				WHERE idempotency_key = $1 FOR UPDATE`, "in-internal:"+c.TransferID.String()))
+			if err != nil {
+				return err
+			}
+			c.IncomingTransferID = in.ID
+			c.ReservedAmount = max(min(c.Amount, in.Amount.Minor()-in.Refunded), 0)
+			if c.ReservedAmount > 0 {
+				if _, err := tx.Exec(ctx, `UPDATE pix_transfers SET refunded_amount = refunded_amount + $2 WHERE id = $1`,
+					in.ID, c.ReservedAmount); err != nil {
+					return err
+				}
+			}
+		}
+		_, err = tx.Exec(ctx, `
+			INSERT INTO pix_contestations (id, idempotency_key, fingerprint, transfer_id, end_to_end_id, payer_account_id,
+			    receiver_account_id, incoming_transfer_id, amount, reason, description, status, reserved_amount)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+			c.ID, c.IdempotencyKey, c.Fingerprint(), c.TransferID, c.EndToEndID, c.PayerAccountID,
+			nullable(c.ReceiverAccountID), nullable(c.IncomingTransferID), c.Amount, c.Reason, c.Description, c.Status, c.ReservedAmount)
+		if pg.IsUniqueViolation(err, "pix_contestations_one_active") {
+			return domain.ErrContestationActive
+		}
+		if err != nil {
+			return err
+		}
+		return outbox.Insert(ctx, tx, event)
+	})
+	return existing, fp, err
+}
+
+func (s *Store) ContestationByKey(ctx context.Context, key string) (domain.Contestation, []byte, error) {
+	c, err := scanContestation(s.pool.QueryRow(ctx, `SELECT `+contestationCols+` FROM pix_contestations WHERE idempotency_key = $1`, key))
+	if err != nil {
+		return c, nil, err
+	}
+	var fp []byte
+	err = s.pool.QueryRow(ctx, `SELECT fingerprint FROM pix_contestations WHERE id = $1`, c.ID).Scan(&fp)
+	return c, fp, err
+}
+
+func (s *Store) Contestation(ctx context.Context, id uuid.UUID) (domain.Contestation, error) {
+	return scanContestation(s.pool.QueryRow(ctx, `SELECT `+contestationCols+` FROM pix_contestations WHERE id = $1`, id))
+}
+
+func (s *Store) UpdateContestation(ctx context.Context, id uuid.UUID, change func(c *domain.Contestation) (ports.ContestationEffects, error)) (domain.Contestation, error) {
+	var out domain.Contestation
+	err := pg.InTx(ctx, s.pool, func(tx pgx.Tx) error {
+		c, err := scanContestation(tx.QueryRow(ctx, `SELECT `+contestationCols+` FROM pix_contestations WHERE id = $1 FOR UPDATE`, id))
+		if err != nil {
+			return err
+		}
+		fx, err := change(&c)
+		if err != nil {
+			return err
+		}
+		if fx.ReturnMirror != nil && fx.Return != nil {
+			if _, _, err := insertTransfer(ctx, tx, *fx.Return); err != nil {
+				return err
+			}
+			if _, _, err := insertTransfer(ctx, tx, *fx.ReturnMirror); err != nil {
+				return err
+			}
+			// Both rows are born COMPLETED: insertTransfer stores the status it is given.
+		}
+		if fx.ReleaseReserved > 0 && c.IncomingTransferID != uuid.Nil {
+			if _, err := tx.Exec(ctx, `UPDATE pix_transfers SET refunded_amount = refunded_amount - $2 WHERE id = $1`,
+				c.IncomingTransferID, fx.ReleaseReserved); err != nil {
+				return err
+			}
+		}
+		_, err = tx.Exec(ctx, `
+			UPDATE pix_contestations SET status = $2, reserved_amount = $3, blocked_amount = $4, unrecoverable_amount = $5,
+			    returned_amount = $6, block_transaction_id = $7, return_transfer_id = $8, analysis_deadline_at = $9,
+			    decision = $10, decision_reason = $11, decided_by = $12, approved_by = $13, decided_at = $14, updated_at = now()
+			 WHERE id = $1`,
+			c.ID, c.Status, c.ReservedAmount, c.BlockedAmount, c.UnrecoverableAmount, c.ReturnedAmount,
+			nullable(c.BlockTransactionID), nullable(c.ReturnTransferID), nullableTime(c.AnalysisDeadlineAt),
+			c.Decision, c.DecisionReason, c.DecidedBy, c.ApprovedBy, nullableTime(c.DecidedAt))
+		if err != nil {
+			return err
+		}
+		for _, ev := range fx.Events {
+			if err := outbox.Insert(ctx, tx, ev); err != nil {
+				return err
+			}
+		}
+		out = c
+		return nil
+	})
+	return out, err
+}
+
+func (s *Store) ContestationsFor(ctx context.Context, account uuid.UUID, receiver bool, limit int) ([]domain.Contestation, error) {
+	col := "payer_account_id"
+	if receiver {
+		col = "receiver_account_id"
+	}
+	rows, err := s.pool.Query(ctx, `SELECT `+contestationCols+` FROM pix_contestations WHERE `+col+` = $1
+		ORDER BY created_at DESC, id DESC LIMIT $2`, account, limit)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (domain.Contestation, error) { return scanContestation(r) })
+}
+
+func (s *Store) ContestationQueue(ctx context.Context, statuses []domain.ContestationStatus, limit int) ([]domain.Contestation, error) {
+	list := make([]string, len(statuses))
+	for i, st := range statuses {
+		list[i] = string(st)
+	}
+	rows, err := s.pool.Query(ctx, `SELECT `+contestationCols+` FROM pix_contestations WHERE status = ANY($1)
+		ORDER BY created_at, id LIMIT $2`, list, limit)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (domain.Contestation, error) { return scanContestation(r) })
+}
+
+func (s *Store) UnfinishedContestations(ctx context.Context, before, now time.Time, limit int) ([]uuid.UUID, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT id FROM pix_contestations
+		 WHERE (status IN ('REQUESTED', 'ACCEPTING', 'REJECTING', 'EXPIRING') AND updated_at < $1)
+		    OR (status = 'BLOCKED' AND analysis_deadline_at <= $2)
+		 ORDER BY updated_at LIMIT $3`, before, now, limit)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (uuid.UUID, error) {
+		var id uuid.UUID
+		return id, r.Scan(&id)
+	})
+}

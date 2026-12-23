@@ -49,6 +49,12 @@ type fakeTxs struct {
 	byID         map[uuid.UUID]string
 	completeErr  error
 	lastMetadata map[string]string
+	blocks       map[uuid.UUID]medBlock // MED blocks waiting for Complete/Compensate
+}
+
+type medBlock struct {
+	from, to uuid.UUID
+	amount   int64
 }
 
 func newTxs() *fakeTxs {
@@ -96,11 +102,36 @@ func (f *fakeTxs) setStatus(id uuid.UUID, st string) ports.TxResult {
 	return r
 }
 
+// BlockForMED mimics the ledger's hold-up-to: it takes what is available.
+func (f *fakeTxs) BlockForMED(_ context.Context, key string, from, to uuid.UUID, amount money.Money, _ string, _ map[string]string) (ports.TxResult, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if r, ok := f.txs[key]; ok {
+		return r, nil
+	}
+	held := min(amount.Minor(), max(f.balance[from], 0))
+	if held == 0 {
+		return f.record(key, ports.TxResult{ID: uuid.New(), Status: "FAILED", FailureReason: "NOTHING_TO_HOLD"}), nil
+	}
+	f.balance[from] -= held
+	r := f.record(key, ports.TxResult{ID: uuid.New(), Status: "RESERVED", Amount: brl2(held)})
+	if f.blocks == nil {
+		f.blocks = map[uuid.UUID]medBlock{}
+	}
+	f.blocks[r.ID] = medBlock{from: from, to: to, amount: held}
+	return r, nil
+}
+
 func (f *fakeTxs) Complete(_ context.Context, id uuid.UUID) (ports.TxResult, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.completeErr != nil {
 		return ports.TxResult{}, f.completeErr
+	}
+	if b, ok := f.blocks[id]; ok {
+		if f.txs[f.byID[id]].Status == "RESERVED" {
+			f.balance[b.to] += b.amount
+		}
 	}
 	return f.setStatus(id, "COMPLETED"), nil
 }
@@ -108,6 +139,9 @@ func (f *fakeTxs) Complete(_ context.Context, id uuid.UUID) (ports.TxResult, err
 func (f *fakeTxs) Compensate(_ context.Context, id uuid.UUID, reason string) (ports.TxResult, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if b, ok := f.blocks[id]; ok && f.txs[f.byID[id]].Status == "RESERVED" {
+		f.balance[b.from] += b.amount
+	}
 	r := f.setStatus(id, "FAILED")
 	r.FailureReason = reason
 	return r, nil
@@ -681,4 +715,9 @@ func TestContacts(t *testing.T) {
 func errorsReason(err error, reason string) bool {
 	var r *domain.RejectedError
 	return errors.As(err, &r) && r.Reason == reason
+}
+
+func brl2(minor int64) money.Money {
+	m, _ := money.New(minor, money.BRL)
+	return m
 }

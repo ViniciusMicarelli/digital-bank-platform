@@ -14,6 +14,7 @@ import (
 
 type Store interface {
 	ScheduleStore
+	ContestationStore
 
 	// InsertKey stores k if the value is free and the account has room.
 	InsertKey(ctx context.Context, k domain.Key, event outbox.Message) error
@@ -102,6 +103,9 @@ type TxResult struct {
 	ID            uuid.UUID
 	Status        string // PENDING, RESERVED, COMPLETED, COMPENSATING, FAILED
 	FailureReason string
+	// Amount is what the transaction ended up moving or holding (a MED block
+	// holds only what was available).
+	Amount money.Money
 }
 
 type Transactions interface {
@@ -109,6 +113,9 @@ type Transactions interface {
 	ReserveOutgoing(ctx context.Context, key string, from uuid.UUID, amount money.Money, description string, metadata map[string]string) (TxResult, error)
 	Complete(ctx context.Context, id uuid.UUID) (TxResult, error)
 	Compensate(ctx context.Context, id uuid.UUID, reason string) (TxResult, error)
+	// BlockForMED holds what the receiver still has available, up to amount,
+	// for a contested Pix; capture it to return it to the payer.
+	BlockForMED(ctx context.Context, key string, receiver, payer uuid.UUID, amount money.Money, description string, metadata map[string]string) (TxResult, error)
 	CreditIncoming(ctx context.Context, key string, to uuid.UUID, amount money.Money, description string, metadata map[string]string) (TxResult, error)
 }
 
@@ -131,4 +138,44 @@ type JWK struct{ Kid, Kty, Crv, X, Alg string }
 // bank's public keys.
 type QRFetcher interface {
 	Fetch(ctx context.Context, location string) (jws string, keys []JWK, err error)
+}
+
+// MED is the simulated counterpart of the Central Bank's refund mechanism for
+// a receiver at ANOTHER bank: it blocks (part of) a Pix there. Block is
+// idempotent on the end-to-end id.
+type MED interface {
+	Block(ctx context.Context, endToEndID string, amount money.Money) (blocked money.Money, err error)
+}
+
+// ContestationEffects are the writes that must commit with a contestation's
+// new state, atomically.
+type ContestationEffects struct {
+	Events []outbox.Message
+	// ReleaseReserved gives room back on the receiver's incoming Pix
+	// (refunded_amount decreases).
+	ReleaseReserved int64
+	// Return is the completed refund of the blocked money (and the payer's
+	// incoming record), for a receiver that is our customer.
+	Return, ReturnMirror *domain.Transfer
+}
+
+type ContestationStore interface {
+	// CreateContestation checks the idempotency key, the monthly limit and the
+	// one-active-per-Pix rule under a lock on the payer, reserves room on the
+	// receiver's incoming Pix and inserts c, atomically. A known key returns
+	// the stored contestation and its fingerprint.
+	CreateContestation(ctx context.Context, c domain.Contestation, rules domain.ContestationRules, now time.Time, event outbox.Message) (existing *domain.Contestation, fingerprint []byte, err error)
+	ContestationByKey(ctx context.Context, key string) (domain.Contestation, []byte, error)
+	Contestation(ctx context.Context, id uuid.UUID) (domain.Contestation, error)
+	// UpdateContestation locks the row, lets change decide the next state and
+	// its effects, and stores both in one transaction.
+	UpdateContestation(ctx context.Context, id uuid.UUID, change func(c *domain.Contestation) (ContestationEffects, error)) (domain.Contestation, error)
+	// ContestationsFor lists a payer's (receiver false) or a receiver's
+	// contestations, newest first.
+	ContestationsFor(ctx context.Context, account uuid.UUID, receiver bool, limit int) ([]domain.Contestation, error)
+	// ContestationQueue lists contestations in the given statuses, oldest first.
+	ContestationQueue(ctx context.Context, statuses []domain.ContestationStatus, limit int) ([]domain.Contestation, error)
+	// UnfinishedContestations returns those with an effect waiting (not
+	// touched since before) or whose analysis deadline has passed.
+	UnfinishedContestations(ctx context.Context, before, now time.Time, limit int) ([]uuid.UUID, error)
 }

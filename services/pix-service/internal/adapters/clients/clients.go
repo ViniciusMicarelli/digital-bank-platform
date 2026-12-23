@@ -84,7 +84,11 @@ func result(t *txv1.Transaction, err error) (ports.TxResult, error) {
 		txv1.TransactionStatus_TRANSACTION_STATUS_COMPENSATING: "COMPENSATING",
 		txv1.TransactionStatus_TRANSACTION_STATUS_FAILED:       "FAILED",
 	}[t.GetStatus()]
-	return ports.TxResult{ID: id, Status: st, FailureReason: t.GetFailureReason()}, nil
+	amount, err := money.New(t.GetAmount().GetMinorUnits(), money.Currency(t.GetAmount().GetCurrency()))
+	if err != nil {
+		amount = money.Money{}
+	}
+	return ports.TxResult{ID: id, Status: st, FailureReason: t.GetFailureReason(), Amount: amount}, nil
 }
 
 func (c *Transactions) Transfer(ctx context.Context, key string, from, to uuid.UUID, amount money.Money, description string, md map[string]string) (ports.TxResult, error) {
@@ -99,6 +103,15 @@ func (c *Transactions) ReserveOutgoing(ctx context.Context, key string, from uui
 	resp, err := c.c.ReserveOutgoing(ctx, &txv1.ReserveOutgoingRequest{
 		IdempotencyKey: key, Type: txv1.TransactionType_TRANSACTION_TYPE_PIX_OUT,
 		FromAccountId: from.String(), ToAccountId: PixSettlementAccountID.String(),
+		Amount: moneyPB(amount), Description: description, Metadata: md,
+	})
+	return result(resp.GetTransaction(), err)
+}
+
+func (c *Transactions) BlockForMED(ctx context.Context, key string, receiver, payer uuid.UUID, amount money.Money, description string, md map[string]string) (ports.TxResult, error) {
+	resp, err := c.c.ReserveOutgoing(ctx, &txv1.ReserveOutgoingRequest{
+		IdempotencyKey: key, Type: txv1.TransactionType_TRANSACTION_TYPE_PIX_MED_BLOCK,
+		FromAccountId: receiver.String(), ToAccountId: payer.String(),
 		Amount: moneyPB(amount), Description: description, Metadata: md,
 	})
 	return result(resp.GetTransaction(), err)
