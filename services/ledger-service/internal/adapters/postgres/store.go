@@ -370,6 +370,22 @@ func (t *txStore) ClaimHold(ctx context.Context, h domain.Hold) (*domain.Hold, [
 	return &existing, fp, nil
 }
 
+func (t *txStore) HoldByKey(ctx context.Context, key string) (*domain.Hold, []byte, error) {
+	var fp []byte
+	err := t.tx.QueryRow(ctx, `SELECT fingerprint FROM holds WHERE idempotency_key = $1`, key).Scan(&fp)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil, nil
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	h, err := scanHold(t.tx.QueryRow(ctx, `SELECT `+holdCols+` FROM holds WHERE idempotency_key = $1`, key))
+	if err != nil {
+		return nil, nil, err
+	}
+	return &h, fp, nil
+}
+
 func (t *txStore) HoldForUpdate(ctx context.Context, id uuid.UUID) (domain.Hold, error) {
 	h, err := scanHold(t.tx.QueryRow(ctx, `SELECT `+holdCols+` FROM holds WHERE id = $1 FOR UPDATE`, id))
 	if errors.Is(err, domain.ErrNotFound) {

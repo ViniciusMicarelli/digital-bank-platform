@@ -11,5 +11,6 @@ var (
 	ErrIdempotencyConflict = errors.New("idempotency key reused with a different request")
 	ErrAlreadyReversed     = errors.New("entry already reversed")
 	ErrHoldNotActive       = errors.New("hold is not active")
+	ErrNothingToHold       = errors.New("nothing available to hold")
 	ErrAccountConflict     = errors.New("account already exists with different attributes")
 )

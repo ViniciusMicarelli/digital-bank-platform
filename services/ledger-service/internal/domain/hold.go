@@ -32,6 +32,11 @@ type Hold struct {
 	CaptureEntryID   uuid.UUID
 	Description      string
 	CreatedAt        time.Time
+	// UpTo makes Amount a ceiling: the hold reserves what is available when
+	// that is less (see ReserveUpTo). Requested is the original ask, kept
+	// for the idempotency fingerprint because Amount is then reduced.
+	UpTo      bool
+	Requested money.Money
 }
 
 // NewHold validates a hold request.
@@ -62,11 +67,40 @@ func (h Hold) Fingerprint() []byte {
 	s := sha256.New()
 	s.Write(h.AccountID[:])
 	s.Write(h.CounterAccountID[:])
-	_ = binary.Write(s, binary.BigEndian, h.Amount.Minor())
-	s.Write([]byte(h.Amount.Currency()))
+	amount := h.Amount
+	if h.UpTo {
+		amount = h.Requested
+	}
+	_ = binary.Write(s, binary.BigEndian, amount.Minor())
+	s.Write([]byte(amount.Currency()))
 	s.Write([]byte{0})
 	s.Write([]byte(h.Description))
+	if h.UpTo {
+		s.Write([]byte("|up-to"))
+	}
 	return s.Sum(nil)
+}
+
+// ReserveUpTo lowers the hold to what the account has available (never
+// using overdraft), then reserves it. ErrNothingToHold when that is zero.
+func (h *Hold) ReserveUpTo(acc Account, b *Balance) error {
+	if acc.Currency != h.Amount.Currency() {
+		return fmt.Errorf("%w: account %s is %s, hold is %s", ErrInvalidArgument, acc.ID, acc.Currency, h.Amount.Currency())
+	}
+	h.UpTo, h.Requested = true, h.Amount
+	room := max(b.Available(), 0)
+	if room == 0 {
+		return fmt.Errorf("%w: account %s", ErrNothingToHold, acc.ID)
+	}
+	if room < h.Amount.Minor() {
+		reduced, err := money.New(room, h.Amount.Currency())
+		if err != nil {
+			return err
+		}
+		h.Amount = reduced
+	}
+	b.Pending += h.Amount.Minor()
+	return nil
 }
 
 // Reserve moves the hold amount from available to pending, enforcing the floor.
