@@ -184,7 +184,7 @@ func (s *Service) blockContestation(ctx context.Context, c domain.Contestation) 
 		// The receiver already returned or is returning everything.
 	default:
 		res, err := s.txs.BlockForMED(ctx, "med:"+c.ID.String()+":block", c.ReceiverAccountID, c.PayerAccountID,
-			mustBRL(c.ReservedAmount), "Bloqueio cautelar (MED)", s.contestationMetadata(c))
+			mustBRL(c.ReservedAmount), "Devolução por contestação de Pix (MED)", s.contestationMetadata(c))
 		if err != nil {
 			if rej, ok := domain.AsRejected(err); ok {
 				s.log.InfoContext(ctx, "med block refused", "contestation_id", c.ID, "reason", rej.Reason)
