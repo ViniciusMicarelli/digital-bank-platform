@@ -478,3 +478,22 @@ func TestSetScheduleTenConcurrentResendsMakeOneRequest(t *testing.T) {
 		t.Fatalf("ok=%d conflicts=%d", ok, conflicts)
 	}
 }
+
+// A(key1, 100) -> B(key2, 200) -> resend of A: the resend is not applied again, the answer is the box as it is now (schedule 200).
+func TestSetScheduleResendAfterAnotherChangeAnswersTheCurrentBox(t *testing.T) {
+	e := setup(t)
+	b, _ := e.svc.Create(e.ctx, "k1", e.account, "Reserva", 0)
+	if _, err := e.svc.SetScheduleIdem(e.ctx, "sched-a-key1", b.ID, 100_00, 10); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.SetScheduleIdem(e.ctx, "sched-b-key2", b.ID, 200_00, 10); err != nil {
+		t.Fatal(err)
+	}
+	v, err := e.svc.SetScheduleIdem(e.ctx, "sched-a-key1", b.ID, 100_00, 10)
+	if err != nil || v.Schedule.Amount != 200_00 {
+		t.Fatalf("resend of A = %+v %v", v.Schedule, err)
+	}
+	if again, _ := e.svc.SetScheduleIdem(e.ctx, "sched-b-key2", b.ID, 200_00, 10); again.Schedule.Amount != 200_00 {
+		t.Fatalf("resend of B = %+v", again.Schedule)
+	}
+}

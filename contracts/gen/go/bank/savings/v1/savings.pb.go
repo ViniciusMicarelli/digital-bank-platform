@@ -1248,9 +1248,10 @@ type SetScheduleRequest struct {
 	// Zero removes the schedule.
 	Amount *v1.Money `protobuf:"bytes,2,opt,name=amount,proto3" json:"amount,omitempty"`
 	Day    int32     `protobuf:"varint,3,opt,name=day,proto3" json:"day,omitempty"`
-	// Optional (ADR-0016). With a key, a retry of the same request replays the
-	// original answer and the same key with another amount or day fails with
-	// IDEMPOTENCY_CONFLICT. Empty keeps the previous behaviour (no key).
+	// Optional (ADR-0016). With a key, a resend of the same request does not
+	// apply the change again and answers the box as it is now (the client
+	// should refresh its state); the same key with another amount or day fails
+	// with IDEMPOTENCY_CONFLICT. Empty keeps the previous behaviour (no key).
 	IdempotencyKey string `protobuf:"bytes,4,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache

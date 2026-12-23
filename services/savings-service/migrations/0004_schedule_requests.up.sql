@@ -7,3 +7,5 @@ CREATE TABLE schedule_requests (
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (box_id, idempotency_key)
 );
+-- For a future clean-up by age (keys are kept forever for now, ADR-0016).
+CREATE INDEX schedule_requests_created_at ON schedule_requests (created_at);

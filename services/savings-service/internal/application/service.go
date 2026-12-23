@@ -396,7 +396,7 @@ func (s *Service) SetSchedule(ctx context.Context, id uuid.UUID, amount int64, d
 }
 
 // SetScheduleIdem is SetSchedule with an idempotency key (ADR-0016). The key and a fingerprint of {amount, day} are claimed in
-// the same transaction as the change, under the box lock: the same key and body replay the original answer (the change is made
+// the same transaction as the change, under the box lock: the same key and body do not apply the change again and answer the box as it is now, not a snapshot of the first answer (the change is made
 // once, whatever the number of concurrent resends), and the same key with another body is ErrConflict. An empty key keeps the
 // previous behaviour.
 func (s *Service) SetScheduleIdem(ctx context.Context, key string, id uuid.UUID, amount int64, day int) (View, error) {
@@ -415,9 +415,9 @@ func (s *Service) SetScheduleIdem(ctx context.Context, key string, id uuid.UUID,
 			}
 			if stored != "" {
 				if stored != fp {
-					return fmt.Errorf("%w: %q", domain.ErrConflict, key)
+					return fmt.Errorf("%w: the key was used for another schedule", domain.ErrConflict)
 				}
-				return nil // a replay: the schedule was already set by the first request
+				return nil // a resend: the schedule was already set by the first request
 			}
 		}
 		if err := b.SetSchedule(amount, day, s.now()); err != nil {
