@@ -30,17 +30,18 @@ const (
 var ErrAccountNotActive = errors.New("account is not active")
 
 type Service struct {
-	store    ports.Store
-	accounts ports.Accounts
-	txs      ports.Transactions
-	dict     ports.Directory
-	spi      ports.SPI
-	log      *slog.Logger
-	now      func() time.Time
-	qr       *QRSigner
-	fetcher  ports.QRFetcher
-	rules    domain.ContestationRules
-	med      ports.MED
+	store     ports.Store
+	accounts  ports.Accounts
+	txs       ports.Transactions
+	dict      ports.Directory
+	spi       ports.SPI
+	log       *slog.Logger
+	now       func() time.Time
+	qr        *QRSigner
+	fetcher   ports.QRFetcher
+	rules     domain.ContestationRules
+	med       ports.MED
+	approvals ports.Approvals
 }
 
 // SetClock replaces the clock (tests).

@@ -405,6 +405,10 @@ func toStatus(err error) error {
 		return grpcserver.Error(codes.FailedPrecondition, "CONTESTATION_EXPIRED", err.Error())
 	case errors.Is(err, domain.ErrContestationState):
 		return grpcserver.Error(codes.FailedPrecondition, "CONTESTATION_NOT_PENDING", err.Error())
+	case errors.Is(err, domain.ErrContestationRejected):
+		return grpcserver.Error(codes.FailedPrecondition, "CONTESTATION_REJECTED", err.Error())
+	case errors.Is(err, domain.ErrApprovalRequired):
+		return grpcserver.Error(codes.PermissionDenied, "APPROVAL_REQUIRED", err.Error())
 	case errors.Is(err, domain.ErrSameAnalyst):
 		return grpcserver.Error(codes.FailedPrecondition, "SECOND_ANALYST_REQUIRED", err.Error())
 	case errors.Is(err, domain.ErrMandateNotActive):

@@ -494,6 +494,36 @@ func TestHoldUpToRacesWithSpending(t *testing.T) {
 	assertClean(t, svc)
 }
 
+// The same key sent twice at once is one hold: the loser must answer with the
+// winner's hold, not recompute against the balance the winner already took.
+func TestHoldUpToSameKeyConcurrentlyIsOneHold(t *testing.T) {
+	svc, _ := newService(t)
+	ctx := context.Background()
+	a := customer(t, svc, 0)
+	fund(t, svc, a, "100")
+	to := domain.PixSettlementAccountID
+
+	ids := make([]uuid.UUID, 8)
+	errs := make([]error, 8)
+	var wg sync.WaitGroup
+	for i := range ids {
+		wg.Go(func() {
+			h, err := svc.HoldUpTo(ctx, "med-same-key", a, to, brl("100"), "med")
+			ids[i], errs[i] = h.ID, err
+		})
+	}
+	wg.Wait()
+	for i := range ids {
+		if errs[i] != nil || ids[i] != ids[0] {
+			t.Fatalf("call %d: hold %s, err %v; every call must return the one hold %s", i, ids[i], errs[i], ids[0])
+		}
+	}
+	if b := balance(t, svc, a); b.Pending != 10000 {
+		t.Fatalf("balance %+v: held more or less than once", b)
+	}
+	assertClean(t, svc)
+}
+
 func assertClean(t *testing.T, svc *application.Service) {
 	t.Helper()
 	res, err := svc.Reconcile(context.Background())

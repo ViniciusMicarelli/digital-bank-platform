@@ -67,6 +67,13 @@ var (
 	ErrContestationExpired = errors.New("contestation analysis deadline has passed")
 	ErrContestationState   = errors.New("contestation is not waiting for a decision")
 	ErrSameAnalyst         = errors.New("the second analyst must be a different person")
+	// ErrContestationRejected: the analysts already reviewed this Pix and
+	// found no fraud. Only an expired contestation (nobody analysed it) or the
+	// passing of ContestationRules.RejectCooldown lets it be contested again.
+	ErrContestationRejected = errors.New("this Pix contestation was already rejected")
+	// ErrApprovalRequired: a decision above the four-eyes threshold needs an
+	// approval granted by a second analyst, checked at the source.
+	ErrApprovalRequired = errors.New("a valid second-analyst approval is required")
 )
 
 // Rules are the configurable parameters of the simulation.
@@ -75,6 +82,10 @@ type ContestationRules struct {
 	AnalysisWindow time.Duration // how long the block waits for a decision
 	MonthlyLimit   int           // contestations a payer may open per calendar month
 	FourEyesAbove  int64         // minor units: above this a second analyst must approve
+	// RejectCooldown is how long after a rejection the same Pix may be
+	// contested again. Zero (the default): never, a rejection is final. An
+	// expired contestation can always be followed by another.
+	RejectCooldown time.Duration
 }
 
 // DefaultContestationRules mirror the figures of the phase brief: 80 days to
@@ -92,6 +103,7 @@ type Contestation struct {
 	TransferID          uuid.UUID
 	EndToEndID          string
 	PayerAccountID      uuid.UUID
+	PayerCustomerID     uuid.UUID // Nil: unknown; the monthly limit then counts the account
 	ReceiverAccountID   uuid.UUID // Nil: receiver at another bank
 	IncomingTransferID  uuid.UUID
 	Amount              int64

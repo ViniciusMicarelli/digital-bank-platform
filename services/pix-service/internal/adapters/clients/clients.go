@@ -9,6 +9,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	accountv1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/account/v1"
+	backofficev1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/backoffice/v1"
 	commonv1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/common/v1"
 	txv1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/transaction/v1"
 	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-common/money"
@@ -53,8 +54,9 @@ func (a *Accounts) Holder(ctx context.Context, id uuid.UUID) (ports.Holder, erro
 		return ports.Holder{}, err
 	}
 	acc := resp.GetAccount()
+	customer, _ := uuid.Parse(acc.GetCustomerId()) // Nil when absent
 	return ports.Holder{
-		Name: acc.GetHolderName(), Document: acc.GetDocument(),
+		Name: acc.GetHolderName(), Document: acc.GetDocument(), CustomerID: customer,
 		Active: acc.GetStatus() == accountv1.AccountStatus_ACCOUNT_STATUS_ACTIVE,
 	}, nil
 }
@@ -134,4 +136,31 @@ func (c *Transactions) CreditIncoming(ctx context.Context, key string, to uuid.U
 		Amount: moneyPB(amount), Description: description, Metadata: md,
 	})
 	return result(resp.GetTransaction(), err)
+}
+
+// Approvals reads the back office's four-eyes requests.
+type Approvals struct {
+	c backofficev1.BackOfficeServiceClient
+}
+
+func NewApprovals(c backofficev1.BackOfficeServiceClient) *Approvals { return &Approvals{c: c} }
+
+var _ ports.Approvals = (*Approvals)(nil)
+
+// ContestationApproval finds the request to decide the contestation as d that
+// a second analyst approved and whose action is still running (the back office
+// calls this service while the approval is APPROVED, before it settles it).
+func (a *Approvals) ContestationApproval(ctx context.Context, contestation uuid.UUID, d domain.Decision) (ports.ContestationApproval, error) {
+	resp, err := a.c.ListApprovals(ctx, &backofficev1.ListApprovalsRequest{
+		Status: backofficev1.ApprovalStatus_APPROVAL_STATUS_APPROVED, Limit: 500})
+	if err != nil {
+		return ports.ContestationApproval{}, err
+	}
+	for _, p := range resp.GetApprovals() {
+		if p.GetKind() == backofficev1.ApprovalKind_APPROVAL_KIND_PIX_CONTESTATION &&
+			p.GetTargetId() == contestation.String() && p.GetParams()["decision"] == string(d) {
+			return ports.ContestationApproval{RequestedBy: p.GetRequestedBy(), ApprovedBy: p.GetDecidedBy()}, nil
+		}
+	}
+	return ports.ContestationApproval{}, domain.ErrApprovalRequired
 }

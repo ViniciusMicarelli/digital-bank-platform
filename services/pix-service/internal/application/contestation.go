@@ -32,6 +32,11 @@ func (s *Service) SetContestationRules(r domain.ContestationRules) { s.rules = r
 // ContestationRules returns the parameters in force.
 func (s *Service) ContestationRules() domain.ContestationRules { return s.rules }
 
+// SetApprovals sets where a four-eyes decision is verified. Without it, a
+// decision above the threshold is refused: the service never takes the names
+// of two analysts on faith.
+func (s *Service) SetApprovals(a ports.Approvals) { s.approvals = a }
+
 // SetMED replaces the simulated block at other banks.
 func (s *Service) SetMED(m ports.MED) { s.med = m }
 
@@ -60,11 +65,16 @@ func (s *Service) OpenContestation(ctx context.Context, idemKey string, account,
 		return domain.Contestation{}, err
 	}
 
+	holder, err := s.accounts.Holder(ctx, account)
+	if err != nil {
+		return domain.Contestation{}, err
+	}
 	now := s.now()
 	c, err := domain.NewContestation(idemKey, t, reason, description, s.rules, now)
 	if err != nil {
 		return domain.Contestation{}, err
 	}
+	c.PayerCustomerID = holder.CustomerID
 	opened, err := s.event(ctx, "pix.contestation.opened", c.ID.String(), contestationPayload(c))
 	if err != nil {
 		return domain.Contestation{}, err
@@ -112,14 +122,20 @@ func (s *Service) ContestationQueue(ctx context.Context, statuses []domain.Conte
 }
 
 // DecideContestation records an analyst's decision and finishes it. Above the
-// four-eyes threshold approvedBy must be a second, different analyst.
-// Repeating the same decision (a retry, or two analysts racing) is harmless:
-// the money moves once. A decision at or after the deadline is refused and the
-// block is released instead.
+// four-eyes threshold the decision must come with an approval that a second,
+// different analyst really granted: it is checked at the back office, never
+// inferred from the names in the request. Repeating the same decision (a
+// retry, or two analysts racing) is harmless: the money moves once. A decision
+// at or after the deadline is refused and the block is released instead.
 func (s *Service) DecideContestation(ctx context.Context, id uuid.UUID, d domain.Decision, reason, by, approvedBy string) (domain.Contestation, error) {
-	now := s.now()
-	_, err := s.store.UpdateContestation(ctx, id, func(c *domain.Contestation) (ports.ContestationEffects, error) {
-		return ports.ContestationEffects{}, c.Decide(d, reason, by, approvedBy, s.rules, now)
+	by, approvedBy, err := s.verifiedAnalysts(ctx, id, d, by, approvedBy)
+	if err != nil {
+		return domain.Contestation{}, err
+	}
+	_, err = s.store.UpdateContestation(ctx, id, func(c *domain.Contestation) (ports.ContestationEffects, error) {
+		// The clock is read under the row lock: the deadline is compared with
+		// the moment the decision is really recorded, not the moment it arrived.
+		return ports.ContestationEffects{}, c.Decide(d, reason, by, approvedBy, s.rules, s.now())
 	})
 	if errors.Is(err, domain.ErrContestationExpired) {
 		if _, perr := s.processContestation(ctx, id); perr != nil && !errors.Is(perr, domain.ErrBusy) {
@@ -131,6 +147,39 @@ func (s *Service) DecideContestation(ctx context.Context, id uuid.UUID, d domain
 		return domain.Contestation{}, err
 	}
 	return s.processContestation(ctx, id)
+}
+
+// verifiedAnalysts returns the two analysts a decision will be recorded with.
+// Up to the threshold they are what the caller says. Above it, they are the
+// ones of the approval the back office confirms for this very decision; a
+// decision already recorded is not checked again (a retry may come after the
+// approval was settled, and it moves nothing).
+func (s *Service) verifiedAnalysts(ctx context.Context, id uuid.UUID, d domain.Decision, by, approvedBy string) (string, string, error) {
+	c, err := s.store.Contestation(ctx, id)
+	if err != nil {
+		return "", "", err
+	}
+	if !c.NeedsSecondAnalyst(s.rules) || c.Decision != "" || c.Status != domain.ContestationBlocked ||
+		(d != domain.DecisionAccept && d != domain.DecisionReject) {
+		return by, approvedBy, nil
+	}
+	if by == "" || approvedBy == "" || by == approvedBy {
+		return "", "", fmt.Errorf("%w: amounts above the threshold need two different analysts", domain.ErrSameAnalyst)
+	}
+	if s.approvals == nil {
+		return "", "", fmt.Errorf("%w: approvals are not configured", domain.ErrApprovalRequired)
+	}
+	a, err := s.approvals.ContestationApproval(ctx, id, d)
+	if err != nil {
+		return "", "", err
+	}
+	if a.RequestedBy == "" || a.ApprovedBy == "" || a.RequestedBy == a.ApprovedBy {
+		return "", "", fmt.Errorf("%w: the approval has no two different analysts", domain.ErrApprovalRequired)
+	}
+	if by != a.RequestedBy || approvedBy != a.ApprovedBy {
+		return "", "", fmt.Errorf("%w: the analysts do not match the approval", domain.ErrApprovalRequired)
+	}
+	return a.RequestedBy, a.ApprovedBy, nil
 }
 
 // processContestation advances a contestation until it is finished, waits for
@@ -363,17 +412,45 @@ func (s *Service) creditExternalReturn(ctx context.Context, c domain.Contestatio
 	return got, nil
 }
 
+// Retry policy of the recovery scan: a contestation that fails is tried again
+// after retryBase, then twice as long each time, at most retryCeiling. A step
+// the transaction-service calls impossible (INVALID_STATE) is not a passing
+// outage: after stuckAfter such answers it is parked for a person.
+const (
+	retryBase    = 10 * time.Second
+	retryCeiling = 15 * time.Minute
+	stuckAfter   = 3
+)
+
 // recoverContestations finishes what a crash or an outage interrupted and
 // releases blocks whose analysis deadline has passed.
 func (s *Service) recoverContestations(ctx context.Context, staleAfter time.Duration) int {
-	ids, err := s.store.UnfinishedContestations(ctx, s.now().Add(-staleAfter), s.now(), 100)
+	ids, err := s.store.UnfinishedContestations(ctx, s.now().Add(-staleAfter), s.now(), retryBase, retryCeiling, 100)
 	if err != nil {
 		s.log.ErrorContext(ctx, "contestation recovery scan", "error", err)
 		return 0
 	}
 	for _, id := range ids {
-		if _, err := s.processContestation(ctx, id); err != nil && !errors.Is(err, domain.ErrBusy) {
-			s.log.WarnContext(ctx, "contestation recovery attempt failed", "contestation_id", id, "error", err)
+		_, err := s.processContestation(ctx, id)
+		if err == nil || errors.Is(err, domain.ErrBusy) {
+			continue
+		}
+		s.log.WarnContext(ctx, "contestation recovery attempt failed", "contestation_id", id, "error", err)
+		attempts, aerr := s.store.RecordContestationAttempt(ctx, id, s.now())
+		if aerr != nil {
+			s.log.ErrorContext(ctx, "record contestation attempt", "contestation_id", id, "error", aerr)
+			continue
+		}
+		if rej, ok := domain.AsRejected(err); ok && rej.Reason == "INVALID_STATE" && attempts >= stuckAfter {
+			// Complete or release refused for good: the hold is not in a state
+			// this decision can use. Retrying cannot fix it, and pretending it
+			// worked would report money that did not move.
+			if perr := s.store.ParkContestation(ctx, id, s.now(), rej.Reason+": "+rej.Msg); perr != nil {
+				s.log.ErrorContext(ctx, "park contestation", "contestation_id", id, "error", perr)
+				continue
+			}
+			s.log.ErrorContext(ctx, "contestation needs manual review", "contestation_id", id, "reason", rej.Msg)
+			telemetry.BusinessEvents.WithLabelValues("pix.contestation.manual_review", rej.Reason).Inc()
 		}
 	}
 	return len(ids)

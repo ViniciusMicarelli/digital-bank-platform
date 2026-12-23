@@ -10,6 +10,7 @@ import (
 	commonv1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/common/v1"
 	pixv1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/pix/v1"
 	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/grpcserver"
+	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/mtls"
 	"github.com/ViniciusMicarelli/digital-bank-platform/services/pix-service/internal/domain"
 )
 
@@ -121,11 +122,49 @@ func (s *Server) DecideContestation(ctx context.Context, req *pixv1.DecideContes
 	default:
 		return nil, grpcserver.Error(codes.InvalidArgument, "INVALID_ARGUMENT", "decision must be ACCEPT or REJECT")
 	}
+	if err := s.callerMayDecide(ctx, id); err != nil {
+		return nil, err
+	}
 	c, err := s.app.DecideContestation(ctx, id, decision, req.GetReason(), req.GetDecidedBy(), req.GetApprovedBy())
 	if err != nil {
 		return nil, toStatus(err)
 	}
 	return &pixv1.DecideContestationResponse{Contestation: s.contestationPB(c)}, nil
+}
+
+// callerMayDecide limits who may decide a contestation. The back office is
+// the decision maker: it decides any amount, with the second analyst's
+// approval, which the application checks. The gateway only relays decisions
+// small enough for one analyst; above the four-eyes threshold they have to go
+// through the back office's approvals. With mTLS off (local runs) there is no
+// identity to check.
+func (s *Server) callerMayDecide(ctx context.Context, id uuid.UUID) error {
+	return decideAllowed(ctx, func() (bool, error) {
+		c, err := s.app.Contestation(ctx, id)
+		if err != nil {
+			return false, toStatus(err)
+		}
+		return c.NeedsSecondAnalyst(s.app.ContestationRules()), nil
+	})
+}
+
+// decideAllowed is the rule of callerMayDecide; needsSecondAnalyst is only
+// asked when the answer depends on it.
+func decideAllowed(ctx context.Context, needsSecondAnalyst func() (bool, error)) error {
+	caller, ok := mtls.PeerIdentity(ctx)
+	if !ok {
+		return nil
+	}
+	switch caller {
+	case "backoffice-service":
+		return nil
+	case "api-gateway":
+		big, err := needsSecondAnalyst()
+		if err != nil || !big {
+			return err
+		}
+	}
+	return grpcserver.Error(codes.PermissionDenied, "CALLER_NOT_ALLOWED", caller+" may not decide this contestation")
 }
 
 func (s *Server) contestationsPB(list []domain.Contestation) []*pixv1.Contestation {

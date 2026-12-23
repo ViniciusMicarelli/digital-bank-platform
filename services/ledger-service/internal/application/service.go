@@ -226,6 +226,18 @@ func (s *Service) HoldUpTo(ctx context.Context, key string, account, counter uui
 		if err != nil {
 			return err
 		}
+		// A concurrent call with the same key may have committed while we
+		// waited for the lock; it already took its share of the balance, so
+		// computing against what is left would answer something else.
+		if existing, fp, err = tx.HoldByKey(ctx, key); err != nil {
+			return err
+		} else if existing != nil {
+			if !bytes.Equal(fp, h.Fingerprint()) {
+				return fmt.Errorf("%w: %q", domain.ErrIdempotencyConflict, key)
+			}
+			result = *existing
+			return nil
+		}
 		if err := h.ReserveUpTo(accounts[account], balances[account]); err != nil {
 			return err
 		}
