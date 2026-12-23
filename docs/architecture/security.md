@@ -29,7 +29,7 @@ Bank staff sign in through the same identity-service with role `ANALYST`, carrie
 
 - **MFA is mandatory.** The gateway's `/v1/backoffice/*` routes refuse any other role (403 `STAFF_ONLY`) and analyst sessions without a second factor (403 `MFA_REQUIRED`); the web app walks such an analyst through TOTP enrollment.
 - **Audit trail, fail closed.** Every action (and every look at a customer's file) is written to the backoffice-service trail before it runs; if the trail is unavailable the action is refused (503 `AUDIT_UNAVAILABLE`). The trail is append-only (database triggers) and hash-chained, so even someone able to bypass the triggers breaks the chain, and `GET /v1/backoffice/audit/verify` finds where.
-- **Four-eyes.** Unblocking an account, crediting money to a customer by hand, and granting a credit limit above R$ 10.000,00, are requests that a *different* analyst must approve; the requester cannot (checked in the domain and by database constraints). For limits the rule also lives in credit-service itself, so no path (gateway, automatic analysis) can grant that much with one person. Likewise transaction-service accepts the types that create money from the bank's cost accounts (savings yield, manual credit) only from the one service each belongs to.
+- **Four-eyes.** Unblocking an account, crediting money to a customer by hand, granting a credit limit above R$ 10.000,00, and deciding a Pix contestation (simulated MED) above R$ 10.000,00, are requests that a *different* analyst must approve; the requester cannot (checked in the domain and by database constraints). For limits the rule also lives in credit-service itself, so no path (gateway, automatic analysis) can grant that much with one person. Likewise transaction-service accepts the types that create money from the bank's cost accounts (savings yield, manual credit) only from the one service each belongs to.
 - KYC decisions also store the analyst (`reviewed_by`) and account blocks carry the analyst in their reason.
 
 Planned: staff from the bank's SSO (OIDC) with phishing-resistant MFA (WebAuthn).
@@ -48,7 +48,7 @@ Planned: staff from the bank's SSO (OIDC) with phishing-resistant MFA (WebAuthn)
 
 Unary and streaming RPCs go through the same check (`mtls.Authorize` / `mtls.AuthorizeStream`); only the health service is open to every workload.
 
-`dev-client` (the e2e tests, `grpcurl`) is added to every list in docker compose only. `make certs` creates the development CA once and then only issues certificates for new workloads (`go run ./packages/go-platform/cmd/devcerts -force` starts over); production would use SPIRE, cert-manager or a cloud CA with short-lived certificates.
+`dev-client` (the e2e tests, `grpcurl`) is added to the lists in docker compose only, except where a service limits callers per method (the back office does not list it at all: the e2e suite reaches it over HTTP). `make certs` creates the development CA once and then only issues certificates for new workloads (`go run ./packages/go-platform/cmd/devcerts -force` starts over); production would use SPIRE, cert-manager or a cloud CA with short-lived certificates.
 
 ---
 

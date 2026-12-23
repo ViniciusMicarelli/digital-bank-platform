@@ -57,6 +57,16 @@ service PixService {
   rpc RevokeMandate(RevokeMandateRequest) returns (RevokeMandateResponse);
   rpc ListMandates(ListMandatesRequest) returns (ListMandatesResponse);
   rpc ChargeMandate(ChargeMandateRequest) returns (ChargeMandateResponse);
+
+  // Phase 46: contestation of a Pix sent (simulated MED, not the BCB's rules).
+  rpc OpenContestation(OpenContestationRequest) returns (OpenContestationResponse);
+  rpc GetContestation(GetContestationRequest) returns (GetContestationResponse);
+  // The payer's contestations, or (as_receiver) those that blocked the account's money.
+  rpc ListContestations(ListContestationsRequest) returns (ListContestationsResponse);
+  // The analysts' queue. Back-office only.
+  rpc ListContestationQueue(ListContestationQueueRequest) returns (ListContestationQueueResponse);
+  // Back-office only: the gateway checks the second analyst above the threshold.
+  rpc DecideContestation(DecideContestationRequest) returns (DecideContestationResponse);
 }
 
 enum KeyType {
@@ -461,3 +471,112 @@ message RemoveFavoriteRequest {
 }
 
 message RemoveFavoriteResponse {}
+
+enum ContestationStatus {
+  CONTESTATION_STATUS_UNSPECIFIED = 0;
+  CONTESTATION_STATUS_REQUESTED = 1;
+  CONTESTATION_STATUS_BLOCKED = 2;
+  CONTESTATION_STATUS_ACCEPTING = 3;
+  CONTESTATION_STATUS_REJECTING = 4;
+  CONTESTATION_STATUS_EXPIRING = 5;
+  CONTESTATION_STATUS_RETURNED = 6;
+  CONTESTATION_STATUS_REJECTED = 7;
+  CONTESTATION_STATUS_EXPIRED = 8;
+  // Nothing was left on the receiver's account to block.
+  CONTESTATION_STATUS_NOT_RECOVERABLE = 9;
+}
+
+enum ContestationReason {
+  CONTESTATION_REASON_UNSPECIFIED = 0;
+  CONTESTATION_REASON_SCAM = 1;
+  CONTESTATION_REASON_ACCOUNT_TAKEOVER = 2;
+}
+
+enum ContestationDecision {
+  CONTESTATION_DECISION_UNSPECIFIED = 0;
+  CONTESTATION_DECISION_ACCEPT = 1;
+  CONTESTATION_DECISION_REJECT = 2;
+  // Set by the system when the analysis deadline passes.
+  CONTESTATION_DECISION_EXPIRE = 3;
+}
+
+message Contestation {
+  string id = 1;
+  string transfer_id = 2;
+  string end_to_end_id = 3;
+  string payer_account_id = 4;
+  // Empty when the receiver is at another bank.
+  string receiver_account_id = 5;
+  bank.common.v1.Money amount = 6;
+  ContestationReason reason = 7;
+  string description = 8;
+  ContestationStatus status = 9;
+  bank.common.v1.Money blocked = 10;
+  // The part that could not be blocked.
+  bank.common.v1.Money unrecoverable = 11;
+  bank.common.v1.Money returned = 12;
+  google.protobuf.Timestamp analysis_deadline_at = 13;
+  ContestationDecision decision = 14;
+  string decision_reason = 15;
+  string decided_by = 16;
+  string approved_by = 17;
+  google.protobuf.Timestamp decided_at = 18;
+  google.protobuf.Timestamp created_at = 19;
+  google.protobuf.Timestamp updated_at = 20;
+  // True when the amount needs a second analyst (above the configured threshold).
+  bool needs_second_analyst = 21;
+}
+
+message OpenContestationRequest {
+  string idempotency_key = 1;
+  string account_id = 2;
+  string transfer_id = 3;
+  ContestationReason reason = 4;
+  string description = 5;
+}
+
+message OpenContestationResponse {
+  Contestation contestation = 1;
+}
+
+message GetContestationRequest {
+  string id = 1;
+  // When set, only the payer or the receiver of the money may read it.
+  string account_id = 2;
+}
+
+message GetContestationResponse {
+  Contestation contestation = 1;
+}
+
+message ListContestationsRequest {
+  string account_id = 1;
+  bool as_receiver = 2;
+  int32 limit = 3;
+}
+
+message ListContestationsResponse {
+  repeated Contestation contestations = 1;
+}
+
+message ListContestationQueueRequest {
+  // Defaults to BLOCKED (waiting for a decision).
+  repeated ContestationStatus statuses = 1;
+  int32 limit = 2;
+}
+
+message ListContestationQueueResponse {
+  repeated Contestation contestations = 1;
+}
+
+message DecideContestationRequest {
+  string id = 1;
+  ContestationDecision decision = 2;
+  string reason = 3;
+  string decided_by = 4;
+  string approved_by = 5;
+}
+
+message DecideContestationResponse {
+  Contestation contestation = 1;
+}

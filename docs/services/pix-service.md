@@ -75,6 +75,67 @@ A completed incoming Pix can be refunded, fully or in parts, for 90 days. The re
 - **Same-bank Pix.** When a Pix between two of our customers completes, the receiver gets an incoming record (counterparty: the sender, ISPB of this bank) written in the same transaction, so it can be listed and refunded like any received Pix. Its refund is an internal transfer back to the payer. Money returned by a refund cannot itself be refunded.
 - The end-to-end id is unique per direction (`UNIQUE (end_to_end_id, direction)`): the sender's and the receiver's records of a same-bank Pix share it.
 
+## Contestation (simulated MED)
+
+The payer of a `COMPLETED` Pix can contest it (`SCAM` or `ACCOUNT_TAKEOVER`). This simulates the Central Bank's MED; it is **not** the official regulation, and the numbers below are configuration of the simulation.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `PIX_MED_OPEN_WINDOW` | 80 days | Time after the Pix in which it can be contested |
+| `PIX_MED_ANALYSIS_WINDOW` | 7 days | Time an analyst has before the block is released |
+| `PIX_MED_MONTHLY_LIMIT` | 5 | Contestations per payer **customer** per month (all their accounts count) |
+| `PIX_MED_REJECT_COOLDOWN` | 0 (never) | Time after a `REJECTED` contestation before the same Pix can be contested again; 0 means never. An `EXPIRED` one (nobody analysed it) never blocks a new contestation |
+| `BACKOFFICE_ADDR` | `127.0.0.1:9013` | Where pix-service confirms four-eyes approvals (lazy dial: back office depends on pix-service) |
+| `PIX_MED_FOUR_EYES_ABOVE_MINOR` | 1000000 | Amount (in cents) above which a second analyst must approve |
+
+- Only the payer can contest; at most one active contestation per Pix (partial `UNIQUE`). Errors: `NOT_CONTESTABLE`, `CONTESTATION_WINDOW_CLOSED`, `CONTESTATION_ALREADY_ACTIVE`, `CONTESTATION_LIMIT_REACHED` (HTTP 429 at the gateway), `CONTESTATION_REJECTED` (a rejected Pix is not contested again before the cooldown). The Idempotency-Key follows ADR-0016 (same key and body returns the same contestation; same key and another body is `IDEMPOTENCY_CONFLICT`).
+- **Intent first.** The contestation is saved as `OPEN` before any money moves; a worker (and the recovery pass at startup) finishes the block, so a restart never leaves an orphan hold.
+- **Who decides.** `DecideContestation` is open only to backoffice-service, and to api-gateway below the four-eyes amount. Above it, the names in the request prove nothing: pix-service asks the back office (`ListApprovals`) for an `APPROVED` `PIX_CONTESTATION` approval of that contestation and decision, with two different analysts equal to `decided_by` and `approved_by`; otherwise `APPROVAL_REQUIRED`. A retry of an already recorded decision is idempotent and asks nobody.
+- **Retries and manual review.** Each failed recovery attempt is counted (`attempts`, `last_attempt_at`) and the row waits `10 s x 2^(attempts-1)` (up to 15 min) before it is offered again, so a failing row cannot starve the others. A decision whose money step is refused as `INVALID_STATE` three times is parked (`manual_review_at`, `manual_review_reason`; log at error level and metric `pix.contestation.manual_review`) instead of being reported as done: the money did not move, so a person must look. Parked rows are only visible in logs, the metric and the table; see the runbook below.
+- **Block.** A `PIX_MED_BLOCK` transaction places a ledger hold on the receiver's account for `min(amount, available balance)` (`HoldUpTo`, atomic, never negative). What could not be held is `unrecoverable`; if nothing is left the contestation ends as `NOT_RECOVERABLE`. The blocked room is reserved on the incoming record's `refunded_amount`, so a normal refund cannot take it.
+- **Decision.** `ACCEPT` captures the hold to the payer; `REJECT` or expiry releases it. Each happens once: the status moves in a conditional update, and CHECKs keep `blocked <= amount`, `returned <= blocked` and a second analyst different from the first. A decision after the deadline loses against the expiry, so the order is deterministic.
+- Analysts are not notified; they work from the back-office queue and the approvals list.
+
+States: `OPEN → BLOCKED → RETURNED | REJECTED | EXPIRED`, or `OPEN → NOT_RECOVERABLE`.
+
+
+### Runbook: parked contestations
+
+A contestation is **parked** when its decision was recorded (`ACCEPTING`, `REJECTING` or `EXPIRING`) but the money step failed with `INVALID_STATE` three times. The Pix stays locked in that state (no new contestation, no automatic retry) until a person looks at it. Nothing is lost: the hold is still described by `block_transaction_id`.
+
+**Find them** (pix database):
+
+```sql
+SELECT id, status, decision, amount, blocked_amount, block_transaction_id,
+       attempts, manual_review_at, manual_review_reason
+  FROM pix_contestations
+ WHERE manual_review_at IS NOT NULL
+ ORDER BY manual_review_at;
+```
+
+You are alerted by the error log `contestation needs manual review` and the counter `pix.contestation.manual_review` (an alert can fire on any increase; no rule is shipped yet). A row that is merely failing, not parked, shows `attempts > 0` and `manual_review_at IS NULL`.
+
+**Understand it.** Look up `block_transaction_id` in transaction-service (`GetTransaction`, or the `transactions` table of its database) and read its `status` and `type` (`PIX_MED_BLOCK`):
+
+The capture and the release are idempotent in transaction-service (capturing a `COMPLETED` hold or releasing a `FAILED` one is success), so a row is parked only when the transaction is in the opposite or an unfinished state:
+
+| Decision | Transaction `status` | Meaning | What to do |
+|---|---|---|---|
+| `ACCEPTING` (capture) | `COMPENSATING` | A release is still running (for instance the reservation timeout) | Wait a few minutes; it ends `FAILED`. Then treat it as the next row |
+| `ACCEPTING` | `FAILED` | The hold is gone and the money is back with the receiver; there is nothing to return | Escalate to the CTO: the analyst's decision cannot be carried out and an engineer must close the contestation. Do not unpark: it would park again |
+| `ACCEPTING` / `REJECTING` / `EXPIRING` | `PENDING` | The block never finished | Let the transaction recovery worker finish it, then unpark |
+| `REJECTING` / `EXPIRING` (release) | `COMPLETED` | The hold was captured although the decision releases it: money left the receiver | Serious. Stop, escalate to the CTO and Security. Do not unpark |
+
+**Resolve.** Only when the transaction is back in a state the step accepts (`RESERVED`, or already in the wanted end state), hand the row back to the worker; it is retried from scratch:
+
+```sql
+UPDATE pix_contestations
+   SET manual_review_at = NULL, manual_review_reason = '', attempts = 0, last_attempt_at = NULL
+ WHERE id = '<contestation id>' AND manual_review_at IS NOT NULL;
+```
+
+Never edit `status`, `decision` or the amounts by hand: the CHECK constraints protect the four-eyes and the return-equals-block rules, and the ledger is the source of truth for the money. There is no admin screen for this yet; it is the only place where parked rows are visible besides the log and the metric.
+
 ## Simulators
 
 The Central Bank systems are behind ports (`Directory`, `SPI`) with in-memory simulators:
@@ -103,6 +164,8 @@ Defined in [`contracts/proto/bank/pix/v1/pix.proto`](../../contracts/proto/bank/
 | `GetDynamicQrPayload` / `GetQrJwks` | Signed payload and verification keys of dynamic codes |
 | `CreateSchedule` / `ListSchedules` / `CancelSchedule` / `RunDueSchedules` | Scheduled and recurring Pix |
 | `RequestMandate` / `DecideMandate` / `RevokeMandate` / `ListMandates` / `ChargeMandate` | Pix Automático |
+| `OpenContestation` / `GetContestation` / `ListContestations` | Contest a sent Pix, follow it, list as payer or receiver |
+| `ListContestationQueue` / `DecideContestation` | Back-office queue and decision (callers: api-gateway, backoffice-service) |
 
 ## Events
 
@@ -110,6 +173,7 @@ Defined in [`contracts/proto/bank/pix/v1/pix.proto`](../../contracts/proto/bank/
 |---|---|
 | `pix.key.registered`, `pix.key.deleted` | `account.closed` (remove keys) |
 | `pix.transfer.completed`, `pix.transfer.failed`, `pix.transfer.received` | |
+| `pix.contestation.opened`, `pix.contestation.blocked`, `pix.contestation.decided` | |
 
 ## Dependencies
 
@@ -118,4 +182,4 @@ Defined in [`contracts/proto/bank/pix/v1/pix.proto`](../../contracts/proto/bank/
 
 ## Data
 
-`pix_keys`, `pix_transfers` (with `qr_txid`, `refund_of`, `refunded_amount`), `qr_codes`, `pix_schedules`, `pix_schedule_runs`, `pix_mandates`, `data_keys`, `outbox`, `inbox`. Every transfer stores its `end_to_end_id` (E2E ID), the unique identifier of a Pix payment.
+`pix_keys`, `pix_transfers` (with `qr_txid`, `refund_of`, `refunded_amount`), `qr_codes`, `pix_schedules`, `pix_schedule_runs`, `pix_mandates`, `pix_contestations`, `data_keys`, `outbox`, `inbox`. Every transfer stores its `end_to_end_id` (E2E ID), the unique identifier of a Pix payment.

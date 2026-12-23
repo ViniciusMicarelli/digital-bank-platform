@@ -100,8 +100,8 @@ func (s *Service) Approval(ctx context.Context, id uuid.UUID) (domain.Approval, 
 	return s.store.Approval(ctx, id)
 }
 
-func (s *Service) Approvals(ctx context.Context, status domain.Status, limit int) ([]domain.Approval, error) {
-	return s.store.ListApprovals(ctx, status, limit)
+func (s *Service) Approvals(ctx context.Context, f ports.ApprovalFilter, limit int) ([]domain.Approval, error) {
+	return s.store.ListApprovals(ctx, f, limit)
 }
 
 // Decide records the second analyst's decision and, when approved, runs

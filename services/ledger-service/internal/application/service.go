@@ -191,6 +191,77 @@ func (s *Service) Hold(ctx context.Context, key string, account, counter uuid.UU
 	return result, err
 }
 
+// HoldUpTo reserves what the account has available, up to amount, and never
+// into overdraft. The balance is locked before the amount is decided, so the
+// hold is atomic with concurrent spending. It returns ErrNothingToHold when
+// the account has nothing available. A retry with the same key returns the
+// hold that was created, whatever the balance is now.
+func (s *Service) HoldUpTo(ctx context.Context, key string, account, counter uuid.UUID, amount money.Money, description string) (domain.Hold, error) {
+	h, err := domain.NewHold(key, account, counter, amount, description)
+	if err != nil {
+		return domain.Hold{}, err
+	}
+	h.UpTo, h.Requested = true, amount
+	var result domain.Hold
+	err = s.store.InTx(ctx, func(tx ports.Tx) error {
+		existing, fp, err := tx.HoldByKey(ctx, key)
+		if err != nil {
+			return err
+		}
+		if existing != nil {
+			if !bytes.Equal(fp, h.Fingerprint()) {
+				return fmt.Errorf("%w: %q", domain.ErrIdempotencyConflict, key)
+			}
+			result = *existing
+			return nil
+		}
+		accounts, err := tx.Accounts(ctx, []uuid.UUID{account, counter})
+		if err != nil {
+			return err
+		}
+		if accounts[counter].Currency != amount.Currency() {
+			return fmt.Errorf("%w: counter account currency differs", domain.ErrInvalidArgument)
+		}
+		balances, err := tx.LockBalances(ctx, []uuid.UUID{account})
+		if err != nil {
+			return err
+		}
+		// A concurrent call with the same key may have committed while we
+		// waited for the lock; it already took its share of the balance, so
+		// computing against what is left would answer something else.
+		if existing, fp, err = tx.HoldByKey(ctx, key); err != nil {
+			return err
+		} else if existing != nil {
+			if !bytes.Equal(fp, h.Fingerprint()) {
+				return fmt.Errorf("%w: %q", domain.ErrIdempotencyConflict, key)
+			}
+			result = *existing
+			return nil
+		}
+		if err := h.ReserveUpTo(accounts[account], balances[account]); err != nil {
+			return err
+		}
+		claimed, fp, err := tx.ClaimHold(ctx, h)
+		if err != nil {
+			return err
+		}
+		if claimed != nil { // lost a race on the same key: the other one wins
+			if !bytes.Equal(fp, h.Fingerprint()) {
+				return fmt.Errorf("%w: %q", domain.ErrIdempotencyConflict, key)
+			}
+			result = *claimed
+			return nil
+		}
+		if err := tx.SaveBalances(ctx, balances); err != nil {
+			return err
+		}
+		h.CreatedAt = time.Now().UTC()
+		result = h
+		return s.publish(ctx, tx, "ledger.hold.created", h.ID.String(), holdPayload(h))
+	})
+	return result, err
+}
+
 // Capture posts a hold (fully, or partially when amount is set). Capturing an
 // already captured hold returns it unchanged, so retries are safe.
 func (s *Service) Capture(ctx context.Context, holdID uuid.UUID, amount *money.Money) (domain.Hold, domain.Entry, error) {

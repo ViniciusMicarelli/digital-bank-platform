@@ -48,6 +48,8 @@ type Step struct {
 type Ledger interface {
 	Transfer(ctx context.Context, key string, from, to uuid.UUID, amount money.Money, description string, metadata map[string]string) (entryID uuid.UUID, err error)
 	Hold(ctx context.Context, key string, from, to uuid.UUID, amount money.Money, description string) (holdID uuid.UUID, err error)
+	// HoldUpTo holds what is available, at most amount, and returns it.
+	HoldUpTo(ctx context.Context, key string, from, to uuid.UUID, amount money.Money, description string) (holdID uuid.UUID, held money.Money, err error)
 	// Capture posts the hold; amount (optional) captures less than was held.
 	Capture(ctx context.Context, holdID uuid.UUID, amount *money.Money) (entryID uuid.UUID, err error)
 	Release(ctx context.Context, holdID uuid.UUID) error

@@ -117,6 +117,14 @@ func sides(t transactionEvent) []item {
 		}
 	case "PIX_OUT":
 		return []item{{account: t.FromAccountID, direction: "DEBIT", counterpartyName: name}}
+	case "PIX_MED_BLOCK":
+		// Completed only when a contestation was accepted: the blocked money
+		// goes back to the payer. (While it is blocked, or if it is released,
+		// the transaction never completes and nothing shows.)
+		return []item{
+			{account: t.FromAccountID, counterpartyAccount: t.ToAccountID, direction: "DEBIT", counterpartyName: name},
+			{account: t.ToAccountID, counterpartyAccount: t.FromAccountID, direction: "CREDIT"},
+		}
 	case "PIX_IN", "CARD_REFUND", "SAVINGS_WITHDRAWAL", "MANUAL_CREDIT":
 		return []item{{account: t.ToAccountID, direction: "CREDIT", counterpartyName: name}}
 	case "SAVINGS_DEPOSIT":
@@ -137,7 +145,7 @@ func (p *Projector) transaction(ctx context.Context, ev outbox.Event) error {
 	}
 	typ := t.Type
 	switch {
-	case t.Metadata["refund_of"] != "":
+	case t.Metadata["refund_of"] != "", t.Type == "PIX_MED_BLOCK":
 		typ = "PIX_REFUND"
 	case t.Type == "INTERNAL_TRANSFER" && t.Metadata["end_to_end_id"] != "":
 		typ = "PIX" // same-bank Pix

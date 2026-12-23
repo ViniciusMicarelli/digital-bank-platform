@@ -391,6 +391,26 @@ func toStatus(err error) error {
 		return grpcserver.Error(codes.FailedPrecondition, "NOT_REFUNDABLE", err.Error())
 	case errors.Is(err, domain.ErrRefundTooLarge):
 		return grpcserver.Error(codes.FailedPrecondition, "REFUND_TOO_LARGE", err.Error())
+	case errors.Is(err, domain.ErrNotContestable):
+		return grpcserver.Error(codes.FailedPrecondition, "NOT_CONTESTABLE", err.Error())
+	case errors.Is(err, domain.ErrContestationWindow):
+		return grpcserver.Error(codes.FailedPrecondition, "CONTESTATION_WINDOW_CLOSED", err.Error())
+	case errors.Is(err, domain.ErrContestationActive):
+		return grpcserver.Error(codes.AlreadyExists, "CONTESTATION_ALREADY_ACTIVE", err.Error())
+	case errors.Is(err, domain.ErrContestationLimit):
+		return grpcserver.Error(codes.ResourceExhausted, "CONTESTATION_LIMIT_REACHED", err.Error())
+	case errors.Is(err, domain.ErrContestationDecided):
+		return grpcserver.Error(codes.FailedPrecondition, "CONTESTATION_DECIDED", err.Error())
+	case errors.Is(err, domain.ErrContestationExpired):
+		return grpcserver.Error(codes.FailedPrecondition, "CONTESTATION_EXPIRED", err.Error())
+	case errors.Is(err, domain.ErrContestationState):
+		return grpcserver.Error(codes.FailedPrecondition, "CONTESTATION_NOT_PENDING", err.Error())
+	case errors.Is(err, domain.ErrContestationRejected):
+		return grpcserver.Error(codes.FailedPrecondition, "CONTESTATION_REJECTED", err.Error())
+	case errors.Is(err, domain.ErrApprovalRequired):
+		return grpcserver.Error(codes.PermissionDenied, "APPROVAL_REQUIRED", err.Error())
+	case errors.Is(err, domain.ErrSameAnalyst):
+		return grpcserver.Error(codes.FailedPrecondition, "SECOND_ANALYST_REQUIRED", err.Error())
 	case errors.Is(err, domain.ErrMandateNotActive):
 		return grpcserver.Error(codes.FailedPrecondition, "MANDATE_NOT_ACTIVE", err.Error())
 	case errors.Is(err, domain.ErrChargeNotAllowed):

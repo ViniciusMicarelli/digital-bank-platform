@@ -2,7 +2,7 @@
 
 ## Responsibility
 
-Makes what bank staff do **accountable**: a tamper-evident audit trail of every back-office action and **four-eyes approvals**, where a sensitive action requested by one analyst only runs once a different analyst approves it. Only the api-gateway calls it; it calls account-service, credit-service and transaction-service to carry out approved actions.
+Makes what bank staff do **accountable**: a tamper-evident audit trail of every back-office action and **four-eyes approvals**, where a sensitive action requested by one analyst only runs once a different analyst approves it. The api-gateway calls it, and pix-service calls `ListApprovals` (filtered by kind and target on the server) to confirm a Pix contestation approval before applying a decision above the four-eyes amount; it calls account-service, credit-service and transaction-service to carry out approved actions.
 
 ## Capabilities
 
@@ -17,6 +17,7 @@ Makes what bank staff do **accountable**: a tamper-evident audit trail of every 
 | Every approval step (requested, approved / rejected, executed / failed, expired) is written to the trail in the same transaction | ✅ |
 | Four-eyes on credit limits above R$ 10.000,00 (`LIMIT_INCREASE`, params `account_id` and `granted_minor`): the first analyst's approval opens the request, the second one's runs `DecideLimitRequest` in credit-service with both names (idempotent: a request already granted with this approval counts as done); credit-service refuses such a grant without a different second approver (`FOUR_EYES_REQUIRED`), and its automatic analysis never grants above that line | ✅ |
 | Four-eyes manual credits (`MANUAL_CREDIT`, up to R$ 50.000,00, reason shown to the customer): approving posts a `MANUAL_CREDIT` from the ledger's `manual-adjustments` account (0008), idempotent on the approval; the customer sees it in the statement and is notified | ✅ |
+| Four-eyes Pix contestations (`PIX_CONTESTATION`, `ACCEPT` or `REJECT`, above R$ 10.000,00): approving runs the decision in pix-service, the requester recorded as first analyst and the approver as the second | ✅ |
 | Audit export to WORM storage | planned |
 
 ## Approval States
@@ -54,3 +55,13 @@ The gateway writes an event **before** each staff action and refuses the action 
 | `DATABASE_URL` | `postgres://bank:bank@localhost:54329/backoffice` |
 | `ACCOUNT_ADDR` | `127.0.0.1:9002` |
 | `RECOVERY_INTERVAL` | `30s` |
+
+## Caller limits
+
+`ALLOWED_CALLERS` only lets a workload connect; `CallerPolicy` (grpcapi/callers.go) then decides, per method, what it may do. It is an allowlist for every caller: a workload or a method that is not listed is `PERMISSION_DENIED` / `CALLER_NOT_ALLOWED`, including methods added later until someone lists them. Without a verified identity (mTLS off, local development) the call passes, as in `mtls.Authorize`.
+
+| Caller | May call | Why |
+| --- | --- | --- |
+| api-gateway | RecordAudit, ListAudit, VerifyAudit, RequestApproval, ListApprovals, DecideApproval | The staff console; the only place an analyst is authenticated. |
+| pix-service | ListApprovals | Confirms a four-eyes approval. It cannot decide approvals, so a compromised pix-service cannot forge the second analyst of any approval (manual credits included). |
+| anyone else (dev-client, other services) | nothing | The e2e suite uses the back office over HTTP through the gateway, not over gRPC. |

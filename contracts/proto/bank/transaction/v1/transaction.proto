@@ -52,6 +52,9 @@ enum TransactionType {
   // A credit by the back office (manual-adjustments -> customer), approved
   // by two analysts (one step, no limits).
   TRANSACTION_TYPE_MANUAL_CREDIT = 14;
+  // Precautionary block of a contested Pix (simulated MED): holds what the
+  // receiver has available, up to the Pix amount (two-phase, only pix-service).
+  TRANSACTION_TYPE_PIX_MED_BLOCK = 15;
 }
 
 enum TransactionStatus {

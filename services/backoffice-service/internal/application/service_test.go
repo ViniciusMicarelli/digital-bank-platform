@@ -195,7 +195,37 @@ func TestRecoveryAndExpiry(t *testing.T) {
 	if _, err := e.svc.Request(e.ctx, domain.KindUnblockAccount, "acc-2", "pedido", "a1", nil); err != nil {
 		t.Fatal(err)
 	}
-	if list, _ := e.svc.Approvals(e.ctx, domain.StatusPending, 10); len(list) != 1 {
+	if list, _ := e.svc.Approvals(e.ctx, ports.ApprovalFilter{Status: domain.StatusPending}, 10); len(list) != 1 {
 		t.Fatalf("pending = %+v", list)
+	}
+}
+
+// Listing filters on the server, so a caller asking about one target never has
+// to page through the rest.
+func TestApprovalsAreFilteredByKindAndTarget(t *testing.T) {
+	e := setup(t)
+	for _, target := range []string{"acc-1", "acc-2"} {
+		if _, err := e.svc.Request(e.ctx, domain.KindUnblockAccount, target, "pedido", "a1", nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	count := func(f ports.ApprovalFilter) int {
+		list, err := e.svc.Approvals(e.ctx, f, 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(list)
+	}
+	if n := count(ports.ApprovalFilter{}); n != 2 {
+		t.Fatalf("all = %d", n)
+	}
+	if n := count(ports.ApprovalFilter{TargetID: "acc-2"}); n != 1 {
+		t.Fatalf("one target = %d", n)
+	}
+	if n := count(ports.ApprovalFilter{Kind: domain.KindUnblockAccount, TargetID: "acc-1", Status: domain.StatusPending}); n != 1 {
+		t.Fatalf("kind+target+status = %d", n)
+	}
+	if n := count(ports.ApprovalFilter{Kind: domain.KindPixContestation}); n != 0 {
+		t.Fatalf("other kind = %d", n)
 	}
 }

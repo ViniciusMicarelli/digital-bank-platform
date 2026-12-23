@@ -14,6 +14,7 @@ import (
 	accountv1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/account/v1"
 	commonv1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/common/v1"
 	creditv1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/credit/v1"
+	pixv1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/pix/v1"
 	txv1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/transaction/v1"
 	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/grpcserver"
 	"github.com/ViniciusMicarelli/digital-bank-platform/services/backoffice-service/internal/domain"
@@ -24,10 +25,11 @@ type Executor struct {
 	c      accountv1.AccountServiceClient
 	credit creditv1.CreditServiceClient
 	txs    txv1.TransactionServiceClient
+	pix    pixv1.PixServiceClient
 }
 
-func New(c accountv1.AccountServiceClient, credit creditv1.CreditServiceClient, txs txv1.TransactionServiceClient) *Executor {
-	return &Executor{c: c, credit: credit, txs: txs}
+func New(c accountv1.AccountServiceClient, credit creditv1.CreditServiceClient, txs txv1.TransactionServiceClient, pix pixv1.PixServiceClient) *Executor {
+	return &Executor{c: c, credit: credit, txs: txs, pix: pix}
 }
 
 // ManualAdjustmentsAccountID is the ledger's internal account that pays
@@ -57,6 +59,8 @@ func (e *Executor) Execute(ctx context.Context, a domain.Approval) error {
 		return e.grantLimit(ctx, a)
 	case domain.KindManualCredit:
 		return e.manualCredit(ctx, a)
+	case domain.KindPixContestation:
+		return e.decideContestation(ctx, a)
 	}
 	return domain.Refuse("UNKNOWN_ACTION", string(a.Kind))
 }
@@ -84,6 +88,20 @@ func (e *Executor) manualCredit(ctx context.Context, a domain.Approval) error {
 		return domain.Refuse(t.GetFailureReason(), "the credit was refused")
 	}
 	return fmt.Errorf("manual credit %s still running", a.ID)
+}
+
+// decideContestation records the decision in pix-service with both analysts.
+// It is idempotent there (the same decision twice moves the money once), so a
+// retry after a crash is safe. A contestation whose deadline has passed is
+// released by pix-service and fails the approval.
+func (e *Executor) decideContestation(ctx context.Context, a domain.Approval) error {
+	decision := pixv1.ContestationDecision_CONTESTATION_DECISION_REJECT
+	if a.Params["decision"] == "ACCEPT" {
+		decision = pixv1.ContestationDecision_CONTESTATION_DECISION_ACCEPT
+	}
+	_, err := e.pix.DecideContestation(ctx, &pixv1.DecideContestationRequest{Id: a.TargetID, Decision: decision,
+		Reason: a.Reason, DecidedBy: a.RequestedBy, ApprovedBy: a.DecidedBy})
+	return permanent(err)
 }
 
 // grantLimit decides the limit request in credit-service with both

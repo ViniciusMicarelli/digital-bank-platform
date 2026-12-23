@@ -163,6 +163,10 @@ message HoldRequest {
   // Positive amount to reserve.
   bank.common.v1.Money amount = 4;
   string description = 5;
+  // Reserve at most `amount`: what the account has available when that is
+  // less (never into overdraft). Fails with NOTHING_TO_HOLD when nothing is
+  // available. The returned hold carries the amount actually reserved.
+  bool up_to = 6;
 }
 
 message HoldResponse {

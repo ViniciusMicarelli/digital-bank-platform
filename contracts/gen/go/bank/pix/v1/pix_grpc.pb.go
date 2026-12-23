@@ -19,32 +19,37 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	PixService_RegisterKey_FullMethodName         = "/bank.pix.v1.PixService/RegisterKey"
-	PixService_DeleteKey_FullMethodName           = "/bank.pix.v1.PixService/DeleteKey"
-	PixService_ListKeys_FullMethodName            = "/bank.pix.v1.PixService/ListKeys"
-	PixService_ListContacts_FullMethodName        = "/bank.pix.v1.PixService/ListContacts"
-	PixService_SaveFavorite_FullMethodName        = "/bank.pix.v1.PixService/SaveFavorite"
-	PixService_RemoveFavorite_FullMethodName      = "/bank.pix.v1.PixService/RemoveFavorite"
-	PixService_LookupKey_FullMethodName           = "/bank.pix.v1.PixService/LookupKey"
-	PixService_CreateTransfer_FullMethodName      = "/bank.pix.v1.PixService/CreateTransfer"
-	PixService_GetTransfer_FullMethodName         = "/bank.pix.v1.PixService/GetTransfer"
-	PixService_ListTransfers_FullMethodName       = "/bank.pix.v1.PixService/ListTransfers"
-	PixService_SimulateIncoming_FullMethodName    = "/bank.pix.v1.PixService/SimulateIncoming"
-	PixService_CreateQrCode_FullMethodName        = "/bank.pix.v1.PixService/CreateQrCode"
-	PixService_DecodeQrCode_FullMethodName        = "/bank.pix.v1.PixService/DecodeQrCode"
-	PixService_PayQrCode_FullMethodName           = "/bank.pix.v1.PixService/PayQrCode"
-	PixService_RefundTransfer_FullMethodName      = "/bank.pix.v1.PixService/RefundTransfer"
-	PixService_GetDynamicQrPayload_FullMethodName = "/bank.pix.v1.PixService/GetDynamicQrPayload"
-	PixService_GetQrJwks_FullMethodName           = "/bank.pix.v1.PixService/GetQrJwks"
-	PixService_CreateSchedule_FullMethodName      = "/bank.pix.v1.PixService/CreateSchedule"
-	PixService_ListSchedules_FullMethodName       = "/bank.pix.v1.PixService/ListSchedules"
-	PixService_CancelSchedule_FullMethodName      = "/bank.pix.v1.PixService/CancelSchedule"
-	PixService_RunDueSchedules_FullMethodName     = "/bank.pix.v1.PixService/RunDueSchedules"
-	PixService_RequestMandate_FullMethodName      = "/bank.pix.v1.PixService/RequestMandate"
-	PixService_DecideMandate_FullMethodName       = "/bank.pix.v1.PixService/DecideMandate"
-	PixService_RevokeMandate_FullMethodName       = "/bank.pix.v1.PixService/RevokeMandate"
-	PixService_ListMandates_FullMethodName        = "/bank.pix.v1.PixService/ListMandates"
-	PixService_ChargeMandate_FullMethodName       = "/bank.pix.v1.PixService/ChargeMandate"
+	PixService_RegisterKey_FullMethodName           = "/bank.pix.v1.PixService/RegisterKey"
+	PixService_DeleteKey_FullMethodName             = "/bank.pix.v1.PixService/DeleteKey"
+	PixService_ListKeys_FullMethodName              = "/bank.pix.v1.PixService/ListKeys"
+	PixService_ListContacts_FullMethodName          = "/bank.pix.v1.PixService/ListContacts"
+	PixService_SaveFavorite_FullMethodName          = "/bank.pix.v1.PixService/SaveFavorite"
+	PixService_RemoveFavorite_FullMethodName        = "/bank.pix.v1.PixService/RemoveFavorite"
+	PixService_LookupKey_FullMethodName             = "/bank.pix.v1.PixService/LookupKey"
+	PixService_CreateTransfer_FullMethodName        = "/bank.pix.v1.PixService/CreateTransfer"
+	PixService_GetTransfer_FullMethodName           = "/bank.pix.v1.PixService/GetTransfer"
+	PixService_ListTransfers_FullMethodName         = "/bank.pix.v1.PixService/ListTransfers"
+	PixService_SimulateIncoming_FullMethodName      = "/bank.pix.v1.PixService/SimulateIncoming"
+	PixService_CreateQrCode_FullMethodName          = "/bank.pix.v1.PixService/CreateQrCode"
+	PixService_DecodeQrCode_FullMethodName          = "/bank.pix.v1.PixService/DecodeQrCode"
+	PixService_PayQrCode_FullMethodName             = "/bank.pix.v1.PixService/PayQrCode"
+	PixService_RefundTransfer_FullMethodName        = "/bank.pix.v1.PixService/RefundTransfer"
+	PixService_GetDynamicQrPayload_FullMethodName   = "/bank.pix.v1.PixService/GetDynamicQrPayload"
+	PixService_GetQrJwks_FullMethodName             = "/bank.pix.v1.PixService/GetQrJwks"
+	PixService_CreateSchedule_FullMethodName        = "/bank.pix.v1.PixService/CreateSchedule"
+	PixService_ListSchedules_FullMethodName         = "/bank.pix.v1.PixService/ListSchedules"
+	PixService_CancelSchedule_FullMethodName        = "/bank.pix.v1.PixService/CancelSchedule"
+	PixService_RunDueSchedules_FullMethodName       = "/bank.pix.v1.PixService/RunDueSchedules"
+	PixService_RequestMandate_FullMethodName        = "/bank.pix.v1.PixService/RequestMandate"
+	PixService_DecideMandate_FullMethodName         = "/bank.pix.v1.PixService/DecideMandate"
+	PixService_RevokeMandate_FullMethodName         = "/bank.pix.v1.PixService/RevokeMandate"
+	PixService_ListMandates_FullMethodName          = "/bank.pix.v1.PixService/ListMandates"
+	PixService_ChargeMandate_FullMethodName         = "/bank.pix.v1.PixService/ChargeMandate"
+	PixService_OpenContestation_FullMethodName      = "/bank.pix.v1.PixService/OpenContestation"
+	PixService_GetContestation_FullMethodName       = "/bank.pix.v1.PixService/GetContestation"
+	PixService_ListContestations_FullMethodName     = "/bank.pix.v1.PixService/ListContestations"
+	PixService_ListContestationQueue_FullMethodName = "/bank.pix.v1.PixService/ListContestationQueue"
+	PixService_DecideContestation_FullMethodName    = "/bank.pix.v1.PixService/DecideContestation"
 )
 
 // PixServiceClient is the client API for PixService service.
@@ -97,6 +102,15 @@ type PixServiceClient interface {
 	RevokeMandate(ctx context.Context, in *RevokeMandateRequest, opts ...grpc.CallOption) (*RevokeMandateResponse, error)
 	ListMandates(ctx context.Context, in *ListMandatesRequest, opts ...grpc.CallOption) (*ListMandatesResponse, error)
 	ChargeMandate(ctx context.Context, in *ChargeMandateRequest, opts ...grpc.CallOption) (*ChargeMandateResponse, error)
+	// Phase 46: contestation of a Pix sent (simulated MED, not the BCB's rules).
+	OpenContestation(ctx context.Context, in *OpenContestationRequest, opts ...grpc.CallOption) (*OpenContestationResponse, error)
+	GetContestation(ctx context.Context, in *GetContestationRequest, opts ...grpc.CallOption) (*GetContestationResponse, error)
+	// The payer's contestations, or (as_receiver) those that blocked the account's money.
+	ListContestations(ctx context.Context, in *ListContestationsRequest, opts ...grpc.CallOption) (*ListContestationsResponse, error)
+	// The analysts' queue. Back-office only.
+	ListContestationQueue(ctx context.Context, in *ListContestationQueueRequest, opts ...grpc.CallOption) (*ListContestationQueueResponse, error)
+	// Back-office only: the gateway checks the second analyst above the threshold.
+	DecideContestation(ctx context.Context, in *DecideContestationRequest, opts ...grpc.CallOption) (*DecideContestationResponse, error)
 }
 
 type pixServiceClient struct {
@@ -367,6 +381,56 @@ func (c *pixServiceClient) ChargeMandate(ctx context.Context, in *ChargeMandateR
 	return out, nil
 }
 
+func (c *pixServiceClient) OpenContestation(ctx context.Context, in *OpenContestationRequest, opts ...grpc.CallOption) (*OpenContestationResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(OpenContestationResponse)
+	err := c.cc.Invoke(ctx, PixService_OpenContestation_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *pixServiceClient) GetContestation(ctx context.Context, in *GetContestationRequest, opts ...grpc.CallOption) (*GetContestationResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetContestationResponse)
+	err := c.cc.Invoke(ctx, PixService_GetContestation_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *pixServiceClient) ListContestations(ctx context.Context, in *ListContestationsRequest, opts ...grpc.CallOption) (*ListContestationsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListContestationsResponse)
+	err := c.cc.Invoke(ctx, PixService_ListContestations_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *pixServiceClient) ListContestationQueue(ctx context.Context, in *ListContestationQueueRequest, opts ...grpc.CallOption) (*ListContestationQueueResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListContestationQueueResponse)
+	err := c.cc.Invoke(ctx, PixService_ListContestationQueue_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *pixServiceClient) DecideContestation(ctx context.Context, in *DecideContestationRequest, opts ...grpc.CallOption) (*DecideContestationResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DecideContestationResponse)
+	err := c.cc.Invoke(ctx, PixService_DecideContestation_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // PixServiceServer is the server API for PixService service.
 // All implementations must embed UnimplementedPixServiceServer
 // for forward compatibility.
@@ -417,6 +481,15 @@ type PixServiceServer interface {
 	RevokeMandate(context.Context, *RevokeMandateRequest) (*RevokeMandateResponse, error)
 	ListMandates(context.Context, *ListMandatesRequest) (*ListMandatesResponse, error)
 	ChargeMandate(context.Context, *ChargeMandateRequest) (*ChargeMandateResponse, error)
+	// Phase 46: contestation of a Pix sent (simulated MED, not the BCB's rules).
+	OpenContestation(context.Context, *OpenContestationRequest) (*OpenContestationResponse, error)
+	GetContestation(context.Context, *GetContestationRequest) (*GetContestationResponse, error)
+	// The payer's contestations, or (as_receiver) those that blocked the account's money.
+	ListContestations(context.Context, *ListContestationsRequest) (*ListContestationsResponse, error)
+	// The analysts' queue. Back-office only.
+	ListContestationQueue(context.Context, *ListContestationQueueRequest) (*ListContestationQueueResponse, error)
+	// Back-office only: the gateway checks the second analyst above the threshold.
+	DecideContestation(context.Context, *DecideContestationRequest) (*DecideContestationResponse, error)
 	mustEmbedUnimplementedPixServiceServer()
 }
 
@@ -504,6 +577,21 @@ func (UnimplementedPixServiceServer) ListMandates(context.Context, *ListMandates
 }
 func (UnimplementedPixServiceServer) ChargeMandate(context.Context, *ChargeMandateRequest) (*ChargeMandateResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ChargeMandate not implemented")
+}
+func (UnimplementedPixServiceServer) OpenContestation(context.Context, *OpenContestationRequest) (*OpenContestationResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method OpenContestation not implemented")
+}
+func (UnimplementedPixServiceServer) GetContestation(context.Context, *GetContestationRequest) (*GetContestationResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetContestation not implemented")
+}
+func (UnimplementedPixServiceServer) ListContestations(context.Context, *ListContestationsRequest) (*ListContestationsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListContestations not implemented")
+}
+func (UnimplementedPixServiceServer) ListContestationQueue(context.Context, *ListContestationQueueRequest) (*ListContestationQueueResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListContestationQueue not implemented")
+}
+func (UnimplementedPixServiceServer) DecideContestation(context.Context, *DecideContestationRequest) (*DecideContestationResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DecideContestation not implemented")
 }
 func (UnimplementedPixServiceServer) mustEmbedUnimplementedPixServiceServer() {}
 func (UnimplementedPixServiceServer) testEmbeddedByValue()                    {}
@@ -994,6 +1082,96 @@ func _PixService_ChargeMandate_Handler(srv interface{}, ctx context.Context, dec
 	return interceptor(ctx, in, info, handler)
 }
 
+func _PixService_OpenContestation_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(OpenContestationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PixServiceServer).OpenContestation(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PixService_OpenContestation_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PixServiceServer).OpenContestation(ctx, req.(*OpenContestationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PixService_GetContestation_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetContestationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PixServiceServer).GetContestation(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PixService_GetContestation_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PixServiceServer).GetContestation(ctx, req.(*GetContestationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PixService_ListContestations_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListContestationsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PixServiceServer).ListContestations(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PixService_ListContestations_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PixServiceServer).ListContestations(ctx, req.(*ListContestationsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PixService_ListContestationQueue_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListContestationQueueRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PixServiceServer).ListContestationQueue(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PixService_ListContestationQueue_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PixServiceServer).ListContestationQueue(ctx, req.(*ListContestationQueueRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PixService_DecideContestation_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DecideContestationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PixServiceServer).DecideContestation(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PixService_DecideContestation_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PixServiceServer).DecideContestation(ctx, req.(*DecideContestationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // PixService_ServiceDesc is the grpc.ServiceDesc for PixService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1104,6 +1282,26 @@ var PixService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ChargeMandate",
 			Handler:    _PixService_ChargeMandate_Handler,
+		},
+		{
+			MethodName: "OpenContestation",
+			Handler:    _PixService_OpenContestation_Handler,
+		},
+		{
+			MethodName: "GetContestation",
+			Handler:    _PixService_GetContestation_Handler,
+		},
+		{
+			MethodName: "ListContestations",
+			Handler:    _PixService_ListContestations_Handler,
+		},
+		{
+			MethodName: "ListContestationQueue",
+			Handler:    _PixService_ListContestationQueue_Handler,
+		},
+		{
+			MethodName: "DecideContestation",
+			Handler:    _PixService_DecideContestation_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

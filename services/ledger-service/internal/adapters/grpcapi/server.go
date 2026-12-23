@@ -117,7 +117,11 @@ func (s *Server) Hold(ctx context.Context, req *ledgerv1.HoldRequest) (*ledgerv1
 	if err != nil {
 		return nil, err
 	}
-	h, err := s.app.Hold(ctx, req.GetIdempotencyKey(), account, counter, amount, req.GetDescription())
+	hold := s.app.Hold
+	if req.GetUpTo() {
+		hold = s.app.HoldUpTo
+	}
+	h, err := hold(ctx, req.GetIdempotencyKey(), account, counter, amount, req.GetDescription())
 	if err != nil {
 		return nil, toStatus(err)
 	}
@@ -304,6 +308,7 @@ const (
 	ReasonIdempotencyConflict = "IDEMPOTENCY_CONFLICT"
 	ReasonAlreadyReversed     = "ALREADY_REVERSED"
 	ReasonHoldNotActive       = "HOLD_NOT_ACTIVE"
+	ReasonNothingToHold       = "NOTHING_TO_HOLD"
 	ReasonAccountConflict     = "ACCOUNT_CONFLICT"
 )
 
@@ -315,6 +320,8 @@ func toStatus(err error) error {
 		return grpcserver.Error(codes.NotFound, "NOT_FOUND", err.Error())
 	case errors.Is(err, domain.ErrInsufficientFunds):
 		return grpcserver.Error(codes.FailedPrecondition, ReasonInsufficientFunds, err.Error())
+	case errors.Is(err, domain.ErrNothingToHold):
+		return grpcserver.Error(codes.FailedPrecondition, ReasonNothingToHold, err.Error())
 	case errors.Is(err, domain.ErrHoldNotActive):
 		return grpcserver.Error(codes.FailedPrecondition, ReasonHoldNotActive, err.Error())
 	case errors.Is(err, domain.ErrAlreadyReversed):

@@ -1134,8 +1134,12 @@ type HoldRequest struct {
 	// Account credited on capture.
 	CounterAccountId string `protobuf:"bytes,3,opt,name=counter_account_id,json=counterAccountId,proto3" json:"counter_account_id,omitempty"`
 	// Positive amount to reserve.
-	Amount        *v1.Money `protobuf:"bytes,4,opt,name=amount,proto3" json:"amount,omitempty"`
-	Description   string    `protobuf:"bytes,5,opt,name=description,proto3" json:"description,omitempty"`
+	Amount      *v1.Money `protobuf:"bytes,4,opt,name=amount,proto3" json:"amount,omitempty"`
+	Description string    `protobuf:"bytes,5,opt,name=description,proto3" json:"description,omitempty"`
+	// Reserve at most `amount`: what the account has available when that is
+	// less (never into overdraft). Fails with NOTHING_TO_HOLD when nothing is
+	// available. The returned hold carries the amount actually reserved.
+	UpTo          bool `protobuf:"varint,6,opt,name=up_to,json=upTo,proto3" json:"up_to,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1203,6 +1207,13 @@ func (x *HoldRequest) GetDescription() string {
 		return x.Description
 	}
 	return ""
+}
+
+func (x *HoldRequest) GetUpTo() bool {
+	if x != nil {
+		return x.UpTo
+	}
+	return false
 }
 
 type HoldResponse struct {
@@ -1824,14 +1835,15 @@ const file_bank_ledger_v1_ledger_proto_rawDesc = "" +
 	"\bentry_id\x18\x02 \x01(\tR\aentryId\x12 \n" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\"J\n" +
 	"\x14ReverseEntryResponse\x122\n" +
-	"\x05entry\x18\x01 \x01(\v2\x1c.bank.ledger.v1.JournalEntryR\x05entry\"\xd4\x01\n" +
+	"\x05entry\x18\x01 \x01(\v2\x1c.bank.ledger.v1.JournalEntryR\x05entry\"\xe9\x01\n" +
 	"\vHoldRequest\x12'\n" +
 	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x02 \x01(\tR\taccountId\x12,\n" +
 	"\x12counter_account_id\x18\x03 \x01(\tR\x10counterAccountId\x12-\n" +
 	"\x06amount\x18\x04 \x01(\v2\x15.bank.common.v1.MoneyR\x06amount\x12 \n" +
-	"\vdescription\x18\x05 \x01(\tR\vdescription\"<\n" +
+	"\vdescription\x18\x05 \x01(\tR\vdescription\x12\x13\n" +
+	"\x05up_to\x18\x06 \x01(\bR\x04upTo\"<\n" +
 	"\fHoldResponse\x12,\n" +
 	"\x04hold\x18\x01 \x01(\v2\x18.bank.ledger.v1.HoldInfoR\x04hold\"X\n" +
 	"\x0eCaptureRequest\x12\x17\n" +

@@ -19,9 +19,21 @@ import (
 	"github.com/ViniciusMicarelli/digital-bank-platform/services/transaction-service/internal/domain"
 )
 
+// saga is what the API needs from the orchestrator (*application.Service).
+type saga interface {
+	Post(ctx context.Context, key string, typ domain.Type, from, to uuid.UUID, amount money.Money, description string, metadata map[string]string) (domain.Transaction, error)
+	ReserveOutgoing(ctx context.Context, key string, typ domain.Type, from, to uuid.UUID, amount money.Money, description string, metadata map[string]string) (domain.Transaction, error)
+	CreditIncoming(ctx context.Context, key string, typ domain.Type, from, to uuid.UUID, amount money.Money, description string, metadata map[string]string) (domain.Transaction, error)
+	Complete(ctx context.Context, id uuid.UUID, amount *money.Money) (domain.Transaction, error)
+	Compensate(ctx context.Context, id uuid.UUID, reason string) (domain.Transaction, error)
+	Get(ctx context.Context, id uuid.UUID) (domain.Transaction, error)
+}
+
+var _ saga = (*application.Service)(nil)
+
 type Server struct {
 	txv1.UnimplementedTransactionServiceServer
-	app *application.Service
+	app saga
 }
 
 func NewServer(app *application.Service) *Server { return &Server{app: app} }
@@ -32,9 +44,13 @@ func NewServer(app *application.Service) *Server { return &Server{app: app} }
 var fundedByTheBank = map[domain.Type]string{
 	domain.TypeSavingsYield: "savings-service",
 	domain.TypeManualCredit: "backoffice-service",
+	domain.TypePixMedBlock:  "pix-service",
 }
 
-// callerMayPost refuses a bank-funded type from any other workload. Without
+// callerMayPost refuses a bank-funded type from any other workload. It guards
+// every call that creates or settles one: whoever may capture or release a
+// hold decides where its money goes (a PIX_MED_BLOCK is the pix-service's
+// decision, not any caller's). Without
 // mTLS (local runs, tests) there is no identity to check; with it, the
 // interceptor already required one.
 func callerMayPost(ctx context.Context, typ domain.Type) error {
@@ -46,6 +62,16 @@ func callerMayPost(ctx context.Context, typ domain.Type) error {
 		return grpcserver.Error(codes.PermissionDenied, "CALLER_NOT_ALLOWED", id+" may not post "+string(typ))
 	}
 	return nil
+}
+
+// callerMayDecide applies callerMayPost to the type of a stored transaction:
+// capturing or releasing its hold is as restricted as creating it.
+func (s *Server) callerMayDecide(ctx context.Context, id uuid.UUID) error {
+	t, err := s.app.Get(ctx, id)
+	if err != nil {
+		return toStatus(err)
+	}
+	return callerMayPost(ctx, t.Type)
 }
 
 var types = map[txv1.TransactionType]domain.Type{
@@ -63,6 +89,7 @@ var types = map[txv1.TransactionType]domain.Type{
 	txv1.TransactionType_TRANSACTION_TYPE_SAVINGS_WITHDRAWAL:     domain.TypeSavingsWithdrawal,
 	txv1.TransactionType_TRANSACTION_TYPE_SAVINGS_YIELD:          domain.TypeSavingsYield,
 	txv1.TransactionType_TRANSACTION_TYPE_MANUAL_CREDIT:          domain.TypeManualCredit,
+	txv1.TransactionType_TRANSACTION_TYPE_PIX_MED_BLOCK:          domain.TypePixMedBlock,
 }
 
 func (s *Server) CreateTransfer(ctx context.Context, req *txv1.CreateTransferRequest) (*txv1.CreateTransferResponse, error) {
@@ -88,6 +115,9 @@ func (s *Server) ReserveOutgoing(ctx context.Context, req *txv1.ReserveOutgoingR
 	if err != nil {
 		return nil, err
 	}
+	if err := callerMayPost(ctx, types[req.GetType()]); err != nil {
+		return nil, err
+	}
 	t, err := s.app.ReserveOutgoing(ctx, req.GetIdempotencyKey(), types[req.GetType()], from, to, amount, req.GetDescription(), req.GetMetadata())
 	return respond(t, err, func(p *txv1.Transaction) *txv1.ReserveOutgoingResponse {
 		return &txv1.ReserveOutgoingResponse{Transaction: p}
@@ -107,6 +137,9 @@ func (s *Server) CompleteTransaction(ctx context.Context, req *txv1.CompleteTran
 		}
 		amount = &m
 	}
+	if err := s.callerMayDecide(ctx, id); err != nil {
+		return nil, err
+	}
 	t, err := s.app.Complete(ctx, id, amount)
 	return respond(t, err, func(p *txv1.Transaction) *txv1.CompleteTransactionResponse {
 		return &txv1.CompleteTransactionResponse{Transaction: p}
@@ -116,6 +149,9 @@ func (s *Server) CompleteTransaction(ctx context.Context, req *txv1.CompleteTran
 func (s *Server) CompensateTransaction(ctx context.Context, req *txv1.CompensateTransactionRequest) (*txv1.CompensateTransactionResponse, error) {
 	id, err := parseID(req.GetId())
 	if err != nil {
+		return nil, err
+	}
+	if err := s.callerMayDecide(ctx, id); err != nil {
 		return nil, err
 	}
 	t, err := s.app.Compensate(ctx, id, req.GetReason())

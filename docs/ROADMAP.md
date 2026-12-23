@@ -290,6 +290,12 @@ The source of truth for money ([ADR-0005](decisions/0005-double-entry-ledger.md)
 
 - Customers download everything the bank keeps about them (profile, accounts, Pix keys, cards with the last 4 digits only, savings, credit, statement, sessions) after confirming their password, on the web and on mobile; the page explains what is kept for the legal period.
 
+## Phase 46 — Pix contestation, simulated MED ✅
+
+- The payer contests a completed Pix (scam or account takeover) from the receipt, on the web and on mobile, and follows it on a tracking screen. The simulated SPI blocks on the receiver's account what is still there (up to the Pix amount, never a negative balance); the rest is marked non-recoverable. The receiver sees a notice of the blocked amount, without the payer's data or the reason.
+- A back-office queue lets an analyst accept (the blocked amount goes back to the payer through the usual refund flow, exactly once) or reject (the hold is released). Above R$ 10.000,00 a second, different analyst must approve (four-eyes, like phases 38 and 40); every decision is in the chained audit trail.
+- The deadlines (80 days to open, 7 days of analysis) and the monthly limit of contestations per customer are configurable and are a **simulation, not the official Central Bank rules**. An expired contestation releases its hold. No new service and no new custody account: the block reuses a ledger hold.
+
 ## Next
 
 - Store builds (EAS) with push notifications (APNs / FCM) for the notification-service.
