@@ -24,7 +24,7 @@
 | 409 | Same key, different request; or still processing | `IDEMPOTENCY_CONFLICT`, `IN_PROGRESS` |
 | 422 | Business refusal | `INSUFFICIENT_FUNDS`, `LIMIT_EXCEEDED`, `ACCOUNT_NOT_ACTIVE`, `RECEIVER_BANK_REJECTED`, `TOO_MANY_KEYS`, `QR_CODE_UNAVAILABLE`, `REFUND_TOO_LARGE`, `NOT_REFUNDABLE`, `CHARGE_NOT_ALLOWED`, `MANDATE_NOT_ACTIVE`, `CREDIT_LINE_EXISTS`, `PAYMENT_TOO_LARGE`, `INVOICE_NOT_PAYABLE`, `BOLETO_ALREADY_PAID`, `BOLETO_EXPIRED`, `DUPLICATE_PAYMENT`, `SETTLEMENT_REJECTED`, `SCHEDULE_AFTER_DUE_DATE`, `KYC_REQUIRED`, `DOCUMENT_MISMATCH`, `DOCUMENT_IN_USE`, `IDENTITY_LOCKED` |
 | 429 | Rate limited | `RATE_LIMITED` |
-| 503 | A dependency is down; retry with the same key | `RETRY_LATER` |
+| 503 | A dependency is down or answered with a transient error (for example a contested lock on the ledger while two decisions on one contestation race); retry with the same key | `RETRY_LATER` |
 
 - **Pagination**: `?limit=` and an opaque `?cursor=` (`next_cursor` in the response).
 - **CORS**: browsers on another origin (e.g. the mobile app's web build) must be listed in the gateway's `CORS_ALLOWED_ORIGINS`; the web app is same-origin and native apps do not need it.

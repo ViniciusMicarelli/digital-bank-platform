@@ -164,7 +164,7 @@ services:
       TLS_CA: /certs/ca.pem
       TLS_CERT: /certs/backoffice-service.pem
       TLS_KEY: /certs/backoffice-service-key.pem
-      ALLOWED_CALLERS: api-gateway,pix-service,dev-client
+      ALLOWED_CALLERS: api-gateway,pix-service
       DATABASE_URL: postgres://bank:bank@postgres:5432/backoffice?sslmode=disable
       OTEL_EXPORTER_OTLP_ENDPOINT: jaeger:4317
       GRPC_ADDR: ":9013"

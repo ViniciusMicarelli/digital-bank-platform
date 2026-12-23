@@ -48,7 +48,7 @@ Planned: staff from the bank's SSO (OIDC) with phishing-resistant MFA (WebAuthn)
 
 Unary and streaming RPCs go through the same check (`mtls.Authorize` / `mtls.AuthorizeStream`); only the health service is open to every workload.
 
-`dev-client` (the e2e tests, `grpcurl`) is added to every list in docker compose only. `make certs` creates the development CA once and then only issues certificates for new workloads (`go run ./packages/go-platform/cmd/devcerts -force` starts over); production would use SPIRE, cert-manager or a cloud CA with short-lived certificates.
+`dev-client` (the e2e tests, `grpcurl`) is added to the lists in docker compose only, except where a service limits callers per method (the back office does not list it at all: the e2e suite reaches it over HTTP). `make certs` creates the development CA once and then only issues certificates for new workloads (`go run ./packages/go-platform/cmd/devcerts -force` starts over); production would use SPIRE, cert-manager or a cloud CA with short-lived certificates.
 
 ---
 
