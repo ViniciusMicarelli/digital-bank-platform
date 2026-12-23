@@ -2,6 +2,12 @@
 import type { Party, PixTransfer } from '@bank/core'
 import { Reply, cents, dec, fail, money, positive, reject, type Ctx, type PixTransferRec, type Route } from './core'
 
+const contestationView = (x: NonNullable<import('./core').State['contestations']>[number]) => ({
+  id: x.id, end_to_end_id: x.id, status: 'BLOCKED', role: 'PAYER', transfer_id: x.transferId, amount: money(x.cents), blocked: money(x.cents),
+  unrecoverable: money(0), returned: money(0), reason: x.reason, description: x.description, created_at: x.at, updated_at: x.at,
+  analysis_deadline_at: new Date(Date.parse(x.at) + 7 * 86_400_000).toISOString(),
+})
+
 export const OWN_CPF = '52998224725'
 
 /** The other banks' customers a visitor can send to (the "DICT" of the demo). */
@@ -180,6 +186,24 @@ export const pixRoutes: Route[] = [
     c.notify('PIX', 'Pix devolvido', `Você devolveu ${dec(amount).replace('.', ',')} reais para ${t.name}.`)
     c.save()
     return { id: c.uid('ref'), amount: money(amount), status: 'COMPLETED' }
+  })],
+
+  // ---- contestation (simulated MED): the demo always finds the whole amount to block
+  ['POST', '/v1/accounts/:id/pix/transfers/:tid/contestations', (c, r) => c.once(r.headers['idempotency-key'], () => {
+    const t = c.s.transfers.find((x) => x.id === r.params.tid)
+    if (!t || t.direction !== 'outgoing' || t.status !== 'COMPLETED') return fail(422, 'NOT_CONTESTABLE')
+    c.s.contestations ??= []
+    if (c.s.contestations.some((x) => x.transferId === t.id)) return fail(409, 'CONTESTATION_ALREADY_ACTIVE')
+    const reason = String(r.body.reason ?? '')
+    if (reason !== 'SCAM' && reason !== 'ACCOUNT_TAKEOVER') return fail(400, 'INVALID_REASON')
+    const rec = { id: c.uid('med'), transferId: t.id, reason, description: String(r.body.description ?? '').slice(0, 500), cents: t.cents, at: new Date().toISOString() }
+    c.s.contestations.push(rec)
+    c.notify('PIX', 'Contestação aberta', `Bloqueamos ${dec(t.cents).replace('.', ',')} reais na conta de quem recebeu, enquanto o banco analisa.`)
+    c.save()
+    return contestationView(rec)
+  })],
+  ['GET', '/v1/accounts/:id/pix/contestations', (c, r) => ({
+    contestations: r.query.get('role') === 'receiver' ? [] : (c.s.contestations ?? []).map(contestationView),
   })],
 
   // ---- contacts

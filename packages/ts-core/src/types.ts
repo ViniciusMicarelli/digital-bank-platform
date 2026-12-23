@@ -70,6 +70,50 @@ export interface PixTransfer {
   refunded?: Money
 }
 
+/** A Pix contestation (simulated MED). The receiver's view has no reason, description or payer. */
+export type ContestationStatus = 'OPEN' | 'BLOCKED' | 'RETURNED' | 'REJECTED' | 'EXPIRED' | 'NOT_RECOVERABLE'
+export interface PixContestation {
+  id: string
+  end_to_end_id: string
+  status: ContestationStatus
+  role: 'PAYER' | 'RECEIVER'
+  blocked: Money
+  returned: Money
+  created_at: string
+  updated_at: string
+  analysis_deadline_at?: string
+  // payer only
+  transfer_id?: string
+  amount?: Money
+  unrecoverable?: Money
+  reason?: 'SCAM' | 'ACCOUNT_TAKEOVER'
+  description?: string
+  decision?: 'ACCEPT' | 'REJECT'
+  decision_reason?: string
+  // receiver only
+  released?: boolean
+  // analysts
+  payer_account_id?: string
+  receiver_account_id?: string
+  decided_by?: string
+  approved_by?: string
+  needs_second_analyst?: boolean
+}
+
+export const contestationReasons: Record<string, string> = {
+  SCAM: 'Caí em um golpe',
+  ACCOUNT_TAKEOVER: 'Minha conta foi invadida',
+}
+
+export const contestationStatusLabels: Record<ContestationStatus, string> = {
+  OPEN: 'Em abertura',
+  BLOCKED: 'Em análise',
+  RETURNED: 'Devolvido',
+  REJECTED: 'Recusada',
+  EXPIRED: 'Prazo encerrado',
+  NOT_RECOVERABLE: 'Sem saldo para bloquear',
+}
+
 export interface CardSecurityControls {
   frozen: boolean
   allow_online: boolean
