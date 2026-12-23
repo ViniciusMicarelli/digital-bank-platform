@@ -195,12 +195,12 @@ export const cardRoutes: Route[] = [
     if (typeof r.body.allow_online === 'boolean') k.controls.online = r.body.allow_online
     if (typeof r.body.allow_international === 'boolean') k.controls.international = r.body.allow_international
     if (typeof r.body.allow_contactless === 'boolean') k.controls.contactless = r.body.allow_contactless
-    if ('monthly_spend_limit_cents' in r.body) {
+    if ('monthly_spend_limit_cents' in r.body && r.body.monthly_spend_limit_cents !== null && r.body.monthly_spend_limit_cents !== undefined) {
       const cents = r.body.monthly_spend_limit_cents
-      if (cents === null) {
+      if (cents === 0) {
         k.monthlyLimitCents = null
       } else {
-        if (typeof cents !== 'number' || !Number.isInteger(cents) || cents <= 0) reject('Limite mensal inválido.')
+        if (typeof cents !== 'number' || !Number.isInteger(cents) || cents < 0) reject('Limite mensal inválido.')
         if (cents < monthUsed(c, k)) fail(422, 'LIMIT_BELOW_USED')
         k.monthlyLimitCents = cents
       }
@@ -211,7 +211,7 @@ export const cardRoutes: Route[] = [
       allow_online: k.controls.online,
       allow_international: k.controls.international,
       allow_contactless: k.controls.contactless,
-      monthly_spend_limit_cents: k.monthlyLimitCents,
+      monthly_spend_limit_cents: k.monthlyLimitCents ?? 0,
     }
   }],
   ['PUT', '/v1/accounts/:id/cards/:cid/monthly-limit', (c, r) => {

@@ -113,15 +113,26 @@ describe('CardSecurityControlsPanel', () => {
       allow_online: true,
       allow_international: false,
       allow_contactless: true,
-      monthly_spend_limit_cents: null,
+      monthly_spend_limit_cents: 0,
     })
     fireEvent.click(screen.getByRole('button', { name: 'Remover limite' }))
 
     await waitFor(() => {
       expect(mockApi).toHaveBeenCalledWith('PATCH', '/v1/cards/card-1/controls', {
-        body: { monthly_spend_limit_cents: null },
+        body: { monthly_spend_limit_cents: 0 },
       })
     })
+    expect(screen.queryByText('R$ 0,00')).not.toBeInTheDocument()
+    expect(screen.getByText(/Sem limite próprio/i)).toBeVisible()
+  })
+
+  it('treats monthly_spend_limit_cents: 0 from the card payload as no limit', () => {
+    renderPanel(makeCard({ monthly_spend_limit_cents: 0 }))
+
+    expect(screen.queryByText('R$ 0,00')).not.toBeInTheDocument()
+    expect(screen.getByText(/Sem limite próprio/i)).toBeVisible()
+    expect(screen.getByLabelText(/Limite Mensal/i)).toHaveValue('')
+    expect(screen.queryByRole('button', { name: 'Remover limite' })).not.toBeInTheDocument()
   })
 
   it('preserves limitInput if removing the monthly limit fails and disables freeze when spent', async () => {

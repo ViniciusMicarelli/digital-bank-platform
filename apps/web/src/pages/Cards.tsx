@@ -12,7 +12,7 @@ import { api } from '../lib/api'
 import { createSubmissionKey } from '../lib/idempotency'
 import { withMinDuration } from '../lib/actionTiming'
 import { declineReasonText, disputeReasons, errorMessage, formatBRL, parseBRL, type Card, type CardControlsPatch, type CardDetails, type CardPurchase, type CardSecurityControls, type CardToken, type DisputeReason } from '@bank/core'
-import { resolveCardSecurityControls, updateCardControls } from '../lib/cards'
+import { normalizeMonthlyLimitCents, resolveCardSecurityControls, updateCardControls } from '../lib/cards'
 
 const wallets: Record<string, string> = { APPLE_PAY: 'Apple Pay', GOOGLE_PAY: 'Google Pay', SAMSUNG_PAY: 'Samsung Pay', MERCHANT: 'Loja' }
 
@@ -40,16 +40,20 @@ export function CardSecurityControlsPanel({ card, onChange, compromised, spent =
       setError('')
       setOverride((prev) => {
         const current = prev && prev.cardRef === card ? prev.controls : baseControls
+        const merged = {
+          ...current,
+          ...patch,
+          ...(updated ?? {}),
+        }
         return {
           cardRef: card,
           controls: {
-            ...current,
-            ...patch,
-            ...(updated ?? {}),
+            ...merged,
+            monthly_spend_limit_cents: normalizeMonthlyLimitCents(merged.monthly_spend_limit_cents),
           },
         }
       })
-      if (patch.monthly_spend_limit_cents === null) setLimitInput('')
+      if (patch.monthly_spend_limit_cents === 0) setLimitInput('')
       setStatusMessage('Controles salvos.')
       onChange()
     },
@@ -61,9 +65,13 @@ export function CardSecurityControlsPanel({ card, onChange, compromised, spent =
     onMutate: (patch) => {
       setError('')
       setStatusMessage('Salvando...')
+      const next = { ...controls, ...patch }
       setOverride({
         cardRef: card,
-        controls: { ...controls, ...patch },
+        controls: {
+          ...next,
+          monthly_spend_limit_cents: normalizeMonthlyLimitCents(next.monthly_spend_limit_cents),
+        },
       })
     },
   })
@@ -172,7 +180,7 @@ export function CardSecurityControlsPanel({ card, onChange, compromised, spent =
                     variant="ghost"
                     loading={mutation.isPending}
                     onClick={() => {
-                      mutation.mutate({ monthly_spend_limit_cents: null })
+                      mutation.mutate({ monthly_spend_limit_cents: 0 })
                     }}
                   >
                     Remover limite
