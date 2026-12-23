@@ -76,6 +76,9 @@
 | `POST` | `/v1/sandbox/pix/run-schedules` | *(sandbox)* Run schedules due on `{as_of}` |
 | `POST` | `/v1/pix/qr-codes/decode` | `{payload}` → receiver, amount, txid |
 | `POST` | `/v1/accounts/{id}/pix/qr-payments` | Pay a BR Code `{payload, amount?}` · Idempotency-Key |
+| `POST` | `/v1/accounts/{id}/pix/transfers/{transferID}/contestations` | Contest a sent Pix (simulated MED) `{reason: SCAM \| ACCOUNT_TAKEOVER, description}` · Idempotency-Key → 201 (`NOT_CONTESTABLE`, `CONTESTATION_WINDOW_CLOSED`, `CONTESTATION_ALREADY_ACTIVE`, `CONTESTATION_LIMIT_REACHED`, `IDEMPOTENCY_CONFLICT`) |
+| `GET` | `/v1/accounts/{id}/pix/contestations?role=receiver` | Contestations of the account as payer (default) or receiver; the receiver's view hides the payer, the reason and the description |
+| `GET` | `/v1/accounts/{id}/pix/contestations/{contestationID}` | One contestation |
 | `POST` | `/v1/accounts/{id}/pix/transfers/{transferID}/refunds` | Refund a received Pix `{amount, reason}` · Idempotency-Key |
 | `POST` / `GET` | `/v1/accounts/{id}/cards` | Issue a debit card `{kind: PHYSICAL\|VIRTUAL\|TEMPORARY}` (Idempotency-Key; `TEMPORARY`: single use, 24 h, `TOO_MANY_TEMPORARY_CARDS`) / list cards (`valid_until` on temporary ones) |
 | `POST` | `/v1/accounts/{id}/cards/{cardID}/block` · `/unblock` | Block (`{reason}`) / unblock |
@@ -138,6 +141,8 @@
 | `POST` | `/v1/backoffice/disputes/{id}/decide` | 👤 `{won, reason}` (reason required to reject); won refunds the amount; audited on the account |
 | `GET` | `/v1/backoffice/limit-requests` | 👤 Limit requests (`?status=IN_REVIEW` by default, or `APPROVED`, `REJECTED`, `ALL`) with the holder and what is used |
 | `POST` | `/v1/backoffice/accounts/{id}/credits` | 👤 Ask for a manual credit `{amount, reason}` (up to R$ 50.000,00; the reason is shown to the customer) → 202 with a `MANUAL_CREDIT` approval; another analyst's approval posts it; audited |
+| `GET` | `/v1/backoffice/pix-contestations?status=BLOCKED` | 👤 Contestation queue |
+| `POST` | `/v1/backoffice/pix-contestations/{id}/decide` | 👤 `{accept, reason}` (reason required); up to R$ 10.000,00 it runs now (200), above it asks for a second analyst's approval (202, `APPROVAL_ALREADY_PENDING`); audited |
 | `POST` | `/v1/backoffice/limit-requests/{id}/decide` | 👤 `{approve, granted?, reason}` (reason required to reject; may grant less); audited on the account. Approving more than R$ 10.000,00 (reason required) answers 202 `AWAITING_SECOND_ANALYST` with a `LIMIT_INCREASE` approval for another analyst |
 | `GET` | `/v1/backoffice/audit` | 👤 Audit trail, newest first (`?target_id=`, `?actor_id=`, `?limit=`) |
 | `GET` | `/v1/backoffice/audit/verify` | 👤 Recompute the hash chain → `{intact, events, broken_at}` |

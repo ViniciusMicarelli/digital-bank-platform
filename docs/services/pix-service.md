@@ -75,6 +75,25 @@ A completed incoming Pix can be refunded, fully or in parts, for 90 days. The re
 - **Same-bank Pix.** When a Pix between two of our customers completes, the receiver gets an incoming record (counterparty: the sender, ISPB of this bank) written in the same transaction, so it can be listed and refunded like any received Pix. Its refund is an internal transfer back to the payer. Money returned by a refund cannot itself be refunded.
 - The end-to-end id is unique per direction (`UNIQUE (end_to_end_id, direction)`): the sender's and the receiver's records of a same-bank Pix share it.
 
+## Contestation (simulated MED)
+
+The payer of a `COMPLETED` Pix can contest it (`SCAM` or `ACCOUNT_TAKEOVER`). This simulates the Central Bank's MED; it is **not** the official regulation, and the numbers below are configuration of the simulation.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `PIX_MED_OPEN_WINDOW` | 80 days | Time after the Pix in which it can be contested |
+| `PIX_MED_ANALYSIS_WINDOW` | 7 days | Time an analyst has before the block is released |
+| `PIX_MED_MONTHLY_LIMIT` | 5 | Contestations per payer per month |
+| `PIX_MED_FOUR_EYES_ABOVE_MINOR` | 1000000 | Amount (in cents) above which a second analyst must approve |
+
+- Only the payer can contest; at most one active contestation per Pix (partial `UNIQUE`). Errors: `NOT_CONTESTABLE`, `CONTESTATION_WINDOW_CLOSED`, `CONTESTATION_ALREADY_ACTIVE`, `CONTESTATION_LIMIT_REACHED`. The Idempotency-Key follows ADR-0016 (same key and body returns the same contestation; same key and another body is `IDEMPOTENCY_CONFLICT`).
+- **Intent first.** The contestation is saved as `OPEN` before any money moves; a worker (and the recovery pass at startup) finishes the block, so a restart never leaves an orphan hold.
+- **Block.** A `PIX_MED_BLOCK` transaction places a ledger hold on the receiver's account for `min(amount, available balance)` (`HoldUpTo`, atomic, never negative). What could not be held is `unrecoverable`; if nothing is left the contestation ends as `NOT_RECOVERABLE`. The blocked room is reserved on the incoming record's `refunded_amount`, so a normal refund cannot take it.
+- **Decision.** `ACCEPT` captures the hold to the payer; `REJECT` or expiry releases it. Each happens once: the status moves in a conditional update, and CHECKs keep `blocked <= amount`, `returned <= blocked` and a second analyst different from the first. A decision after the deadline loses against the expiry, so the order is deterministic.
+- Analysts are not notified; they work from the back-office queue and the approvals list.
+
+States: `OPEN → BLOCKED → RETURNED | REJECTED | EXPIRED`, or `OPEN → NOT_RECOVERABLE`.
+
 ## Simulators
 
 The Central Bank systems are behind ports (`Directory`, `SPI`) with in-memory simulators:
@@ -103,6 +122,8 @@ Defined in [`contracts/proto/bank/pix/v1/pix.proto`](../../contracts/proto/bank/
 | `GetDynamicQrPayload` / `GetQrJwks` | Signed payload and verification keys of dynamic codes |
 | `CreateSchedule` / `ListSchedules` / `CancelSchedule` / `RunDueSchedules` | Scheduled and recurring Pix |
 | `RequestMandate` / `DecideMandate` / `RevokeMandate` / `ListMandates` / `ChargeMandate` | Pix Automático |
+| `OpenContestation` / `GetContestation` / `ListContestations` | Contest a sent Pix, follow it, list as payer or receiver |
+| `ListContestationQueue` / `DecideContestation` | Back-office queue and decision (callers: api-gateway, backoffice-service) |
 
 ## Events
 
@@ -110,6 +131,7 @@ Defined in [`contracts/proto/bank/pix/v1/pix.proto`](../../contracts/proto/bank/
 |---|---|
 | `pix.key.registered`, `pix.key.deleted` | `account.closed` (remove keys) |
 | `pix.transfer.completed`, `pix.transfer.failed`, `pix.transfer.received` | |
+| `pix.contestation.opened`, `pix.contestation.blocked`, `pix.contestation.decided` | |
 
 ## Dependencies
 
@@ -118,4 +140,4 @@ Defined in [`contracts/proto/bank/pix/v1/pix.proto`](../../contracts/proto/bank/
 
 ## Data
 
-`pix_keys`, `pix_transfers` (with `qr_txid`, `refund_of`, `refunded_amount`), `qr_codes`, `pix_schedules`, `pix_schedule_runs`, `pix_mandates`, `data_keys`, `outbox`, `inbox`. Every transfer stores its `end_to_end_id` (E2E ID), the unique identifier of a Pix payment.
+`pix_keys`, `pix_transfers` (with `qr_txid`, `refund_of`, `refunded_amount`), `qr_codes`, `pix_schedules`, `pix_schedule_runs`, `pix_mandates`, `pix_contestations`, `data_keys`, `outbox`, `inbox`. Every transfer stores its `end_to_end_id` (E2E ID), the unique identifier of a Pix payment.

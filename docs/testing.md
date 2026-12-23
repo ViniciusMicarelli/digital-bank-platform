@@ -31,6 +31,8 @@ use `GATEWAY_PORT` (or an explicit `API` URL). When serving the mobile web app
 from a different origin, set `CORS_ALLOWED_ORIGINS` to that origin; the default
 is `http://localhost:8082`.
 
+The Pix contestation (simulated MED, phase 46) is covered by: domain state-machine tests; Postgres integration tests in pix-service (block only what is left, accept exactly once with concurrent analysts, reject and expiry release once, decision × expiration × spending races, recovery worker, database CHECKs); ledger `HoldUpTo` races; the saga in transaction-service; and `tests/e2e/pix_contestation_test.go` through the gateway.
+
 ## Environments
 
 | URL | What |

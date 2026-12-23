@@ -38,7 +38,7 @@ Two-phase movements (card authorizations, outgoing Pix) use **holds**:
 |---|---|
 | `CreateLedgerAccount` | Create a ledger account |
 | `PostEntry` | Post a balanced journal entry |
-| `Hold` / `Capture` / `Release` | Two-phase movements |
+| `Hold` / `Capture` / `Release` | Two-phase movements; `Hold` with `up_to` reserves what is available (up to the amount) and fails with `NOTHING_TO_HOLD` when there is nothing |
 | `ReverseEntry` | Post a reversal for an entry |
 | `GetBalance` | Current balance |
 | `ListPostings` | Postings for an account (paginated) |

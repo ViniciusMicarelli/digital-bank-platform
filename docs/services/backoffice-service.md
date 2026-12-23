@@ -17,6 +17,7 @@ Makes what bank staff do **accountable**: a tamper-evident audit trail of every 
 | Every approval step (requested, approved / rejected, executed / failed, expired) is written to the trail in the same transaction | ✅ |
 | Four-eyes on credit limits above R$ 10.000,00 (`LIMIT_INCREASE`, params `account_id` and `granted_minor`): the first analyst's approval opens the request, the second one's runs `DecideLimitRequest` in credit-service with both names (idempotent: a request already granted with this approval counts as done); credit-service refuses such a grant without a different second approver (`FOUR_EYES_REQUIRED`), and its automatic analysis never grants above that line | ✅ |
 | Four-eyes manual credits (`MANUAL_CREDIT`, up to R$ 50.000,00, reason shown to the customer): approving posts a `MANUAL_CREDIT` from the ledger's `manual-adjustments` account (0008), idempotent on the approval; the customer sees it in the statement and is notified | ✅ |
+| Four-eyes Pix contestations (`PIX_CONTESTATION`, `ACCEPT` or `REJECT`, above R$ 10.000,00): approving runs the decision in pix-service, the requester recorded as first analyst and the approver as the second | ✅ |
 | Audit export to WORM storage | planned |
 
 ## Approval States

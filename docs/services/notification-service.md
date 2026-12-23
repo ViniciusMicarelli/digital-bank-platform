@@ -8,7 +8,7 @@ Tells customers what happened to their money: turns the other services' events i
 
 | Capability | Status |
 |---|---|
-| Notifications from events: Pix received / sent / failed, transfers received, card purchases approved / declined (debit or credit), invoice closed / overdue / payment received, boleto paid / scheduled / not paid, account blocked / unblocked (texts in Portuguese, amounts as `R$ 1.234,56`) | ✅ |
+| Notifications from events: Pix received / sent / failed, transfers received, card purchases approved / declined (debit or credit), invoice closed / overdue / payment received, boleto paid / scheduled / not paid, account blocked / unblocked, Pix contestation opened / blocked / decided for payer and receiver (the receiver never sees the payer's data or reason) (texts in Portuguese, amounts as `R$ 1.234,56`) | ✅ |
 | Exactly once per event (inbox + `UNIQUE (event_id, account_id)`), even when Kafka redelivers | ✅ |
 | Account → customer from `account.opened` events, or asked to account-service when another topic's event arrives first | ✅ |
 | Inbox: list (newest first, unread filter, cursor), unread count, mark some or all read | ✅ |
