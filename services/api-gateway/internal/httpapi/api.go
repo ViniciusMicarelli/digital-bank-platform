@@ -163,6 +163,8 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/accounts/{id}/cards", a.authenticated(a.owned(a.listCards)))
 	mux.HandleFunc("POST /v1/accounts/{id}/cards/{cardID}/block", a.authenticated(a.owned(a.ownedCard(a.blockCard))))
 	mux.HandleFunc("POST /v1/accounts/{id}/cards/{cardID}/unblock", a.authenticated(a.owned(a.ownedCard(a.unblockCard))))
+	mux.HandleFunc("PATCH /v1/cards/{cardID}/controls", a.authenticated(a.patchOwnedCard))
+	mux.HandleFunc("PATCH /v1/accounts/{id}/cards/{cardID}/controls", a.authenticated(a.owned(a.ownedCard(a.patchCardControls))))
 	mux.HandleFunc("PUT /v1/accounts/{id}/cards/{cardID}/controls", a.authenticated(a.owned(a.ownedCard(a.cardControls))))
 	mux.HandleFunc("PUT /v1/accounts/{id}/cards/{cardID}/monthly-limit", a.authenticated(a.owned(a.ownedCard(a.monthlyLimit))))
 	mux.HandleFunc("DELETE /v1/accounts/{id}/cards/{cardID}/monthly-limit", a.authenticated(a.owned(a.ownedCard(a.monthlyLimit))))

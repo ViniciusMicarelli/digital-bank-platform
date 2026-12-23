@@ -75,6 +75,7 @@ message Controls {
   bool online = 1;
   bool international = 2;
   bool contactless = 3;
+  bool frozen = 4;
 }
 
 message Card {
@@ -143,6 +144,14 @@ message UnblockCardResponse {
 message UpdateControlsRequest {
   string id = 1;
   Controls controls = 2;
+  // Partial updates preserve absent fields. Legacy controls replaces channel switches.
+  optional bool frozen = 3;
+  optional bool allow_online = 4;
+  optional bool allow_international = 5;
+  optional bool allow_contactless = 6;
+  optional int64 monthly_spend_limit_cents = 7;
+  // Gateway-verified owner account, required for partial updates.
+  string account_id = 8;
 }
 
 message UpdateControlsResponse {

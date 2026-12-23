@@ -27,7 +27,7 @@ func NewStore(pool *pgxpool.Pool) *Store { return &Store{pool: pool} }
 var _ ports.Store = (*Store)(nil)
 
 const cardCols = `id, idempotency_key, account_id, kind, status, status_reason, last4, expiry_month, expiry_year,
-	holder_name, online, international, contactless, created_at, valid_until, monthly_limit`
+	holder_name, online, international, contactless, created_at, valid_until, monthly_limit, frozen`
 
 func scanCard(row pgx.Row) (domain.Card, error) {
 	var (
@@ -36,7 +36,7 @@ func scanCard(row pgx.Row) (domain.Card, error) {
 	)
 	err := row.Scan(&c.ID, &c.IdempotencyKey, &c.AccountID, &kind, &status, &c.StatusReason, &c.Last4,
 		&c.ExpiryMonth, &c.ExpiryYear, &c.HolderName, &c.Controls.Online, &c.Controls.International,
-		&c.Controls.Contactless, &c.CreatedAt, &c.ValidUntil, &c.MonthlyLimit)
+		&c.Controls.Contactless, &c.CreatedAt, &c.ValidUntil, &c.MonthlyLimit, &c.Controls.Frozen)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return c, fmt.Errorf("%w: card", domain.ErrNotFound)
 	}
@@ -98,8 +98,8 @@ func (s *Store) PANEnc(ctx context.Context, card uuid.UUID) ([]byte, error) {
 func (s *Store) SaveCard(ctx context.Context, c domain.Card, events ...outbox.Message) error {
 	return pg.InTx(ctx, s.pool, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `UPDATE cards SET status = $2, status_reason = $3, online = $4, international = $5,
-			contactless = $6, monthly_limit = $7, updated_at = now() WHERE id = $1`,
-			c.ID, c.Status, c.StatusReason, c.Controls.Online, c.Controls.International, c.Controls.Contactless, c.MonthlyLimit); err != nil {
+			contactless = $6, monthly_limit = $7, frozen = $8, updated_at = now() WHERE id = $1`,
+			c.ID, c.Status, c.StatusReason, c.Controls.Online, c.Controls.International, c.Controls.Contactless, c.MonthlyLimit, c.Controls.Frozen); err != nil {
 			return err
 		}
 		for _, ev := range events {
@@ -439,7 +439,7 @@ func (u *unit) LockCard(id uuid.UUID) (domain.Card, error) {
 }
 
 func (u *unit) SaveCard(c domain.Card) error {
-	return u.exec(`UPDATE cards SET status = $2, status_reason = $3, updated_at = now() WHERE id = $1`, c.ID, c.Status, c.StatusReason)
+	return u.exec(`UPDATE cards SET status = $2, status_reason = $3, online = $4, international = $5, contactless = $6, monthly_limit = $7, frozen = $8, updated_at = now() WHERE id = $1`, c.ID, c.Status, c.StatusReason, c.Controls.Online, c.Controls.International, c.Controls.Contactless, c.MonthlyLimit, c.Controls.Frozen)
 }
 
 func (u *unit) Publish(m outbox.Message) error { return outbox.Insert(u.ctx, u.tx, m) }

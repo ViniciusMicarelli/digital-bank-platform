@@ -116,6 +116,32 @@ const ReasonAccountBlocked = "ACCOUNT_BLOCKED"
 // Controls are the customer's switches for where the card may be used.
 type Controls struct {
 	Online, International, Contactless bool
+	Frozen                             bool
+}
+
+// ControlsPatch changes only the supplied preferences. Zero removes the limit.
+type ControlsPatch struct {
+	Frozen, Online, International, Contactless *bool
+	MonthlySpendLimitCents                     *int64
+}
+
+func (c *Card) PatchControls(p ControlsPatch) error {
+	if c.Status == Cancelled {
+		return fmt.Errorf("%w: card is cancelled", ErrInvalidTransition)
+	}
+	if p.MonthlySpendLimitCents != nil {
+		n := *p.MonthlySpendLimitCents
+		if n < 0 || n > MaxMonthlyLimit {
+			return fmt.Errorf("%w: monthly limit must be between 0 and %d cents", ErrInvalidArgument, MaxMonthlyLimit)
+		}
+		c.MonthlyLimit = n
+	}
+	for _, pair := range []struct{ dst, src *bool }{{&c.Controls.Frozen, p.Frozen}, {&c.Controls.Online, p.Online}, {&c.Controls.International, p.International}, {&c.Controls.Contactless, p.Contactless}} {
+		if pair.src != nil {
+			*pair.dst = *pair.src
+		}
+	}
+	return nil
 }
 
 // MaxMonthlyLimit bounds the per-card monthly limit (R$ 50.000,00).
@@ -344,6 +370,8 @@ func (c Card) decide(p Purchase, expectedCVV string, now time.Time, tok *Token) 
 		return decline(CodeRestrictedCard, "card cancelled")
 	case c.Status == Blocked:
 		return decline(CodeRestrictedCard, "card blocked")
+	case c.Controls.Frozen:
+		return decline(CodeRestrictedCard, "card frozen")
 	case p.ExpiryMonth != month || p.ExpiryYear != year:
 		return decline(CodeExpiredCard, "expiry date does not match")
 	case c.Expired(now):

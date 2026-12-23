@@ -15,7 +15,10 @@ func cardJSON(c *cardv1.Card) map[string]any {
 		"id": c.GetId(), "kind": c.GetKind().String()[len("CARD_KIND_"):], "status": c.GetStatus().String()[len("CARD_STATUS_"):],
 		"status_reason": c.GetStatusReason(), "last4": c.GetLast4(), "holder_name": c.GetHolderName(),
 		"expiry_month": c.GetExpiryMonth(), "expiry_year": c.GetExpiryYear(),
-		"controls": map[string]bool{"online": c.GetControls().GetOnline(), "international": c.GetControls().GetInternational(), "contactless": c.GetControls().GetContactless()},
+		"frozen":       c.GetControls().GetFrozen(),
+		"allow_online": c.GetControls().GetOnline(), "allow_international": c.GetControls().GetInternational(), "allow_contactless": c.GetControls().GetContactless(),
+		"monthly_spend_limit_cents": c.GetMonthlyLimit().GetMinorUnits(),
+		"controls":                  map[string]bool{"online": c.GetControls().GetOnline(), "international": c.GetControls().GetInternational(), "contactless": c.GetControls().GetContactless()},
 	}
 	if c.GetValidUntil() != nil {
 		out["valid_until"] = ts(c.GetValidUntil())
@@ -141,6 +144,44 @@ func (a *API) cardControls(w http.ResponseWriter, r *http.Request, c *cardv1.Car
 		return
 	}
 	writeJSON(w, http.StatusOK, cardJSON(resp.GetCard()))
+}
+
+// patchCardControls preserves omitted fields; the service merges under a row lock.
+func (a *API) patchCardControls(w http.ResponseWriter, r *http.Request, c *cardv1.Card) {
+	var body struct {
+		Frozen        *bool  `json:"frozen"`
+		Online        *bool  `json:"allow_online"`
+		International *bool  `json:"allow_international"`
+		Contactless   *bool  `json:"allow_contactless"`
+		MonthlyLimit  *int64 `json:"monthly_spend_limit_cents"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	resp, err := a.c.Cards.UpdateControls(r.Context(), &cardv1.UpdateControlsRequest{Id: c.GetId(), AccountId: c.GetAccountId(), Frozen: body.Frozen, AllowOnline: body.Online, AllowInternational: body.International, AllowContactless: body.Contactless, MonthlySpendLimitCents: body.MonthlyLimit})
+	if err != nil {
+		writeGRPCError(w, r.Context(), err)
+		return
+	}
+	writeJSON(w, http.StatusOK, cardJSON(resp.GetCard()))
+}
+
+// patchOwnedCard resolves the card's account and uses the same ownership gate
+// as account-scoped routes. Other customers' cards return 404.
+func (a *API) patchOwnedCard(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("cardID")
+	if _, err := uuid.Parse(id); err != nil {
+		writeError(w, r.Context(), http.StatusNotFound, "NOT_FOUND", "card not found")
+		return
+	}
+	resp, err := a.c.Cards.GetCard(r.Context(), &cardv1.GetCardRequest{Id: id})
+	if err != nil {
+		writeGRPCError(w, r.Context(), err)
+		return
+	}
+	c := resp.GetCard()
+	r.SetPathValue("id", c.GetAccountId())
+	a.owned(func(w http.ResponseWriter, r *http.Request, _ *accountv1.Account) { a.patchCardControls(w, r, c) })(w, r)
 }
 
 // revealCard returns the full card data to its holder. It sits behind

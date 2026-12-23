@@ -100,6 +100,7 @@ type harness struct {
 	backoffice   *fakeBackOffice
 	txs          *fakeTxs
 	account      string
+	cards        *fakeCards
 }
 
 func newHarness(t *testing.T, opts Options) harness {
@@ -127,18 +128,19 @@ func newHarness(t *testing.T, opts Options) harness {
 	account := uuid.NewString()
 	txs := &fakeTxs{}
 	bo := &fakeBackOffice{}
+	cards := &fakeCards{account: account}
 	if opts.Limiter == nil {
 		opts.Limiter = ratelimit.NewMemory(1000, 1000)
 	}
 	api := New(Clients{
 		Identity: &fakeIdentity{sign: sign},
 		Accounts: &fakeAccounts{owners: map[string]string{account: "ana"}}, Txs: txs,
-		Cards: &fakeCards{account: account}, Users: &fakeUsers{}, BackOffice: bo,
+		Cards: cards, Users: &fakeUsers{}, BackOffice: bo,
 	}, verifier, slog.New(slog.NewTextHandler(io.Discard, nil)), opts)
 	srv := httptest.NewServer(api.Handler())
 	t.Cleanup(srv.Close)
 	return harness{srv: srv, sign: sign, stepUp: signFor(auth.StepUpAudience), analyst: signAs(auth.Audience, auth.RoleAnalyst, "pwd", "otp"),
-		analystNoMFA: signAs(auth.Audience, auth.RoleAnalyst, "pwd"), backoffice: bo, txs: txs, account: account}
+		analystNoMFA: signAs(auth.Audience, auth.RoleAnalyst, "pwd"), backoffice: bo, txs: txs, account: account, cards: cards}
 }
 
 func (h harness) do(t *testing.T, method, path, customer, body string, headers map[string]string) (*http.Response, map[string]any) {
@@ -271,10 +273,20 @@ func testutilCount(t *testing.T, route string) float64 {
 type fakeCards struct {
 	cardv1.CardServiceClient
 	account string
+	last    *cardv1.UpdateControlsRequest
+	missing string
 }
 
 func (f *fakeCards) GetCard(_ context.Context, in *cardv1.GetCardRequest, _ ...grpc.CallOption) (*cardv1.GetCardResponse, error) {
+	if in.GetId() == f.missing {
+		return nil, status.Error(codes.NotFound, "card")
+	}
 	return &cardv1.GetCardResponse{Card: &cardv1.Card{Id: in.GetId(), AccountId: f.account}}, nil
+}
+
+func (f *fakeCards) UpdateControls(_ context.Context, in *cardv1.UpdateControlsRequest, _ ...grpc.CallOption) (*cardv1.UpdateControlsResponse, error) {
+	f.last = in
+	return &cardv1.UpdateControlsResponse{Card: &cardv1.Card{Id: in.Id, AccountId: in.AccountId, Controls: &cardv1.Controls{Frozen: in.GetFrozen(), Online: in.GetAllowOnline()}, MonthlyLimit: &commonv1.Money{MinorUnits: in.GetMonthlySpendLimitCents(), Currency: "BRL"}}}, nil
 }
 
 func (f *fakeCards) RevealCardDetails(context.Context, *cardv1.RevealCardDetailsRequest, ...grpc.CallOption) (*cardv1.RevealCardDetailsResponse, error) {
@@ -419,5 +431,48 @@ func TestBackOfficeAudit(t *testing.T) {
 	resp, body = h.do(t, "POST", "/v1/backoffice/accounts/"+h.account+"/unblock", "", `{"reason":"cliente confirmou"}`, staff)
 	if resp.StatusCode != http.StatusUnprocessableEntity || errCode(body) != "ACCOUNT_NOT_BLOCKED" || h.backoffice.approvals != 0 {
 		t.Fatalf("unblock an active account: %d %v", resp.StatusCode, body)
+	}
+}
+
+func TestPatchCardControlsAuthAndOwnership(t *testing.T) {
+	h := newHarness(t, Options{})
+	id := uuid.NewString()
+	paths := []string{"/v1/cards/" + id + "/controls", "/v1/accounts/" + h.account + "/cards/" + id + "/controls"}
+	for _, path := range paths {
+		for _, tc := range []struct {
+			customer string
+			want     int
+		}{{"", 401}, {"bruno", 404}} {
+			resp, _ := h.do(t, "PATCH", path, tc.customer, `{"frozen":true}`, nil)
+			if resp.StatusCode != tc.want || h.cards.last != nil {
+				t.Fatalf("ownership: %d", resp.StatusCode)
+			}
+		}
+		resp, body := h.do(t, "PATCH", path, "ana", `{"frozen":false,"allow_online":false,"monthly_spend_limit_cents":1234}`, nil)
+		if resp.StatusCode != 200 || body["monthly_spend_limit_cents"] != float64(1234) {
+			t.Fatalf("patch: %d %v", resp.StatusCode, body)
+		}
+		req := h.cards.last
+		if req.Id != id || req.AccountId != h.account || req.Frozen == nil || *req.Frozen || req.AllowOnline == nil || *req.AllowOnline || req.AllowInternational != nil || req.AllowContactless != nil || req.MonthlySpendLimitCents == nil {
+			t.Fatalf("forwarded: %+v", req)
+		}
+		h.cards.last = nil
+	}
+	h.cards.missing = id
+	if resp, _ := h.do(t, "PATCH", paths[0], "ana", `{}`, nil); resp.StatusCode != 404 {
+		t.Fatalf("missing: %d", resp.StatusCode)
+	}
+	if resp, _ := h.do(t, "PATCH", "/v1/cards/invalid/controls", "ana", `{}`, nil); resp.StatusCode != 404 {
+		t.Fatalf("invalid: %d", resp.StatusCode)
+	}
+}
+
+func TestPatchCardControlsRejectsMalformedBody(t *testing.T) {
+	h := newHarness(t, Options{})
+	path := "/v1/cards/" + uuid.NewString() + "/controls"
+	for _, body := range []string{`{"frozen":"true"}`, `{"monthly_spend_limit_cents":1.5}`, `{"unknown":true}`} {
+		if resp, _ := h.do(t, "PATCH", path, "ana", body, nil); resp.StatusCode != 400 || h.cards.last != nil {
+			t.Fatalf("invalid body: %d", resp.StatusCode)
+		}
 	}
 }

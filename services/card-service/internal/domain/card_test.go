@@ -72,6 +72,7 @@ func TestDecide(t *testing.T) {
 		{"wrong CVV", func(_ *Card, p *Purchase) { p.CVV = "999" }, CodeWrongCVV},
 		{"wrong expiry", func(_ *Card, p *Purchase) { p.ExpiryYear++ }, CodeExpiredCard},
 		{"blocked", func(c *Card, _ *Purchase) { _ = c.Block("lost") }, CodeRestrictedCard},
+		{"frozen", func(c *Card, _ *Purchase) { c.Controls.Frozen = true }, CodeRestrictedCard},
 		{"online disabled", func(c *Card, _ *Purchase) { c.Controls.Online = false }, CodeNotPermitted},
 		{"international by default", func(_ *Card, p *Purchase) { p.Country = "US" }, CodeNotPermitted},
 		{"international enabled", func(c *Card, p *Purchase) { p.Country, c.Controls.International = "US", true }, CodeApproved},
@@ -178,4 +179,41 @@ func TestDisputesAndRefunds(t *testing.T) {
 func refused(err error, reason string) bool {
 	r, ok := AsRefused(err)
 	return ok && r.Reason == reason
+}
+
+func TestPartialControls(t *testing.T) {
+	c := card(t, time.Now())
+	off, on, limit := false, true, int64(1234)
+	if err := c.PatchControls(ControlsPatch{Frozen: &on, Online: &off, MonthlySpendLimitCents: &limit}); err != nil {
+		t.Fatal(err)
+	}
+	if !c.Controls.Frozen || c.Controls.Online || !c.Controls.Contactless || c.MonthlyLimit != limit {
+		t.Fatalf("patch: %+v", c)
+	}
+	if !c.WithinMonthlyLimit(1200, 34) || c.WithinMonthlyLimit(1200, 35) {
+		t.Fatal("cent boundary")
+	}
+	for _, invalid := range []int64{-1, MaxMonthlyLimit + 1} {
+		before := c
+		if err := c.PatchControls(ControlsPatch{Frozen: &off, MonthlySpendLimitCents: &invalid}); !errors.Is(err, ErrInvalidArgument) || c != before {
+			t.Fatalf("invalid patch: %v", err)
+		}
+	}
+	c.Cancel("lost")
+	if err := c.PatchControls(ControlsPatch{Frozen: &off}); !errors.Is(err, ErrInvalidTransition) {
+		t.Fatal(err)
+	}
+}
+
+func TestFrozenWallet(t *testing.T) {
+	now := time.Now()
+	c := card(t, now)
+	tok, _, err := NewToken(c, ApplePay, "phone")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Controls.Frozen = true
+	if d := c.DecideToken(purchase(c, Contactless, "BR", "5411", "10", ""), tok, now); d.Code != CodeRestrictedCard || d.Reason != "card frozen" {
+		t.Fatalf("decision: %+v", d)
+	}
 }

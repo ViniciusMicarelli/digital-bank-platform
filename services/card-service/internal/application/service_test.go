@@ -12,8 +12,12 @@ import (
 	"testing"
 	"time"
 
+	cardv1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/card/v1"
+	"github.com/ViniciusMicarelli/digital-bank-platform/services/card-service/internal/adapters/grpcapi"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-common/money"
 	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/outbox"
@@ -590,5 +594,155 @@ func TestMonthlyLimit(t *testing.T) {
 	_, _ = e.svc.SetMonthlyLimit(e.ctx, c.ID, 0)
 	if a, _ := e.svc.Authorize(e.ctx, d.PAN, purchase(d, "54")); a.Status != domain.Approved {
 		t.Fatalf("without a limit = %+v", a)
+	}
+}
+
+func TestControlRulesPersistAndDecline(t *testing.T) {
+	off, on := false, true
+	for _, tc := range []struct {
+		name                  string
+		patch                 domain.ControlsPatch
+		channel               domain.Channel
+		country, code, reason string
+	}{
+		{"frozen", domain.ControlsPatch{Frozen: &on}, domain.Online, "BR", domain.CodeRestrictedCard, "card frozen"},
+		{"online", domain.ControlsPatch{Online: &off}, domain.Online, "BR", domain.CodeNotPermitted, "online purchases disabled"},
+		{"international", domain.ControlsPatch{International: &off}, domain.Chip, "US", domain.CodeNotPermitted, "international purchases disabled"},
+		{"contactless", domain.ControlsPatch{Contactless: &off}, domain.Contactless, "BR", domain.CodeNotPermitted, "contactless disabled"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := setup(t)
+			c, d := e.issue(t)
+			changed, err := e.svc.PatchControls(e.ctx, c.ID, account, tc.patch)
+			if err != nil {
+				t.Fatal(err)
+			}
+			stored, err := e.store.Card(e.ctx, c.ID)
+			if err != nil || stored.Controls != changed.Controls {
+				t.Fatalf("persisted: %+v %v", stored, err)
+			}
+			p := purchase(d, "10")
+			p.Channel, p.Country = tc.channel, tc.country
+			a, err := e.svc.Authorize(e.ctx, d.PAN, p)
+			if err != nil || a.Status != domain.Declined || a.Code != tc.code || a.Reason != tc.reason || e.txs.reserves != 0 {
+				t.Fatalf("decline: %+v %v reserves=%d", a, err, e.txs.reserves)
+			}
+		})
+	}
+}
+
+func TestControlsOwnershipAtomicityAndLimit(t *testing.T) {
+	e := setup(t)
+	c, d := e.issue(t)
+	on, off, limit := true, false, int64(1234)
+	patch := domain.ControlsPatch{Frozen: &on, MonthlySpendLimitCents: &limit}
+	if _, err := e.svc.PatchControls(e.ctx, c.ID, uuid.New(), patch); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("foreign: %v", err)
+	}
+	if _, err := e.svc.PatchControls(e.ctx, uuid.New(), account, patch); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("missing: %v", err)
+	}
+	stored, _ := e.store.Card(e.ctx, c.ID)
+	if stored.Controls.Frozen || stored.MonthlyLimit != 0 {
+		t.Fatal("foreign update persisted")
+	}
+	if _, err := e.svc.PatchControls(e.ctx, c.ID, account, patch); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.PatchControls(e.ctx, c.ID, account, domain.ControlsPatch{Frozen: &off}); err != nil {
+		t.Fatal(err)
+	}
+	stored, _ = e.store.Card(e.ctx, c.ID)
+	if stored.Controls.Frozen || stored.MonthlyLimit != limit || stored.Controls != c.Controls {
+		t.Fatalf("partial: %+v", stored)
+	}
+	invalid := int64(-1)
+	if _, err := e.svc.PatchControls(e.ctx, c.ID, account, domain.ControlsPatch{Frozen: &on, MonthlySpendLimitCents: &invalid}); !errors.Is(err, domain.ErrInvalidArgument) {
+		t.Fatal(err)
+	}
+	stored, _ = e.store.Card(e.ctx, c.ID)
+	if stored.Controls.Frozen || stored.MonthlyLimit != limit {
+		t.Fatal("invalid update committed")
+	}
+	first, err := e.svc.Authorize(e.ctx, d.PAN, purchase(d, "12.34"))
+	if err != nil || first.Status != domain.Approved {
+		t.Fatalf("at limit: %+v %v", first, err)
+	}
+	second, err := e.svc.Authorize(e.ctx, d.PAN, purchase(d, "0.01"))
+	if err != nil || second.Status != domain.Declined || second.Code != domain.CodeExceedsLimit {
+		t.Fatalf("above limit: %+v %v", second, err)
+	}
+	zero := int64(0)
+	if _, err := e.svc.PatchControls(e.ctx, c.ID, account, domain.ControlsPatch{MonthlySpendLimitCents: &zero}); err != nil {
+		t.Fatal(err)
+	}
+	third, err := e.svc.Authorize(e.ctx, d.PAN, purchase(d, "0.01"))
+	if err != nil || third.Status != domain.Approved {
+		t.Fatalf("limit removed: %+v %v", third, err)
+	}
+}
+
+func TestConcurrentControlPatchesPreserveFields(t *testing.T) {
+	e := setup(t)
+	c, _ := e.issue(t)
+	on, off := true, false
+	patches := []domain.ControlsPatch{{Frozen: &on}, {Online: &off}, {International: &on}, {Contactless: &off}}
+	errs := make(chan error, len(patches))
+	var wg sync.WaitGroup
+	for _, patch := range patches {
+		wg.Add(1)
+		go func(p domain.ControlsPatch) {
+			defer wg.Done()
+			_, err := e.svc.PatchControls(e.ctx, c.ID, account, p)
+			errs <- err
+		}(patch)
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	stored, err := e.store.Card(e.ctx, c.ID)
+	if err != nil || stored.Controls != (domain.Controls{Frozen: true, International: true}) {
+		t.Fatalf("concurrent: %+v %v", stored.Controls, err)
+	}
+}
+
+func TestGRPCPartialControls(t *testing.T) {
+	e := setup(t)
+	c, _ := e.issue(t)
+	srv := grpcapi.NewServer(e.svc)
+	on, limit := true, int64(1234)
+	req := &cardv1.UpdateControlsRequest{Id: c.ID.String(), AccountId: uuid.NewString(), Frozen: &on, MonthlySpendLimitCents: &limit}
+	if _, err := srv.UpdateControls(e.ctx, req); status.Code(err) != codes.NotFound {
+		t.Fatalf("foreign account: %v", err)
+	}
+	req.AccountId = ""
+	if _, err := srv.UpdateControls(e.ctx, req); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("missing owner: %v", err)
+	}
+	req.AccountId = account.String()
+	resp, err := srv.UpdateControls(e.ctx, req)
+	if err != nil || !resp.GetCard().GetControls().GetFrozen() || !resp.GetCard().GetControls().GetOnline() || resp.GetCard().GetMonthlyLimit().GetMinorUnits() != limit {
+		t.Fatalf("response: %+v %v", resp, err)
+	}
+	// Legacy replacement must not clear freeze or the monthly limit.
+	resp, err = srv.UpdateControls(e.ctx, &cardv1.UpdateControlsRequest{Id: c.ID.String(), Controls: &cardv1.Controls{Online: true}})
+	if err != nil || !resp.GetCard().GetControls().GetFrozen() || resp.GetCard().GetMonthlyLimit().GetMinorUnits() != limit {
+		t.Fatalf("legacy: %+v %v", resp, err)
+	}
+	// Unfreezing cannot undo a security block.
+	if _, err := e.svc.Block(e.ctx, c.ID, domain.ReasonFraudSuspected); err != nil {
+		t.Fatal(err)
+	}
+	off := false
+	if _, err := e.svc.PatchControls(e.ctx, c.ID, account, domain.ControlsPatch{Frozen: &off}); err != nil {
+		t.Fatal(err)
+	}
+	stored, err := e.store.Card(e.ctx, c.ID)
+	if err != nil || stored.Status != domain.Blocked || stored.StatusReason != domain.ReasonFraudSuspected {
+		t.Fatalf("block lost: %+v %v", stored, err)
 	}
 }

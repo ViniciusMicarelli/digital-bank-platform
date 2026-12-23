@@ -159,12 +159,17 @@ func (s *Service) Unblock(ctx context.Context, id uuid.UUID) (domain.Card, error
 }
 
 func (s *Service) UpdateControls(ctx context.Context, id uuid.UUID, ctl domain.Controls) (domain.Card, error) {
+	return s.PatchControls(ctx, id, uuid.Nil, domain.ControlsPatch{Online: &ctl.Online, International: &ctl.International, Contactless: &ctl.Contactless})
+}
+
+// PatchControls atomically merges preferences; account is checked under the row lock.
+// Legacy internal calls use uuid.Nil after gateway ownership validation.
+func (s *Service) PatchControls(ctx context.Context, id, account uuid.UUID, patch domain.ControlsPatch) (domain.Card, error) {
 	return s.change(ctx, id, "card.controls.changed", func(c *domain.Card) error {
-		if c.Status == domain.Cancelled {
-			return fmt.Errorf("%w: card is cancelled", domain.ErrInvalidTransition)
+		if account != uuid.Nil && c.AccountID != account {
+			return domain.ErrNotFound
 		}
-		c.Controls = ctl
-		return nil
+		return c.PatchControls(patch)
 	})
 }
 
@@ -179,18 +184,26 @@ func (s *Service) MonthUsed(ctx context.Context, id uuid.UUID) (int64, error) {
 }
 
 func (s *Service) change(ctx context.Context, id uuid.UUID, eventType string, fn func(*domain.Card) error) (domain.Card, error) {
-	c, err := s.store.Card(ctx, id)
-	if err != nil {
-		return domain.Card{}, err
-	}
-	if err := fn(&c); err != nil {
-		return domain.Card{}, err
-	}
-	ev, err := s.event(ctx, eventType, c.ID.String(), cardPayload(c))
-	if err != nil {
-		return domain.Card{}, err
-	}
-	return c, s.store.SaveCard(ctx, c, ev)
+	var c domain.Card
+	err := s.store.InTx(ctx, func(tx ports.Tx) error {
+		var err error
+		c, err = tx.LockCard(id)
+		if err != nil {
+			return err
+		}
+		if err := fn(&c); err != nil {
+			return err
+		}
+		ev, err := s.event(ctx, eventType, c.ID.String(), cardPayload(c))
+		if err != nil {
+			return err
+		}
+		if err := tx.SaveCard(c); err != nil {
+			return err
+		}
+		return tx.Publish(ev)
+	})
+	return c, err
 }
 
 // Details are the sensitive card data, shown only to the card holder.
