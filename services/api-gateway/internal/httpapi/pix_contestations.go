@@ -16,6 +16,10 @@ import (
 // Pix contestation (simulated MED, phase 46). The deadlines and the monthly
 // limit are configuration of the simulation, not the BCB's rules.
 
+// staffView marks an analyst's view: unlike a customer's, it carries everything
+// (a Pix to another bank has an empty receiver account, so "" cannot mean staff).
+const staffView = "\x00staff"
+
 func contestationJSON(c *pixv1.Contestation, viewer string) map[string]any {
 	out := map[string]any{
 		"id": c.GetId(), "end_to_end_id": c.GetEndToEndId(),
@@ -25,7 +29,7 @@ func contestationJSON(c *pixv1.Contestation, viewer string) map[string]any {
 	if c.GetAnalysisDeadlineAt() != nil {
 		out["analysis_deadline_at"] = ts(c.GetAnalysisDeadlineAt())
 	}
-	if viewer == c.GetReceiverAccountId() && viewer != c.GetPayerAccountId() {
+	if viewer != staffView && viewer == c.GetReceiverAccountId() && viewer != c.GetPayerAccountId() {
 		// The receiver learns that money was blocked and until when, never who
 		// asked or why: the payer's data stays with the payer and the analysts.
 		out["role"] = "RECEIVER"
@@ -45,7 +49,7 @@ func contestationJSON(c *pixv1.Contestation, viewer string) map[string]any {
 		out["decision"] = enumName(d.String(), "CONTESTATION_DECISION_")
 		out["decision_reason"] = c.GetDecisionReason()
 	}
-	if viewer == "" { // analysts
+	if viewer == staffView {
 		out["payer_account_id"], out["receiver_account_id"] = c.GetPayerAccountId(), c.GetReceiverAccountId()
 		out["decided_by"], out["approved_by"] = c.GetDecidedBy(), c.GetApprovedBy()
 		out["needs_second_analyst"] = c.GetNeedsSecondAnalyst()
@@ -128,7 +132,7 @@ func (a *API) pixContestationQueue(w http.ResponseWriter, r *http.Request) {
 	}
 	out := []map[string]any{}
 	for _, c := range resp.GetContestations() {
-		out = append(out, contestationJSON(c, ""))
+		out = append(out, contestationJSON(c, staffView))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"contestations": out})
 }
@@ -205,7 +209,7 @@ func (a *API) decidePixContestation(w http.ResponseWriter, r *http.Request) {
 		writeGRPCError(w, r.Context(), err)
 		return
 	}
-	writeJSON(w, http.StatusOK, contestationJSON(resp.GetContestation(), ""))
+	writeJSON(w, http.StatusOK, contestationJSON(resp.GetContestation(), staffView))
 }
 
 // contestationForApproval adds what the second analyst needs to judge a
@@ -218,5 +222,5 @@ func (a *API) contestationForApproval(r *http.Request, item map[string]any, id s
 		}
 		return
 	}
-	item["contestation"] = contestationJSON(resp.GetContestation(), "")
+	item["contestation"] = contestationJSON(resp.GetContestation(), staffView)
 }

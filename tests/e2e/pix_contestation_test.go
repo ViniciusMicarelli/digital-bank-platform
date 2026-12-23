@@ -88,7 +88,12 @@ func TestPixContestation(t *testing.T) {
 	_, queue := staff.call("GET", "/v1/backoffice/pix-contestations", nil, nil)
 	var queued bool
 	for _, q := range queue["contestations"].([]any) {
-		queued = queued || q.(map[string]any)["id"] == c["id"]
+		if q.(map[string]any)["id"] == c["id"] {
+			queued = true
+			if m := q.(map[string]any); amountOf(m["amount"]) != "60.00" || m["reason"] != "SCAM" || m["description"] == "" {
+				t.Fatalf("the analyst's view is incomplete: %v", m)
+			}
+		}
 	}
 	if !queued {
 		t.Fatalf("not in the queue: %v", queue)
