@@ -13,6 +13,7 @@ import (
 	accountv1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/account/v1"
 	backofficev1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/backoffice/v1"
 	creditv1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/credit/v1"
+	pixv1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/pix/v1"
 	txv1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/transaction/v1"
 	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/config"
 	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/grpcserver"
@@ -62,10 +63,16 @@ func main() {
 		os.Exit(1)
 	}
 	defer func() { _ = txConn.Close() }()
+	pixConn, err := grpcserver.Dial(config.String("PIX_ADDR", "127.0.0.1:9004"))
+	if err != nil {
+		log.Error("dial pix-service", "error", err)
+		os.Exit(1)
+	}
+	defer func() { _ = pixConn.Close() }()
 
 	app := application.New(pgstore.NewStore(pool),
 		actions.New(accountv1.NewAccountServiceClient(accountConn), creditv1.NewCreditServiceClient(creditConn),
-			txv1.NewTransactionServiceClient(txConn)), log)
+			txv1.NewTransactionServiceClient(txConn), pixv1.NewPixServiceClient(pixConn)), log)
 	go app.RunRecovery(ctx, config.Duration("RECOVERY_INTERVAL", 30*time.Second))
 
 	srvOpts, err := grpcserver.OptionsFromEnv()

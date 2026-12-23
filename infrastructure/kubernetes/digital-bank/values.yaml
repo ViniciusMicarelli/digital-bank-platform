@@ -70,7 +70,7 @@ services:
   pix-service:
     port: 9004
     metricsPort: 9104
-    callers: [api-gateway]
+    callers: [api-gateway, backoffice-service]
     env:
       ACCOUNT_ADDR: account-service:9002
       TRANSACTION_ADDR: transaction-service:9003
@@ -137,6 +137,7 @@ services:
       ACCOUNT_ADDR: account-service:9002
       CREDIT_ADDR: credit-service:9009
       TRANSACTION_ADDR: transaction-service:9003
+      PIX_ADDR: pix-service:9004
   kms-service:
     port: 9008
     metricsPort: 9108

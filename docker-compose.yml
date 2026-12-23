@@ -171,12 +171,14 @@ services:
       ACCOUNT_ADDR: account-service:9002
       CREDIT_ADDR: credit-service:9009
       TRANSACTION_ADDR: transaction-service:9003
+      PIX_ADDR: pix-service:9004
     ports: ["9013:9013"]
     depends_on:
       postgres: { condition: service_healthy }
       account-service: { condition: service_healthy }
       credit-service: { condition: service_healthy }
       transaction-service: { condition: service_healthy }
+      pix-service: { condition: service_healthy }
 
   savings-service:
     build: { context: ., args: { SERVICE: savings-service } }
@@ -248,7 +250,7 @@ services:
       TLS_CA: /certs/ca.pem
       TLS_CERT: /certs/pix-service.pem
       TLS_KEY: /certs/pix-service-key.pem
-      ALLOWED_CALLERS: api-gateway,dev-client
+      ALLOWED_CALLERS: api-gateway,backoffice-service,dev-client
       DATABASE_URL: postgres://bank:bank@postgres:5432/pix?sslmode=disable
       KAFKA_BROKERS: kafka:9092
       OTEL_EXPORTER_OTLP_ENDPOINT: jaeger:4317

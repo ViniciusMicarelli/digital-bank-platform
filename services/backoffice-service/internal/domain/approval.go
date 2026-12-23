@@ -21,13 +21,17 @@ const (
 	// manual-adjustments account (goodwill, corrections). Target: the
 	// account; params: amount_minor (centavos, up to MaxManualCredit).
 	KindManualCredit Kind = "MANUAL_CREDIT"
+	// KindPixContestation decides a Pix contestation (simulated MED) worth
+	// more than the four-eyes threshold. Target: the contestation; params:
+	// decision (ACCEPT or REJECT); the reason is the decision's reason.
+	KindPixContestation Kind = "PIX_CONTESTATION"
 )
 
 // MaxManualCredit is the largest manual credit (R$ 50.000,00).
 const MaxManualCredit = 50_000_00
 
 func (k Kind) Valid() bool {
-	return k == KindUnblockAccount || k == KindLimitIncrease || k == KindManualCredit
+	return k == KindUnblockAccount || k == KindLimitIncrease || k == KindManualCredit || k == KindPixContestation
 }
 
 // Status of an approval.
@@ -78,6 +82,8 @@ func NewApproval(kind Kind, target, reason, requestedBy string, params map[strin
 		return Approval{}, invalid("a limit increase needs account_id and granted_minor")
 	case kind == KindManualCredit && !validCredit(params["amount_minor"]):
 		return Approval{}, invalid("a manual credit needs amount_minor between 1 and 5000000 centavos")
+	case kind == KindPixContestation && params["decision"] != "ACCEPT" && params["decision"] != "REJECT":
+		return Approval{}, invalid("a Pix contestation needs decision ACCEPT or REJECT")
 	}
 	if params == nil {
 		params = map[string]string{}
