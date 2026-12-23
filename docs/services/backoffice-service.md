@@ -58,4 +58,10 @@ The gateway writes an event **before** each staff action and refuses the action 
 
 ## Caller limits
 
-`ALLOWED_CALLERS` lets a workload in; `CallerPolicy` (grpcapi/callers.go) then narrows it per method. pix-service may call only `ListApprovals` and `RecordAudit`: it cannot decide approvals, so a compromised pix-service cannot forge the second analyst of any approval (manual credits included). Any other method is `PERMISSION_DENIED` / `CALLER_NOT_ALLOWED`, including methods added later until they are listed. Other callers are unchanged.
+`ALLOWED_CALLERS` only lets a workload connect; `CallerPolicy` (grpcapi/callers.go) then decides, per method, what it may do. It is an allowlist for every caller: a workload or a method that is not listed is `PERMISSION_DENIED` / `CALLER_NOT_ALLOWED`, including methods added later until someone lists them. Without a verified identity (mTLS off, local development) the call passes, as in `mtls.Authorize`.
+
+| Caller | May call | Why |
+| --- | --- | --- |
+| api-gateway | RecordAudit, ListAudit, VerifyAudit, RequestApproval, ListApprovals, DecideApproval | The staff console; the only place an analyst is authenticated. |
+| pix-service | ListApprovals | Confirms a four-eyes approval. It cannot decide approvals, so a compromised pix-service cannot forge the second analyst of any approval (manual credits included). |
+| anyone else (dev-client, other services) | nothing | The e2e suite uses the back office over HTTP through the gateway, not over gRPC. |

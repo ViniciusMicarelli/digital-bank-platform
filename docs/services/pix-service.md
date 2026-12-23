@@ -113,7 +113,7 @@ SELECT id, status, decision, amount, blocked_amount, block_transaction_id,
  ORDER BY manual_review_at;
 ```
 
-You are alerted by the error log `contestation parked for manual review` and the counter `pix.contestation.manual_review` (an alert can fire on any increase; no rule is shipped yet). A row that is merely failing, not parked, shows `attempts > 0` and `manual_review_at IS NULL`.
+You are alerted by the error log `contestation needs manual review` and the counter `pix.contestation.manual_review` (an alert can fire on any increase; no rule is shipped yet). A row that is merely failing, not parked, shows `attempts > 0` and `manual_review_at IS NULL`.
 
 **Understand it.** Look up `block_transaction_id` in transaction-service (`GetTransaction`, or the `transactions` table of its database) and read its `status` and `type` (`PIX_MED_BLOCK`):
 
