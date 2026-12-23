@@ -43,6 +43,7 @@ jobs:
       - name: Generated code is up to date
         run: make generate && git diff --exit-code contracts/gen
       - run: make test
+      - run: make check-alerts
 
   e2e:
     runs-on: ubuntu-latest

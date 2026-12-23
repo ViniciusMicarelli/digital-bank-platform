@@ -42,3 +42,20 @@ groups:
         labels: { severity: ticket }
         annotations:
           summary: "Many failed transactions in the last 10 minutes"
+
+      # Pix contestations (simulated MED), see "Runbook: contestation backlog" in docs/services/pix-service.md.
+      - alert: ContestationManualReview
+        expr: max(pix_contestations_manual_review) > 0
+        for: 15m
+        labels: { severity: ticket }
+        annotations:
+          summary: "{{ $value }} Pix contestation(s) parked for manual review: a decision could not move the money"
+          runbook: "docs/services/pix-service.md#runbook-contestation-backlog"
+
+      - alert: ContestationBlockedNearDeadline
+        expr: max(pix_contestations_blocked_near_deadline) > 0
+        for: 15m
+        labels: { severity: page }
+        annotations:
+          summary: "{{ $value }} blocked Pix contestation(s) within 24 h of the 7-day analysis deadline with no decision; the block is released at the deadline"
+          runbook: "docs/services/pix-service.md#runbook-contestation-backlog"

@@ -18,6 +18,8 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-common/money"
 	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/outbox"
@@ -50,6 +52,11 @@ type fakeTxs struct {
 	completeErr  error
 	lastMetadata map[string]string
 	blocks       map[uuid.UUID]medBlock // MED blocks waiting for Complete/Compensate
+	// strict makes the fake behave like a ledger that refuses a second settlement of
+	// a hold that is already settled (the answer a real racing pair would get),
+	// and counts the settlements that reached it.
+	strict               bool
+	completes, compensat int
 }
 
 type medBlock struct {
@@ -128,6 +135,10 @@ func (f *fakeTxs) Complete(_ context.Context, id uuid.UUID) (ports.TxResult, err
 	if f.completeErr != nil {
 		return ports.TxResult{}, f.completeErr
 	}
+	if f.strict && f.txs[f.byID[id]].Status != "RESERVED" {
+		return ports.TxResult{}, status.Error(codes.FailedPrecondition, "hold already settled")
+	}
+	f.completes++
 	if b, ok := f.blocks[id]; ok {
 		if f.txs[f.byID[id]].Status == "RESERVED" {
 			f.balance[b.to] += b.amount
@@ -139,6 +150,10 @@ func (f *fakeTxs) Complete(_ context.Context, id uuid.UUID) (ports.TxResult, err
 func (f *fakeTxs) Compensate(_ context.Context, id uuid.UUID, reason string) (ports.TxResult, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.strict && f.txs[f.byID[id]].Status != "RESERVED" {
+		return ports.TxResult{}, status.Error(codes.FailedPrecondition, "hold already settled")
+	}
+	f.compensat++
 	if b, ok := f.blocks[id]; ok && f.txs[f.byID[id]].Status == "RESERVED" {
 		f.balance[b.from] += b.amount
 	}

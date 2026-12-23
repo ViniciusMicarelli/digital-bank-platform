@@ -187,6 +187,25 @@ type ContestationStore interface {
 	// RecordContestationAttempt counts a failed attempt to finish id and
 	// returns how many in a row have failed.
 	RecordContestationAttempt(ctx context.Context, id uuid.UUID, now time.Time) (int, error)
+	// MonthlyContestationCount is how many contestations the payer opened since
+	// monthStart: the customer's (all their accounts share one limit) and, for
+	// rows that still have no customer, the account's.
+	MonthlyContestationCount(ctx context.Context, account, customer uuid.UUID, monthStart time.Time) (int, error)
+	// ContestationAccountsWithoutCustomer lists, in id order, up to limit payer
+	// accounts after the cursor that have contestations with no
+	// payer_customer_id yet (uuid.Nil starts from the beginning).
+	ContestationAccountsWithoutCustomer(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
+	// SetContestationCustomer fills payer_customer_id of the account's
+	// contestations that lack it, in batches, and returns how many it filled.
+	SetContestationCustomer(ctx context.Context, account, customer uuid.UUID, batch int) (int, error)
+	// ContestationBacklog counts the contestations parked for manual review and
+	// the undecided BLOCKED ones whose analysis deadline is within `within`.
+	ContestationBacklog(ctx context.Context, now time.Time, within time.Duration) (manualReview, nearDeadline int, err error)
+	// LockContestation serializes everything that decides or settles one
+	// contestation across instances (a database advisory lock held until the
+	// returned release is called). It waits up to wait for the holder; wait <= 0
+	// means do not wait. A holder that does not leave in time is domain.ErrBusy.
+	LockContestation(ctx context.Context, id uuid.UUID, wait time.Duration) (release func(), err error)
 	// ParkContestation takes id out of the recovery scan until a person looks at it.
 	ParkContestation(ctx context.Context, id uuid.UUID, now time.Time, reason string) error
 }

@@ -42,6 +42,7 @@ type Service struct {
 	rules     domain.ContestationRules
 	med       ports.MED
 	approvals ports.Approvals
+	locks     contestationLocks
 }
 
 // SetClock replaces the clock (tests).

@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/outbox"
 	pg "github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/postgres"
@@ -85,10 +86,8 @@ func (s *Store) CreateContestation(ctx context.Context, c domain.Contestation, r
 			return err
 		}
 		monthStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
-		var n int
-		if err := tx.QueryRow(ctx, `SELECT count(*) FROM pix_contestations
-			 WHERE (payer_account_id = $1 OR payer_customer_id = $2) AND created_at >= $3`,
-			c.PayerAccountID, nullable(c.PayerCustomerID), monthStart).Scan(&n); err != nil {
+		n, err := monthlyCount(ctx, tx, c.PayerAccountID, c.PayerCustomerID, monthStart)
+		if err != nil {
 			return err
 		}
 		if n >= rules.MonthlyLimit {
@@ -255,6 +254,134 @@ func (s *Store) RecordContestationAttempt(ctx context.Context, id uuid.UUID, now
 	err := s.pool.QueryRow(ctx, `UPDATE pix_contestations SET attempts = attempts + 1, last_attempt_at = $2
 		 WHERE id = $1 RETURNING attempts`, id, now).Scan(&n)
 	return n, err
+}
+
+type queryRower interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
+// monthlyCount counts by customer, which is what the limit is about. While a
+// row has no customer (opened before migration 0007, not yet backfilled) it is
+// counted for its own account, so the count never drops below what the account
+// already did.
+func monthlyCount(ctx context.Context, q queryRower, account, customer uuid.UUID, monthStart time.Time) (int, error) {
+	var n int
+	err := q.QueryRow(ctx, `SELECT count(*) FROM pix_contestations
+		 WHERE created_at >= $3
+		   AND (payer_customer_id = $2 OR (payer_customer_id IS NULL AND payer_account_id = $1)
+		        OR ($2::uuid IS NULL AND payer_account_id = $1))`,
+		account, nullable(customer), monthStart).Scan(&n)
+	return n, err
+}
+
+func (s *Store) MonthlyContestationCount(ctx context.Context, account, customer uuid.UUID, monthStart time.Time) (int, error) {
+	return monthlyCount(ctx, s.pool, account, customer, monthStart)
+}
+
+func (s *Store) ContestationAccountsWithoutCustomer(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+	rows, err := s.pool.Query(ctx, `SELECT DISTINCT payer_account_id FROM pix_contestations
+		 WHERE payer_customer_id IS NULL AND payer_account_id > $1
+		 ORDER BY payer_account_id LIMIT $2`, after, limit)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (uuid.UUID, error) {
+		var id uuid.UUID
+		return id, r.Scan(&id)
+	})
+}
+
+func (s *Store) SetContestationCustomer(ctx context.Context, account, customer uuid.UUID, batch int) (int, error) {
+	total := 0
+	for {
+		tag, err := s.pool.Exec(ctx, `UPDATE pix_contestations SET payer_customer_id = $2
+			 WHERE id IN (SELECT id FROM pix_contestations WHERE payer_account_id = $1 AND payer_customer_id IS NULL
+			              LIMIT $3 FOR UPDATE SKIP LOCKED)`, account, customer, batch)
+		if err != nil {
+			return total, err
+		}
+		total += int(tag.RowsAffected())
+		if tag.RowsAffected() == 0 {
+			return total, nil
+		}
+	}
+}
+
+func (s *Store) ContestationBacklog(ctx context.Context, now time.Time, within time.Duration) (manual, near int, err error) {
+	err = s.pool.QueryRow(ctx, `SELECT
+		count(*) FILTER (WHERE manual_review_at IS NOT NULL),
+		count(*) FILTER (WHERE status = 'BLOCKED' AND decision = '' AND analysis_deadline_at <= $1)
+		FROM pix_contestations
+		WHERE manual_review_at IS NOT NULL OR status = 'BLOCKED'`, now.Add(within)).Scan(&manual, &near)
+	return manual, near, err
+}
+
+// LockContestation holds a transaction-scoped advisory lock on the contestation
+// until release. The waiting is done by the database with lock_timeout, so a
+// crashed holder frees the lock with its connection.
+func (s *Store) LockContestation(ctx context.Context, id uuid.UUID, wait time.Duration) (func(), error) {
+	// A slot first: a holder is only admitted if the pool keeps connections
+	// for the work it will do under the lock. Waiting for a slot counts in
+	// the same wait as the lock itself.
+	if err := s.takeLockSlot(ctx, id, wait); err != nil {
+		return nil, err
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		<-s.lockSlots
+		return nil, err
+	}
+	release := func() {
+		_ = tx.Rollback(context.WithoutCancel(ctx))
+		<-s.lockSlots
+	}
+	key := "med-decide:" + id.String()
+	if wait <= 0 {
+		var got bool
+		if err := tx.QueryRow(ctx, `SELECT pg_try_advisory_xact_lock(hashtextextended($1::TEXT, 0))`, key).Scan(&got); err != nil {
+			release()
+			return nil, err
+		}
+		if !got {
+			release()
+			return nil, fmt.Errorf("%w: contestation %s", domain.ErrBusy, id)
+		}
+		return release, nil
+	}
+	if _, err := tx.Exec(ctx, fmt.Sprintf(`SET LOCAL lock_timeout = '%dms'`, max(wait.Milliseconds(), 1))); err != nil {
+		release()
+		return nil, err
+	}
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1::TEXT, 0))`, key); err != nil {
+		release()
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "55P03" { // lock_not_available
+			return nil, fmt.Errorf("%w: contestation %s", domain.ErrBusy, id)
+		}
+		return nil, err
+	}
+	return release, nil
+}
+
+func (s *Store) takeLockSlot(ctx context.Context, id uuid.UUID, wait time.Duration) error {
+	select {
+	case s.lockSlots <- struct{}{}:
+		return nil
+	default:
+	}
+	if wait <= 0 {
+		return fmt.Errorf("%w: contestation %s", domain.ErrBusy, id)
+	}
+	timer := time.NewTimer(wait)
+	defer timer.Stop()
+	select {
+	case s.lockSlots <- struct{}{}:
+		return nil
+	case <-timer.C:
+		return fmt.Errorf("%w: contestation %s", domain.ErrBusy, id)
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 func (s *Store) ParkContestation(ctx context.Context, id uuid.UUID, now time.Time, reason string) error {
