@@ -211,6 +211,8 @@ export interface State {
   sessions: { id: string; device: string; ip: string; created_at: string; last_used_at: string }[]
   totp: boolean
   idempotency: Record<string, unknown>
+  /** Body fingerprint per Idempotency-Key, for the endpoints that answer 409 on a different body. */
+  idempotencyFp?: Record<string, string>
 }
 
 export interface Req {
@@ -351,13 +353,18 @@ export class Ctx {
   once<T>(key: string | undefined, run: () => T, fingerprint?: string): T {
     if (!key) return run()
     if (fingerprint !== undefined) {
-      const used = this.s.idempotency[`${key}#fp`]
+      const used = this.s.idempotencyFp?.[key]
       if (used !== undefined && used !== fingerprint) fail(409, 'IDEMPOTENCY_CONFLICT')
     }
     const seen = this.s.idempotency[key] as { __reply?: { status: number; body: unknown; text?: string } } | undefined
     if (seen !== undefined) return (seen.__reply ? new Reply(seen.__reply.status, seen.__reply.body, seen.__reply.text) : seen) as T
     const result = run()
-    if (fingerprint !== undefined) this.s.idempotency[`${key}#fp`] = fingerprint
+    if (fingerprint !== undefined) {
+      const fps = (this.s.idempotencyFp ??= {})
+      fps[key] = fingerprint
+      const fpKeys = Object.keys(fps)
+      if (fpKeys.length > 300) delete fps[fpKeys[0]]
+    }
     this.s.idempotency[key] = result instanceof Reply ? { __reply: { status: result.status, body: result.body, text: result.text } } : result
     const keys = Object.keys(this.s.idempotency)
     if (keys.length > 300) delete this.s.idempotency[keys[0]]

@@ -1,12 +1,14 @@
 import { ApiError } from './client'
 
-/** A client error is definitive; network and server errors may have committed. */
+const DEFINITIVE_STATUS = new Set([400, 403, 404, 409, 422])
+
+/** 400/403/404/409/422 are definitive; 408, 429, 5xx and network failures may have committed, so they keep the key. */
 export async function reconcileDefinitiveFailure(
   error: unknown,
   resetKey: () => void,
   refresh: () => Promise<unknown>,
 ): Promise<boolean> {
-  if (!(error instanceof ApiError) || error.status < 400 || error.status >= 500) return false
+  if (!(error instanceof ApiError) || !DEFINITIVE_STATUS.has(error.status)) return false
   resetKey()
   await refresh()
   return true

@@ -58,7 +58,7 @@ describe('SchedulePanel idempotency and feedback', () => {
 
   it('resends the same key after an uncertain failure, and changes it after a definitive one', async () => {
     mockApi.mockRejectedValueOnce(new ApiError(503, 'UNAVAILABLE', 'fora'))
-    mockApi.mockRejectedValueOnce(new TypeError('network'))
+    mockApi.mockRejectedValueOnce(new ApiError(429, 'RATE', 'devagar'))
     mockApi.mockRejectedValueOnce(new ApiError(409, 'IDEMPOTENCY_CONFLICT', 'outros dados'))
     mockApi.mockResolvedValue(box)
     renderPanel()

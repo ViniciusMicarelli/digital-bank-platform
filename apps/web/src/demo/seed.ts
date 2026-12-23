@@ -200,6 +200,7 @@ export function seedState(now: number): State {
   // Only what happened in the last day or two is news.
   for (const n of s.notifications) n.read = now - Date.parse(n.occurred_at) > 30 * 3600_000
   s.idempotency = {}
+  s.idempotencyFp = {}
   return s
 }
 

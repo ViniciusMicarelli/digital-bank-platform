@@ -121,7 +121,6 @@ export const savingsRoutes: Route[] = [
       return view(b, true)
     }, `${b.id}:${cents}:${day}`)
   }],
-
   ['DELETE', '/v1/accounts/:id/savings/:bid/schedule', (c, r) => {
     const b = active(c, r.params.bid)
     if (!b.schedule) fail(404, 'NO_SCHEDULE')
