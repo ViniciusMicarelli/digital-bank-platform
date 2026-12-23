@@ -136,6 +136,10 @@ message ListApprovalsRequest {
   // Unspecified lists every status.
   ApprovalStatus status = 1;
   int32 limit = 2;
+  // Unspecified lists every kind.
+  ApprovalKind kind = 3;
+  // Empty lists every target.
+  string target_id = 4;
 }
 
 message ListApprovalsResponse {

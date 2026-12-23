@@ -118,7 +118,18 @@ func (s *Server) ListApprovals(ctx context.Context, req *backofficev1.ListApprov
 			status = k
 		}
 	}
-	list, err := s.app.Approvals(ctx, status, int(req.GetLimit()))
+	var kind domain.Kind
+	if req.GetKind() != backofficev1.ApprovalKind_APPROVAL_KIND_UNSPECIFIED {
+		for k, v := range kindToPB {
+			if v == req.GetKind() {
+				kind = k
+			}
+		}
+		if kind == "" {
+			return nil, grpcserver.Error(codes.InvalidArgument, "INVALID_ARGUMENT", "unknown approval kind")
+		}
+	}
+	list, err := s.app.Approvals(ctx, ports.ApprovalFilter{Status: status, Kind: kind, TargetID: req.GetTargetId()}, int(req.GetLimit()))
 	if err != nil {
 		return nil, toStatus(err)
 	}

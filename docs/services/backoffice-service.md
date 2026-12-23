@@ -2,7 +2,7 @@
 
 ## Responsibility
 
-Makes what bank staff do **accountable**: a tamper-evident audit trail of every back-office action and **four-eyes approvals**, where a sensitive action requested by one analyst only runs once a different analyst approves it. The api-gateway calls it, and pix-service calls `ListApprovals` to confirm a Pix contestation approval before applying a decision above the four-eyes amount; it calls account-service, credit-service and transaction-service to carry out approved actions.
+Makes what bank staff do **accountable**: a tamper-evident audit trail of every back-office action and **four-eyes approvals**, where a sensitive action requested by one analyst only runs once a different analyst approves it. The api-gateway calls it, and pix-service calls `ListApprovals` (filtered by kind and target on the server) to confirm a Pix contestation approval before applying a decision above the four-eyes amount; it calls account-service, credit-service and transaction-service to carry out approved actions.
 
 ## Capabilities
 
@@ -55,3 +55,7 @@ The gateway writes an event **before** each staff action and refuses the action 
 | `DATABASE_URL` | `postgres://bank:bank@localhost:54329/backoffice` |
 | `ACCOUNT_ADDR` | `127.0.0.1:9002` |
 | `RECOVERY_INTERVAL` | `30s` |
+
+## Caller limits
+
+`ALLOWED_CALLERS` lets a workload in; `CallerPolicy` (grpcapi/callers.go) then narrows it per method. pix-service may call only `ListApprovals` and `RecordAudit`: it cannot decide approvals, so a compromised pix-service cannot forge the second analyst of any approval (manual credits included). Any other method is `PERMISSION_DENIED` / `CALLER_NOT_ALLOWED`, including methods added later until they are listed. Other callers are unchanged.
