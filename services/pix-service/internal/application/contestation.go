@@ -176,21 +176,22 @@ func (s *Service) OpenContestation(ctx context.Context, idemKey string, account,
 // cannot be read now is left for the next run, and the monthly count meanwhile
 // falls back to the account. It returns how many rows it filled.
 func (s *Service) BackfillContestationCustomers(ctx context.Context) int {
-	const accountsPerPass, rowsPerBatch = 200, 1000
+	const accountsPerPage, rowsPerBatch = 200, 1000
 	filled := 0
-	seen := map[uuid.UUID]bool{}
+	// Pages by account id (a cursor), so accounts whose customer cannot be
+	// resolved now are passed over once instead of being met again forever.
+	var after uuid.UUID
 	for {
-		accounts, err := s.store.ContestationAccountsWithoutCustomer(ctx, accountsPerPass)
+		accounts, err := s.store.ContestationAccountsWithoutCustomer(ctx, after, accountsPerPage)
 		if err != nil {
 			s.log.ErrorContext(ctx, "contestation customer backfill scan", "error", err)
 			return filled
 		}
-		progress := false
+		if len(accounts) == 0 {
+			return filled
+		}
 		for _, account := range accounts {
-			if seen[account] {
-				continue
-			}
-			seen[account] = true
+			after = account
 			holder, err := s.accounts.Holder(ctx, account)
 			if err != nil || holder.CustomerID == uuid.Nil {
 				s.log.WarnContext(ctx, "contestation customer backfill: customer unknown", "account_id", account, "error", err)
@@ -198,13 +199,9 @@ func (s *Service) BackfillContestationCustomers(ctx context.Context) int {
 			}
 			n, err := s.store.SetContestationCustomer(ctx, account, holder.CustomerID, rowsPerBatch)
 			filled += n
-			progress = progress || n > 0
 			if err != nil {
 				s.log.ErrorContext(ctx, "contestation customer backfill update", "account_id", account, "error", err)
 			}
-		}
-		if !progress {
-			return filled
 		}
 	}
 }
@@ -249,6 +246,10 @@ func (s *Service) DecideContestation(ctx context.Context, id uuid.UUID, d domain
 	// finds the outcome already recorded and gets the same answer (same
 	// decision) or ErrContestationDecided (another one), never a ledger error
 	// caused by two settlements racing.
+	// An id that does not exist is refused before any lock or connection is held.
+	if _, err := s.store.Contestation(ctx, id); err != nil {
+		return domain.Contestation{}, err
+	}
 	release, err := s.lockContestation(ctx, id, decideLockWait)
 	if err != nil {
 		return domain.Contestation{}, err

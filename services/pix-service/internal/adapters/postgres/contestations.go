@@ -278,8 +278,10 @@ func (s *Store) MonthlyContestationCount(ctx context.Context, account, customer 
 	return monthlyCount(ctx, s.pool, account, customer, monthStart)
 }
 
-func (s *Store) ContestationAccountsWithoutCustomer(ctx context.Context, limit int) ([]uuid.UUID, error) {
-	rows, err := s.pool.Query(ctx, `SELECT DISTINCT payer_account_id FROM pix_contestations WHERE payer_customer_id IS NULL LIMIT $1`, limit)
+func (s *Store) ContestationAccountsWithoutCustomer(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+	rows, err := s.pool.Query(ctx, `SELECT DISTINCT payer_account_id FROM pix_contestations
+		 WHERE payer_customer_id IS NULL AND payer_account_id > $1
+		 ORDER BY payer_account_id LIMIT $2`, after, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -318,11 +320,21 @@ func (s *Store) ContestationBacklog(ctx context.Context, now time.Time, within t
 // until release. The waiting is done by the database with lock_timeout, so a
 // crashed holder frees the lock with its connection.
 func (s *Store) LockContestation(ctx context.Context, id uuid.UUID, wait time.Duration) (func(), error) {
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
+	// A slot first: a holder is only admitted if the pool keeps connections
+	// for the work it will do under the lock. Waiting for a slot counts in
+	// the same wait as the lock itself.
+	if err := s.takeLockSlot(ctx, id, wait); err != nil {
 		return nil, err
 	}
-	release := func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		<-s.lockSlots
+		return nil, err
+	}
+	release := func() {
+		_ = tx.Rollback(context.WithoutCancel(ctx))
+		<-s.lockSlots
+	}
 	key := "med-decide:" + id.String()
 	if wait <= 0 {
 		var got bool
@@ -349,6 +361,27 @@ func (s *Store) LockContestation(ctx context.Context, id uuid.UUID, wait time.Du
 		return nil, err
 	}
 	return release, nil
+}
+
+func (s *Store) takeLockSlot(ctx context.Context, id uuid.UUID, wait time.Duration) error {
+	select {
+	case s.lockSlots <- struct{}{}:
+		return nil
+	default:
+	}
+	if wait <= 0 {
+		return fmt.Errorf("%w: contestation %s", domain.ErrBusy, id)
+	}
+	timer := time.NewTimer(wait)
+	defer timer.Stop()
+	select {
+	case s.lockSlots <- struct{}{}:
+		return nil
+	case <-timer.C:
+		return fmt.Errorf("%w: contestation %s", domain.ErrBusy, id)
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 func (s *Store) ParkContestation(ctx context.Context, id uuid.UUID, now time.Time, reason string) error {

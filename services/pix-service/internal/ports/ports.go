@@ -191,9 +191,10 @@ type ContestationStore interface {
 	// monthStart: the customer's (all their accounts share one limit) and, for
 	// rows that still have no customer, the account's.
 	MonthlyContestationCount(ctx context.Context, account, customer uuid.UUID, monthStart time.Time) (int, error)
-	// ContestationAccountsWithoutCustomer lists payer accounts that have
-	// contestations with no payer_customer_id yet.
-	ContestationAccountsWithoutCustomer(ctx context.Context, limit int) ([]uuid.UUID, error)
+	// ContestationAccountsWithoutCustomer lists, in id order, up to limit payer
+	// accounts after the cursor that have contestations with no
+	// payer_customer_id yet (uuid.Nil starts from the beginning).
+	ContestationAccountsWithoutCustomer(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
 	// SetContestationCustomer fills payer_customer_id of the account's
 	// contestations that lack it, in batches, and returns how many it filled.
 	SetContestationCustomer(ctx context.Context, account, customer uuid.UUID, batch int) (int, error)

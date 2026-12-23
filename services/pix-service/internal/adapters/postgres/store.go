@@ -21,9 +21,18 @@ import (
 	"github.com/ViniciusMicarelli/digital-bank-platform/services/pix-service/internal/ports"
 )
 
-type Store struct{ pool *pgxpool.Pool }
+type Store struct {
+	pool *pgxpool.Pool
+	// lockSlots limits the connections held only to keep a contestation's
+	// advisory lock. Each holder still needs other connections for its work,
+	// so letting holders take the whole pool would deadlock it: at most half
+	// of the pool (at least one) may be holders.
+	lockSlots chan struct{}
+}
 
-func NewStore(pool *pgxpool.Pool) *Store { return &Store{pool: pool} }
+func NewStore(pool *pgxpool.Pool) *Store {
+	return &Store{pool: pool, lockSlots: make(chan struct{}, max(int(pool.Config().MaxConns)/2, 1))}
+}
 
 var _ ports.Store = (*Store)(nil)
 

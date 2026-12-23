@@ -1,13 +1,20 @@
 package application_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"io"
+	"log/slog"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	pgstore "github.com/ViniciusMicarelli/digital-bank-platform/services/pix-service/internal/adapters/postgres"
+	"github.com/ViniciusMicarelli/digital-bank-platform/services/pix-service/internal/adapters/simulator"
 
 	"github.com/ViniciusMicarelli/digital-bank-platform/services/pix-service/internal/application"
 	"github.com/ViniciusMicarelli/digital-bank-platform/services/pix-service/internal/domain"
@@ -367,5 +374,96 @@ func TestBacklogCountsParkedAndNearDeadline(t *testing.T) {
 	// ids[0] is parked and still BLOCKED, ids[2] waits for a decision; ids[1] is decided.
 	if m, n := backlog(); m != 1 || n != 2 {
 		t.Fatalf("manual %d, near %d; want 1, 2", m, n)
+	}
+}
+
+// A decision keeps one connection for its lock and needs others for its work.
+// With a small pool and more contestations than connections, an unlimited
+// number of holders would take every connection and wait for each other until
+// the deadline (the regression found in review: pool of 4, 4 holders).
+func TestDecisionsOnManyContestationsDoNotExhaustASmallPool(t *testing.T) {
+	e := setup(t)
+	rules := e.svc.ContestationRules()
+	rules.MonthlyLimit = 100
+	e.svc.SetContestationRules(rules)
+	e.txs.balance[e.bruno] = 1_000_00
+	const contestations, poolSize = 12, 4 // more distinct ids than connections
+	ids := make([]uuid.UUID, contestations)
+	for i := range ids {
+		sent := sentPix(t, e, fmt.Sprint("s", i), "10")
+		c, err := e.svc.OpenContestation(e.ctx, fmt.Sprint("c", i), e.ana, sent.ID, domain.ReasonScam, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids[i] = c.ID
+	}
+
+	cfg, err := pgxpool.ParseConfig(e.pool.Config().ConnString())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.MaxConns = poolSize
+	small, err := pgxpool.NewWithConfig(e.ctx, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(small.Close)
+	svc := application.New(pgstore.NewStore(small), e.accounts, e.txs, simulator.NewDirectory(), simulator.NewSPI(),
+		slog.New(slog.NewTextHandler(io.Discard, nil)))
+	svc.SetContestationRules(rules)
+
+	ctx, cancel := context.WithTimeout(e.ctx, 20*time.Second) // far above what the work takes
+	defer cancel()
+	errs := make([]error, contestations*3)
+	var wg sync.WaitGroup
+	for i := range errs { // three analysts per contestation
+		wg.Go(func() {
+			_, errs[i] = svc.DecideContestation(ctx, ids[i%contestations], domain.DecisionAccept, "", fmt.Sprint("analyst-", i), "")
+		})
+	}
+	wg.Wait()
+	for i, err := range errs {
+		if err != nil {
+			t.Fatalf("decision %d on a pool of %d: %v", i, poolSize, err)
+		}
+	}
+	if done := countContestations(t, e, "status = 'RETURNED'"); done != contestations {
+		t.Fatalf("%d returned, want %d", done, contestations)
+	}
+}
+
+// A decision on an id that does not exist holds no lock and no connection.
+func TestDecisionOnUnknownContestationIsNotFound(t *testing.T) {
+	e := setup(t)
+	if _, err := e.svc.DecideContestation(e.ctx, uuid.New(), domain.DecisionAccept, "", "analyst", ""); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("err = %v, want ErrNotFound", err)
+	}
+}
+
+// The startup backfill pages through the accounts: more accounts that cannot
+// be resolved than fit in one page must not hide the one that can.
+func TestBackfillPassesOverUnresolvableAccounts(t *testing.T) {
+	e := setup(t)
+	sent := sentPix(t, e, "s0", "10")
+	if _, err := e.svc.OpenContestation(e.ctx, "c0", e.ana, sent.ID, domain.ReasonScam, ""); err != nil {
+		t.Fatal(err)
+	}
+	const unknown = 450 // more than two pages
+	if _, err := e.pool.Exec(e.ctx, `
+		INSERT INTO pix_contestations (id, idempotency_key, fingerprint, transfer_id, end_to_end_id, payer_account_id,
+		       amount, reason, description, status, reserved_amount, blocked_amount, unrecoverable_amount)
+		SELECT gen_random_uuid(), 'old-' || n, fingerprint, transfer_id, end_to_end_id || n, ('00000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid,
+		       amount, reason, description, 'EXPIRED', reserved_amount, blocked_amount, unrecoverable_amount
+		  FROM pix_contestations, generate_series(1, $1) n WHERE idempotency_key = 'c0'`, unknown); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(e.ctx, `UPDATE pix_contestations SET payer_customer_id = NULL`); err != nil {
+		t.Fatal(err)
+	}
+	if filled := e.svc.BackfillContestationCustomers(e.ctx); filled != 1 {
+		t.Fatalf("filled %d rows, want 1 (Ana's, after %d accounts that cannot be resolved)", filled, unknown)
+	}
+	if left := countContestations(t, e, "payer_customer_id IS NULL"); left != unknown {
+		t.Fatalf("%d rows without customer, want %d", left, unknown)
 	}
 }

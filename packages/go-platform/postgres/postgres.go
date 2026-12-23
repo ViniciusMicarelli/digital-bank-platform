@@ -19,7 +19,20 @@ import (
 
 // Connect opens a pool and verifies the connection.
 func Connect(ctx context.Context, url string) (*pgxpool.Pool, error) {
-	pool, err := pgxpool.New(ctx, url)
+	return ConnectMax(ctx, url, 0)
+}
+
+// ConnectMax is Connect with an explicit pool size (maxConns <= 0 keeps the
+// driver default, which depends on the number of CPUs).
+func ConnectMax(ctx context.Context, url string, maxConns int) (*pgxpool.Pool, error) {
+	cfg, err := pgxpool.ParseConfig(url)
+	if err != nil {
+		return nil, fmt.Errorf("postgres: parse url: %w", err)
+	}
+	if maxConns > 0 {
+		cfg.MaxConns = int32(maxConns)
+	}
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("postgres: open pool: %w", err)
 	}

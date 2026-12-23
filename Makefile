@@ -81,8 +81,8 @@ DEV_CLIENT_TLS := TLS_CA=$(CURDIR)/infrastructure/certs/ca.pem \
 	TLS_KEY=$(CURDIR)/infrastructure/certs/dev-client-key.pem
 
 check-alerts: ## Lint and unit-test the Prometheus alert rules (needs docker; same image as `make up`)
-	docker run --rm --entrypoint promtool -v $(CURDIR)/infrastructure/monitoring/prometheus:/p:ro prom/prometheus:v3.15.1 check rules /p/alerts.yml
-	docker run --rm --entrypoint promtool -v $(CURDIR)/infrastructure/monitoring/prometheus:/p:ro prom/prometheus:v3.15.1 test rules /p/alerts.test.yml
+	docker run --rm --entrypoint promtool -v $(CURDIR)/infrastructure/monitoring/prometheus:/p:ro prom/prometheus:v3.15.1@sha256:fa3302279710be2f21a8301ec17a8b4f2301fd829bd113839b3b6b02b6f191a2 check rules /p/alerts.yml
+	docker run --rm --entrypoint promtool -v $(CURDIR)/infrastructure/monitoring/prometheus:/p:ro prom/prometheus:v3.15.1@sha256:fa3302279710be2f21a8301ec17a8b4f2301fd829bd113839b3b6b02b6f191a2 test rules /p/alerts.test.yml
 
 e2e: ## Run end-to-end tests against the running stack (`make up` first)
 	$(DEV_CLIENT_TLS) go test -tags e2e -count=1 -v ./tests/e2e/...

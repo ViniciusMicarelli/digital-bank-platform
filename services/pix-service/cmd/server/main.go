@@ -38,8 +38,10 @@ func main() {
 	defer telemetry.SetupTracing(ctx, "pix-service", log)()
 	go telemetry.ServeMetrics(ctx, config.String("METRICS_ADDR", ":9104"), log)
 
-	pool, err := postgres.Connect(ctx, config.String("DATABASE_URL",
-		"postgres://bank:bank@localhost:54329/pix?sslmode=disable"))
+	// The pool size is explicit: decisions on contestations keep some of these
+	// connections for their lock (at most half, see pgstore.NewStore).
+	pool, err := postgres.ConnectMax(ctx, config.String("DATABASE_URL",
+		"postgres://bank:bank@localhost:54329/pix?sslmode=disable"), config.Int("DB_MAX_CONNS", 10))
 	if err != nil {
 		log.Error("connect database", "error", err)
 		os.Exit(1)
