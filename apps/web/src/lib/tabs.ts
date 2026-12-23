@@ -9,3 +9,11 @@ export function nextTabIndex(key: string, current: number, count: number): numbe
     default: return null
   }
 }
+
+/** The tab a ?aba= value names: the value if it is one of the tabs, else the first tab (an invalid link never leaves a blank page). */
+export function resolveTab<T extends string>(raw: string | null, tabs: readonly T[]): T {
+  return tabs.find((t) => t === raw) ?? tabs[0]
+}
+
+/** DOM id of a tab button, so a tabpanel can name it with aria-labelledby. */
+export const tabButtonId = (panelId: string, tab: string) => `${panelId}-tab-${tab}`

@@ -106,3 +106,23 @@ func TestNotifications(t *testing.T) {
 		t.Fatalf("bruno sees = %v", l)
 	}
 }
+
+// A customer with no notifications gets 200 and an empty list (an array, never null), which the apps show as the "empty" text;
+// without a token the list is refused (the apps' "could not load" state is a 5xx/4xx of this call, covered in the web tests).
+func TestNotificationsEmptyList(t *testing.T) {
+	carol := login(t, "carol-empty-"+uuid.NewString()[:8])
+	status, list := carol.call("GET", "/v1/notifications?limit=50", nil, nil)
+	if status != 200 {
+		t.Fatalf("status = %d, body %v", status, list)
+	}
+	items, ok := list["notifications"].([]any)
+	if !ok || len(items) != 0 {
+		t.Fatalf("notifications = %#v, want an empty array", list["notifications"])
+	}
+	if list["unread_count"] != float64(0) {
+		t.Fatalf("unread_count = %v", list["unread_count"])
+	}
+	if status, _ := (&client{t: t, base: carol.base}).call("GET", "/v1/notifications?limit=50", nil, nil); status != 401 {
+		t.Fatalf("without a token = %d, want 401", status)
+	}
+}
