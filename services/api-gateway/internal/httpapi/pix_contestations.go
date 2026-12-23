@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -57,6 +58,9 @@ func contestationJSON(c *pixv1.Contestation, viewer string) map[string]any {
 	return out
 }
 
+// maxContestationText bounds the free text of a contestation and of its decision (in characters).
+const maxContestationText = 280
+
 func (a *API) openContestation(w http.ResponseWriter, r *http.Request, acc *accountv1.Account) {
 	key, ok := idempotencyKey(w, r)
 	if !ok {
@@ -72,6 +76,10 @@ func (a *API) openContestation(w http.ResponseWriter, r *http.Request, acc *acco
 	reason, known := pixv1.ContestationReason_value["CONTESTATION_REASON_"+strings.ToUpper(req.Reason)]
 	if !known || reason == 0 {
 		writeError(w, r.Context(), http.StatusBadRequest, "INVALID_REASON", "reason must be SCAM or ACCOUNT_TAKEOVER")
+		return
+	}
+	if utf8.RuneCountInString(strings.TrimSpace(req.Description)) > maxContestationText {
+		writeError(w, r.Context(), http.StatusBadRequest, "DESCRIPTION_TOO_LONG", "description is limited to 280 characters")
 		return
 	}
 	resp, err := a.c.Pix.OpenContestation(r.Context(), &pixv1.OpenContestationRequest{
@@ -150,6 +158,10 @@ func (a *API) decidePixContestation(w http.ResponseWriter, r *http.Request) {
 	}
 	if strings.TrimSpace(req.Reason) == "" {
 		writeError(w, r.Context(), http.StatusBadRequest, "REASON_REQUIRED", "a decision needs a reason")
+		return
+	}
+	if utf8.RuneCountInString(strings.TrimSpace(req.Reason)) > maxContestationText {
+		writeError(w, r.Context(), http.StatusBadRequest, "REASON_TOO_LONG", "reason is limited to 280 characters")
 		return
 	}
 	id := r.PathValue("id")

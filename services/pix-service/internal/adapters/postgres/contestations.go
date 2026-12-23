@@ -18,19 +18,20 @@ import (
 const contestationCols = `id, idempotency_key, transfer_id, end_to_end_id, payer_account_id, receiver_account_id,
 	incoming_transfer_id, amount, reason, description, status, reserved_amount, blocked_amount, unrecoverable_amount,
 	returned_amount, block_transaction_id, return_transfer_id, analysis_deadline_at, decision, decision_reason,
-	decided_by, approved_by, decided_at, created_at, updated_at`
+	decided_by, approved_by, decided_at, created_at, updated_at, payer_customer_id`
 
 func scanContestation(row pgx.Row) (domain.Contestation, error) {
 	var (
 		c                                           domain.Contestation
 		receiver, incoming, blockTx, returnTransfer *uuid.UUID
+		customer                                    *uuid.UUID
 		reason, status, decision                    string
 		deadline, decidedAt                         *time.Time
 	)
 	err := row.Scan(&c.ID, &c.IdempotencyKey, &c.TransferID, &c.EndToEndID, &c.PayerAccountID, &receiver,
 		&incoming, &c.Amount, &reason, &c.Description, &status, &c.ReservedAmount, &c.BlockedAmount, &c.UnrecoverableAmount,
 		&c.ReturnedAmount, &blockTx, &returnTransfer, &deadline, &decision, &c.DecisionReason,
-		&c.DecidedBy, &c.ApprovedBy, &decidedAt, &c.CreatedAt, &c.UpdatedAt)
+		&c.DecidedBy, &c.ApprovedBy, &decidedAt, &c.CreatedAt, &c.UpdatedAt, &customer)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return c, fmt.Errorf("%w: contestation", domain.ErrNotFound)
 	}
@@ -43,6 +44,9 @@ func scanContestation(row pgx.Row) (domain.Contestation, error) {
 		if src != nil {
 			*dst = *src
 		}
+	}
+	if customer != nil {
+		c.PayerCustomerID = *customer
 	}
 	if deadline != nil {
 		c.AnalysisDeadlineAt = *deadline
@@ -60,7 +64,13 @@ func (s *Store) CreateContestation(ctx context.Context, c domain.Contestation, r
 	)
 	err := pg.InTx(ctx, s.pool, func(tx pgx.Tx) error {
 		// One creation per payer at a time: the monthly limit cannot be raced.
-		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1::TEXT, 0))`, "med:"+c.PayerAccountID.String()); err != nil {
+		// The payer is the customer when known (all their accounts share one
+		// limit), else the account.
+		payer := c.PayerAccountID
+		if c.PayerCustomerID != uuid.Nil {
+			payer = c.PayerCustomerID
+		}
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1::TEXT, 0))`, "med:"+payer.String()); err != nil {
 			return err
 		}
 		prev, err := scanContestation(tx.QueryRow(ctx, `SELECT `+contestationCols+` FROM pix_contestations WHERE idempotency_key = $1`, c.IdempotencyKey))
@@ -76,12 +86,23 @@ func (s *Store) CreateContestation(ctx context.Context, c domain.Contestation, r
 		}
 		monthStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
 		var n int
-		if err := tx.QueryRow(ctx, `SELECT count(*) FROM pix_contestations WHERE payer_account_id = $1 AND created_at >= $2`,
-			c.PayerAccountID, monthStart).Scan(&n); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM pix_contestations
+			 WHERE (payer_account_id = $1 OR payer_customer_id = $2) AND created_at >= $3`,
+			c.PayerAccountID, nullable(c.PayerCustomerID), monthStart).Scan(&n); err != nil {
 			return err
 		}
 		if n >= rules.MonthlyLimit {
 			return fmt.Errorf("%w: %d per month", domain.ErrContestationLimit, rules.MonthlyLimit)
+		}
+		// A rejected Pix was reviewed by analysts: it is contested again only
+		// after the cooldown (never, by default). An expired one never was.
+		var rejectedAt *time.Time
+		if err := tx.QueryRow(ctx, `SELECT max(decided_at) FROM pix_contestations
+			 WHERE transfer_id = $1 AND status = 'REJECTED'`, c.TransferID).Scan(&rejectedAt); err != nil {
+			return err
+		}
+		if rejectedAt != nil && (rules.RejectCooldown <= 0 || now.Before(rejectedAt.Add(rules.RejectCooldown))) {
+			return domain.ErrContestationRejected
 		}
 		if c.Internal() {
 			// Reserve room on the receiver's incoming Pix before anything is
@@ -102,10 +123,11 @@ func (s *Store) CreateContestation(ctx context.Context, c domain.Contestation, r
 		}
 		_, err = tx.Exec(ctx, `
 			INSERT INTO pix_contestations (id, idempotency_key, fingerprint, transfer_id, end_to_end_id, payer_account_id,
-			    receiver_account_id, incoming_transfer_id, amount, reason, description, status, reserved_amount)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+			    receiver_account_id, incoming_transfer_id, amount, reason, description, status, reserved_amount, payer_customer_id)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
 			c.ID, c.IdempotencyKey, c.Fingerprint(), c.TransferID, c.EndToEndID, c.PayerAccountID,
-			nullable(c.ReceiverAccountID), nullable(c.IncomingTransferID), c.Amount, c.Reason, c.Description, c.Status, c.ReservedAmount)
+			nullable(c.ReceiverAccountID), nullable(c.IncomingTransferID), c.Amount, c.Reason, c.Description, c.Status, c.ReservedAmount,
+			nullable(c.PayerCustomerID))
 		if pg.IsUniqueViolation(err, "pix_contestations_one_active") {
 			return domain.ErrContestationActive
 		}
@@ -160,7 +182,8 @@ func (s *Store) UpdateContestation(ctx context.Context, id uuid.UUID, change fun
 		_, err = tx.Exec(ctx, `
 			UPDATE pix_contestations SET status = $2, reserved_amount = $3, blocked_amount = $4, unrecoverable_amount = $5,
 			    returned_amount = $6, block_transaction_id = $7, return_transfer_id = $8, analysis_deadline_at = $9,
-			    decision = $10, decision_reason = $11, decided_by = $12, approved_by = $13, decided_at = $14, updated_at = now()
+			    decision = $10, decision_reason = $11, decided_by = $12, approved_by = $13, decided_at = $14, updated_at = now(),
+			    attempts = 0, last_attempt_at = NULL
 			 WHERE id = $1`,
 			c.ID, c.Status, c.ReservedAmount, c.BlockedAmount, c.UnrecoverableAmount, c.ReturnedAmount,
 			nullable(c.BlockTransactionID), nullable(c.ReturnTransferID), nullableTime(c.AnalysisDeadlineAt),
@@ -205,12 +228,19 @@ func (s *Store) ContestationQueue(ctx context.Context, statuses []domain.Contest
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (domain.Contestation, error) { return scanContestation(r) })
 }
 
-func (s *Store) UnfinishedContestations(ctx context.Context, before, now time.Time, limit int) ([]uuid.UUID, error) {
+func (s *Store) UnfinishedContestations(ctx context.Context, before, now time.Time, base, ceiling time.Duration, limit int) ([]uuid.UUID, error) {
+	// A row that failed waits base * 2^attempts (capped) after its last
+	// attempt, and the scan serves the least recently attempted first: a few
+	// rows that always fail cannot keep the others out of the batch.
 	rows, err := s.pool.Query(ctx, `
 		SELECT id FROM pix_contestations
-		 WHERE (status IN ('REQUESTED', 'ACCEPTING', 'REJECTING', 'EXPIRING') AND updated_at < $1)
-		    OR (status = 'BLOCKED' AND analysis_deadline_at <= $2)
-		 ORDER BY updated_at LIMIT $3`, before, now, limit)
+		 WHERE manual_review_at IS NULL
+		   AND ((status IN ('REQUESTED', 'ACCEPTING', 'REJECTING', 'EXPIRING') AND updated_at < $1)
+		     OR (status = 'BLOCKED' AND analysis_deadline_at <= $2))
+		   AND (last_attempt_at IS NULL
+		     OR last_attempt_at + make_interval(secs => LEAST($3::float8 * power(2, LEAST(GREATEST(attempts - 1, 0), 20)), $4::float8)) <= $2)
+		 ORDER BY COALESCE(last_attempt_at, updated_at), id LIMIT $5`,
+		before, now, base.Seconds(), ceiling.Seconds(), limit)
 	if err != nil {
 		return nil, err
 	}
@@ -218,4 +248,17 @@ func (s *Store) UnfinishedContestations(ctx context.Context, before, now time.Ti
 		var id uuid.UUID
 		return id, r.Scan(&id)
 	})
+}
+
+func (s *Store) RecordContestationAttempt(ctx context.Context, id uuid.UUID, now time.Time) (int, error) {
+	var n int
+	err := s.pool.QueryRow(ctx, `UPDATE pix_contestations SET attempts = attempts + 1, last_attempt_at = $2
+		 WHERE id = $1 RETURNING attempts`, id, now).Scan(&n)
+	return n, err
+}
+
+func (s *Store) ParkContestation(ctx context.Context, id uuid.UUID, now time.Time, reason string) error {
+	_, err := s.pool.Exec(ctx, `UPDATE pix_contestations SET manual_review_at = $2, manual_review_reason = $3
+		 WHERE id = $1 AND manual_review_at IS NULL`, id, now, reason)
+	return err
 }

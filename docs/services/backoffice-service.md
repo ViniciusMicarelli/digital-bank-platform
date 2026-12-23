@@ -2,7 +2,7 @@
 
 ## Responsibility
 
-Makes what bank staff do **accountable**: a tamper-evident audit trail of every back-office action and **four-eyes approvals**, where a sensitive action requested by one analyst only runs once a different analyst approves it. Only the api-gateway calls it; it calls account-service, credit-service and transaction-service to carry out approved actions.
+Makes what bank staff do **accountable**: a tamper-evident audit trail of every back-office action and **four-eyes approvals**, where a sensitive action requested by one analyst only runs once a different analyst approves it. The api-gateway calls it, and pix-service calls `ListApprovals` to confirm a Pix contestation approval before applying a decision above the four-eyes amount; it calls account-service, credit-service and transaction-service to carry out approved actions.
 
 ## Capabilities
 

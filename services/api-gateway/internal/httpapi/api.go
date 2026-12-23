@@ -268,6 +268,7 @@ func writeGRPCError(w http.ResponseWriter, ctx context.Context, err error) {
 		codes.AlreadyExists:      http.StatusConflict,
 		codes.Aborted:            http.StatusConflict,
 		codes.FailedPrecondition: http.StatusUnprocessableEntity,
+		codes.ResourceExhausted:  http.StatusTooManyRequests,
 		codes.Unauthenticated:    http.StatusUnauthorized,
 		codes.PermissionDenied:   http.StatusForbidden,
 		codes.Unavailable:        http.StatusServiceUnavailable,

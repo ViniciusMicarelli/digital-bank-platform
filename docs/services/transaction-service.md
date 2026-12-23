@@ -53,8 +53,8 @@ Defined in [`contracts/proto/bank/transaction/v1/transaction.proto`](../../contr
 |---|---|
 | `CreateTransfer` | Internal transfer (idempotent on `idempotency_key`) |
 | `ReserveOutgoing` | Limit + hold, ends `RESERVED` |
-| `CompleteTransaction` | Capture the hold |
-| `CompensateTransaction` | Release the hold and restore the limit |
+| `CompleteTransaction` | Capture the hold. The caller must be allowed to post that transaction type: a `PIX_MED_BLOCK` hold is decided only by pix-service |
+| `CompensateTransaction` | Release the hold and restore the limit (same caller rule) |
 | `CreditIncoming` | Credit money arriving from outside |
 | `GetTransaction` | Current state |
 

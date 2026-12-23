@@ -158,6 +158,7 @@ func (f *fakeTxs) CreditIncoming(_ context.Context, key string, to uuid.UUID, am
 }
 
 type env struct {
+	accounts *fakeAccounts
 	qrSigner application.QRSigner
 	svc      *application.Service
 	store    *pgstore.Store
@@ -173,7 +174,7 @@ func setup(t *testing.T) env {
 	pool := pgtest.NewDB(t, migrations.FS, ".")
 	ana, bruno := uuid.New(), uuid.New()
 	accounts := &fakeAccounts{holders: map[uuid.UUID]ports.Holder{
-		ana:   {Name: "Ana Silva", Document: "52998224725", Active: true},
+		ana:   {Name: "Ana Silva", Document: "52998224725", Active: true, CustomerID: uuid.New()},
 		bruno: {Name: "Bruno Lima", Document: "11144477735", Active: true},
 	}}
 	txs := newTxs()
@@ -181,7 +182,7 @@ func setup(t *testing.T) env {
 	store := pgstore.NewStore(pool)
 	svc := application.New(store, accounts, txs, simulator.NewDirectory(), simulator.NewSPI(),
 		slog.New(slog.NewTextHandler(io.Discard, nil)))
-	return env{svc: svc, store: store, pool: pool, txs: txs, ana: ana, bruno: bruno, ctx: context.Background()}
+	return env{accounts: accounts, svc: svc, store: store, pool: pool, txs: txs, ana: ana, bruno: bruno, ctx: context.Background()}
 }
 
 func brl(s string) money.Money { return money.MustParse(s, money.BRL) }

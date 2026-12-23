@@ -11,6 +11,7 @@ import (
 	_ "time/tzdata" // schedules use America/Sao_Paulo; the scratch image has no zoneinfo
 
 	accountv1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/account/v1"
+	backofficev1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/backoffice/v1"
 	pixv1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/pix/v1"
 	txv1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/transaction/v1"
 	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/config"
@@ -61,6 +62,14 @@ func main() {
 		os.Exit(1)
 	}
 	defer txConn.Close()
+	// Four-eyes decisions are verified at the back office (the dial is lazy:
+	// the two services may start in any order).
+	backofficeConn, err := grpcserver.Dial(config.String("BACKOFFICE_ADDR", "127.0.0.1:9013"))
+	if err != nil {
+		log.Error("dial backoffice", "error", err)
+		os.Exit(1)
+	}
+	defer backofficeConn.Close()
 
 	store := pgstore.NewStore(pool)
 	app := application.New(store,
@@ -84,7 +93,9 @@ func main() {
 	rules.AnalysisWindow = config.Duration("PIX_MED_ANALYSIS_WINDOW", rules.AnalysisWindow)
 	rules.MonthlyLimit = config.Int("PIX_MED_MONTHLY_LIMIT", rules.MonthlyLimit)
 	rules.FourEyesAbove = int64(config.Int("PIX_MED_FOUR_EYES_ABOVE_MINOR", int(rules.FourEyesAbove)))
+	rules.RejectCooldown = config.Duration("PIX_MED_REJECT_COOLDOWN", rules.RejectCooldown)
 	app.SetContestationRules(rules)
+	app.SetApprovals(clients.NewApprovals(backofficev1.NewBackOfficeServiceClient(backofficeConn)))
 	app.SetQRFetcher(qrfetch.New(config.String("PIX_QR_SCHEME", "https")))
 	go app.RunSchedules(ctx, config.Duration("SCHEDULE_INTERVAL", 30*time.Second))
 

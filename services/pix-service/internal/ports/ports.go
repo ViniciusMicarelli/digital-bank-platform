@@ -92,6 +92,9 @@ type Holder struct {
 	Name     string
 	Document string
 	Active   bool
+	// CustomerID owns the account (uuid.Nil when unknown): the monthly
+	// contestation limit counts the customer, not each account.
+	CustomerID uuid.UUID
 }
 
 type Accounts interface {
@@ -176,6 +179,28 @@ type ContestationStore interface {
 	// ContestationQueue lists contestations in the given statuses, oldest first.
 	ContestationQueue(ctx context.Context, statuses []domain.ContestationStatus, limit int) ([]domain.Contestation, error)
 	// UnfinishedContestations returns those with an effect waiting (not
-	// touched since before) or whose analysis deadline has passed.
-	UnfinishedContestations(ctx context.Context, before, now time.Time, limit int) ([]uuid.UUID, error)
+	// touched since before) or whose analysis deadline has passed, least
+	// recently attempted first. One that failed is not offered again until
+	// base * 2^attempts (at most max) has passed since its last attempt, and
+	// one parked for manual review never is.
+	UnfinishedContestations(ctx context.Context, before, now time.Time, base, max time.Duration, limit int) ([]uuid.UUID, error)
+	// RecordContestationAttempt counts a failed attempt to finish id and
+	// returns how many in a row have failed.
+	RecordContestationAttempt(ctx context.Context, id uuid.UUID, now time.Time) (int, error)
+	// ParkContestation takes id out of the recovery scan until a person looks at it.
+	ParkContestation(ctx context.Context, id uuid.UUID, now time.Time, reason string) error
+}
+
+// ContestationApproval is a four-eyes approval granted for a decision.
+type ContestationApproval struct {
+	RequestedBy string // the analyst who proposed the decision
+	ApprovedBy  string // the different analyst who approved it
+}
+
+// Approvals checks, at its source (the back office), that a second analyst
+// really approved a decision: the names that arrive in a request are not proof.
+type Approvals interface {
+	// ContestationApproval returns the approved request to decide the
+	// contestation as d, or domain.ErrApprovalRequired when there is none.
+	ContestationApproval(ctx context.Context, contestation uuid.UUID, d domain.Decision) (ContestationApproval, error)
 }
