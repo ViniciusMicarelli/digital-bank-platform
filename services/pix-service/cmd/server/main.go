@@ -25,6 +25,7 @@ import (
 	"github.com/ViniciusMicarelli/digital-bank-platform/services/pix-service/internal/adapters/qrfetch"
 	"github.com/ViniciusMicarelli/digital-bank-platform/services/pix-service/internal/adapters/simulator"
 	"github.com/ViniciusMicarelli/digital-bank-platform/services/pix-service/internal/application"
+	"github.com/ViniciusMicarelli/digital-bank-platform/services/pix-service/internal/domain"
 	"github.com/ViniciusMicarelli/digital-bank-platform/services/pix-service/migrations"
 )
 
@@ -76,6 +77,14 @@ func main() {
 		}
 		app.SetQRSigner(application.NewQRSigner(seed, config.String("PIX_QR_LOCATION", "pix.digitalbank.example/pix/qr/v2")))
 	}
+	// Contestation (simulated MED): the deadlines and the limit are configuration
+	// of the simulation, not the BCB's rules.
+	rules := domain.DefaultContestationRules()
+	rules.OpenWindow = config.Duration("PIX_MED_OPEN_WINDOW", rules.OpenWindow)
+	rules.AnalysisWindow = config.Duration("PIX_MED_ANALYSIS_WINDOW", rules.AnalysisWindow)
+	rules.MonthlyLimit = config.Int("PIX_MED_MONTHLY_LIMIT", rules.MonthlyLimit)
+	rules.FourEyesAbove = int64(config.Int("PIX_MED_FOUR_EYES_ABOVE_MINOR", int(rules.FourEyesAbove)))
+	app.SetContestationRules(rules)
 	app.SetQRFetcher(qrfetch.New(config.String("PIX_QR_SCHEME", "https")))
 	go app.RunSchedules(ctx, config.Duration("SCHEDULE_INTERVAL", 30*time.Second))
 
