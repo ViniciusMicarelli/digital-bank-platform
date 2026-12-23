@@ -108,13 +108,20 @@ export const savingsRoutes: Route[] = [
     return { movement: movementView(m) }
   })],
   ['PUT', '/v1/accounts/:id/savings/:bid/schedule', (c, r) => {
+    const key = r.headers['idempotency-key']
+    if (!key) fail(400, 'IDEMPOTENCY_KEY_REQUIRED')
     const b = active(c, r.params.bid)
     const day = Number(r.body.day)
     if (!Number.isInteger(day) || day < 1 || day > 28) reject('Escolha um dia entre 1 e 28.')
-    b.schedule = { cents: positive(r.body.amount), day, nextRun: nextRun(c, day), lastFailure: '' }
-    c.save()
-    return view(b, true)
+    const cents = positive(r.body.amount)
+    // Same key and same body: the same box, once. Same key, other body: 409.
+    return c.once(key, () => {
+      b.schedule = { cents, day, nextRun: nextRun(c, day), lastFailure: '' }
+      c.save()
+      return view(b, true)
+    }, `${b.id}:${cents}:${day}`)
   }],
+
   ['DELETE', '/v1/accounts/:id/savings/:bid/schedule', (c, r) => {
     const b = active(c, r.params.bid)
     if (!b.schedule) fail(404, 'NO_SCHEDULE')

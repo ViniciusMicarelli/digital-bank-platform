@@ -370,7 +370,7 @@ describe('savings', () => {
     ok(server, 'POST', `/v1/sandbox/accounts/${ACC}/savings/${box.id}/yield`, { days: 30 })
     const detail = ok(server, 'GET', `/v1/accounts/${ACC}/savings/${box.id}`)
     expect(num(detail.yielded)).toBeGreaterThan(0)
-    ok(server, 'PUT', `/v1/accounts/${ACC}/savings/${box.id}/schedule`, { amount: '50.00', day: 5 })
+    ok(server, 'PUT', `/v1/accounts/${ACC}/savings/${box.id}/schedule`, { amount: '50.00', day: 5 }, { 'idempotency-key': 'schedule-put-0001' })
     const runPath = `/v1/sandbox/accounts/${ACC}/savings/${box.id}/schedule/run`
     const runHeaders = { 'idempotency-key': 'schedule-run-0001' }
     call(server, 'POST', runPath, undefined, runHeaders)
@@ -487,5 +487,35 @@ describe('state', () => {
       globalThis.fetch = realFetch
     }
     expect(seen).toEqual([])
+  })
+})
+
+describe('savings schedule idempotency', () => {
+  const setup = () => {
+    const { server } = boot()
+    const box = ok(server, 'POST', `/v1/accounts/${ACC}/savings`, { name: 'Viagem', goal: '2000.00' })
+    return { server, url: `/v1/accounts/${ACC}/savings/${box.id}/schedule` }
+  }
+
+  it('refuses the schedule without an Idempotency-Key', () => {
+    const { server, url } = setup()
+    const r = call(server, 'PUT', url, { amount: '50.00', day: 5 })
+    expect(r.status).toBe(400)
+    expect(code(r)).toBe('IDEMPOTENCY_KEY_REQUIRED')
+  })
+
+  it('replays the same key and body as the same schedule, and refuses other data with 409', () => {
+    const { server, url } = setup()
+    const h = { 'idempotency-key': 'schedule-key-0001' }
+    const first = ok(server, 'PUT', url, { amount: '50.00', day: 5 }, h)
+    const again = ok(server, 'PUT', url, { amount: '50.00', day: 5 }, h)
+    expect(again).toEqual(first)
+    const other = call(server, 'PUT', url, { amount: '70.00', day: 5 }, h)
+    expect(other.status).toBe(409)
+    expect(code(other)).toBe('IDEMPOTENCY_CONFLICT')
+    expect(code(call(server, 'PUT', url, { amount: '50.00', day: 6 }, h))).toBe('IDEMPOTENCY_CONFLICT')
+    // A new key may change it.
+    const changed = ok<any>(server, 'PUT', url, { amount: '70.00', day: 5 }, { 'idempotency-key': 'schedule-key-0002' })
+    expect(num(changed.schedule.amount)).toBe(70)
   })
 })

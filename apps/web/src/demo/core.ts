@@ -348,11 +348,16 @@ export class Ctx {
   }
 
   /** The same answer for the same Idempotency-Key, like the real API. */
-  once<T>(key: string | undefined, run: () => T): T {
+  once<T>(key: string | undefined, run: () => T, fingerprint?: string): T {
     if (!key) return run()
+    if (fingerprint !== undefined) {
+      const used = this.s.idempotency[`${key}#fp`]
+      if (used !== undefined && used !== fingerprint) fail(409, 'IDEMPOTENCY_CONFLICT')
+    }
     const seen = this.s.idempotency[key] as { __reply?: { status: number; body: unknown; text?: string } } | undefined
     if (seen !== undefined) return (seen.__reply ? new Reply(seen.__reply.status, seen.__reply.body, seen.__reply.text) : seen) as T
     const result = run()
+    if (fingerprint !== undefined) this.s.idempotency[`${key}#fp`] = fingerprint
     this.s.idempotency[key] = result instanceof Reply ? { __reply: { status: result.status, body: result.body, text: result.text } } : result
     const keys = Object.keys(this.s.idempotency)
     if (keys.length > 300) delete this.s.idempotency[keys[0]]
