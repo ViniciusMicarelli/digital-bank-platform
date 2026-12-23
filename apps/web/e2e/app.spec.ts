@@ -423,8 +423,8 @@ test('card monthly limit', async ({ page }) => {
   await fund(page, '200,00')
   await page.goto('/cartoes')
   await page.getByRole('button', { name: 'Criar cartão virtual' }).click()
-  await page.getByRole('button', { name: 'Definir limite mensal' }).click()
-  await page.getByLabel('Limite por mês').fill('50')
+  // The limit form is always visible in "Controles de Segurança" (DBANK-DEV-1223); there is no button to open it.
+  await page.getByLabel('Limite Mensal (R$)').fill('50')
   await page.getByRole('button', { name: 'Salvar limite' }).click()
   await expect(page.getByText('usados este mês', { exact: false })).toBeVisible()
 
