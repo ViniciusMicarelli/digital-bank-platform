@@ -1,17 +1,18 @@
-import { createSubmissionKey, errorMessage, formatBRL, type Party, type PixContact, type PixKey } from '@bank/core'
+import { createSubmissionKey, errorMessage, formatBRL, type Party, type PixContact, type PixKey, type PixTransfer } from '@bank/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, IdCard, KeyRound, Mail, QrCode, Send, Share2, Smartphone, Star, type LucideIcon } from 'lucide-react-native'
+import { Check, IdCard, KeyRound, Mail, QrCode, Send, Share2, ShieldAlert, Smartphone, Star, type LucideIcon } from 'lucide-react-native'
 import QRCode from 'qrcode'
 import { useRef, useState } from 'react'
 import { ScrollView, Share, View } from 'react-native'
 import Animated, { ZoomIn } from 'react-native-reanimated'
 import { SvgXml } from 'react-native-svg'
+import { ContestForm, Contestations } from '../../components/PixContestations'
 import { Button, Card, Field, MoneyField, Muted, Notice, Press, Row, Sandbox, Screen, Segmented, Txt } from '../../components/ui'
 import { api } from '../../lib/client'
 import { useAccount } from '../../lib/queries'
 import { font, useTheme } from '../../lib/theme'
 
-type Tab = 'enviar' | 'receber' | 'pagar'
+type Tab = 'enviar' | 'receber' | 'pagar' | 'contestar'
 const keyIcons: Record<string, LucideIcon> = { EMAIL: Mail, PHONE: Smartphone, CPF: IdCard, EVP: KeyRound }
 
 function Avatar({ name }: { name: string }) {
@@ -24,7 +25,7 @@ function Avatar({ name }: { name: string }) {
   )
 }
 
-function Success({ title, detail, onAgain }: { title: string; detail: string; onAgain: () => void }) {
+function Success({ title, detail, onAgain, onContest }: { title: string; detail: string; onAgain: () => void; onContest?: () => void }) {
   const { c } = useTheme()
   return (
     <Card>
@@ -35,6 +36,7 @@ function Success({ title, detail, onAgain }: { title: string; detail: string; on
         <Txt variant="heading">{title}</Txt>
         <Txt variant="label" tone="fg2">{detail}</Txt>
       </View>
+      {onContest && <Button title="Contestar Pix" variant="ghost" icon={ShieldAlert} onPress={onContest} />}
       <Button title="Novo Pix" variant="secondary" onPress={onAgain} />
     </Card>
   )
@@ -42,13 +44,13 @@ function Success({ title, detail, onAgain }: { title: string; detail: string; on
 
 const norm = (k: string) => k.toLowerCase().replace(/[^a-z0-9@.]/g, '')
 
-function SendPix({ accountId }: { accountId: string }) {
+function SendPix({ accountId, onContest }: { accountId: string; onContest: (t: PixTransfer) => void }) {
   const { c } = useTheme()
   const qc = useQueryClient()
   const [key, setKey] = useState('')
   const [owner, setOwner] = useState<Party | null>(null)
   const [amount, setAmount] = useState<string | null>(null)
-  const [done, setDone] = useState<string | null>(null)
+  const [done, setDone] = useState<{ text: string; transfer: PixTransfer } | null>(null)
   const [error, setError] = useState('')
   const sendKey = useRef(createSubmissionKey()).current
   const contacts = useQuery({
@@ -67,12 +69,12 @@ function SendPix({ accountId }: { accountId: string }) {
     onSuccess: (r) => { setOwner(r.owner); setError('') }, onError: (e) => setError(errorMessage(e)),
   })
   const send = useMutation({
-    mutationFn: (idempotencyKey: string) => api('POST', `/v1/accounts/${accountId}/pix/transfers`, { body: { key: key.trim(), amount, description: '' }, idempotent: idempotencyKey }),
-    onSuccess: () => { sendKey.reset(); setDone(`${formatBRL(amount!)} para ${owner!.name}`); for (const k of ['balance', 'pix']) qc.invalidateQueries({ queryKey: [k] }) },
+    mutationFn: (idempotencyKey: string) => api<PixTransfer>('POST', `/v1/accounts/${accountId}/pix/transfers`, { body: { key: key.trim(), amount, description: '' }, idempotent: idempotencyKey }),
+    onSuccess: (t) => { sendKey.reset(); setDone({ text: `${formatBRL(amount!)} para ${owner!.name}`, transfer: t }); for (const k of ['balance', 'pix']) qc.invalidateQueries({ queryKey: [k] }) },
     onError: (e) => setError(errorMessage(e)),
   })
   const reset = () => { setKey(''); setOwner(null); setDone(null); setError(''); sendKey.reset() }
-  if (done) return <Success title="Pix enviado ✓" detail={done} onAgain={reset} />
+  if (done) return <Success title="Pix enviado ✓" detail={done.text} onAgain={reset} onContest={done.transfer.status === 'COMPLETED' ? () => onContest(done.transfer) : undefined} />
   return (
     <Card title="Enviar Pix" icon={Send}>
       {!owner ? (
@@ -214,13 +216,18 @@ function PayQR({ accountId }: { accountId: string }) {
 export default function Pix() {
   const account = useAccount()
   const [tab, setTab] = useState<Tab>('enviar')
+  const [contesting, setContesting] = useState<PixTransfer | null>(null)
   if (!account) return null
+  const contest = (t: PixTransfer) => { setContesting(t); setTab('contestar') }
   return (
     <Screen title="Pix" subtitle="Transferências instantâneas, 24 horas por dia.">
-      <Segmented<Tab> value={tab} onChange={setTab} options={[['enviar', 'Enviar'], ['receber', 'Receber'], ['pagar', 'Copia e cola']]} />
-      {tab === 'enviar' && <SendPix accountId={account.id} />}
+      <Segmented<Tab> value={tab} onChange={setTab} options={[['enviar', 'Enviar'], ['receber', 'Receber'], ['pagar', 'Copia e cola'], ['contestar', 'Contestações']]} />
+      {tab === 'enviar' && <SendPix accountId={account.id} onContest={contest} />}
       {tab === 'receber' && <Receive accountId={account.id} />}
       {tab === 'pagar' && <PayQR accountId={account.id} />}
+      {tab === 'contestar' && (contesting
+        ? <ContestForm accountId={account.id} transfer={contesting} onDone={() => setContesting(null)} onCancel={() => setContesting(null)} />
+        : <Contestations accountId={account.id} onContest={setContesting} />)}
       <Muted> </Muted>
     </Screen>
   )

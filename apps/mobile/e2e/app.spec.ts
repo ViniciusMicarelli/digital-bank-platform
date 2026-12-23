@@ -60,6 +60,17 @@ test('a new customer onboards, receives and sends Pix, and uses the card', async
   await button(/Enviar R\$ 40,00/).click()
   await expect(page.getByText('Pix enviado ✓').filter({ visible: true }).first()).toBeVisible()
 
+  // Contest it from the receipt: pick the reason, send, and follow it in the list.
+  await button('Contestar Pix').click()
+  await button('Minha conta foi invadida').click()
+  await expect(button('Minha conta foi invadida, selecionado')).toBeVisible()
+  await field('Conte mais (opcional)').fill('Não reconheço este Pix')
+  await button('Enviar contestação').click()
+  await expect(page.getByText('Pix que você contestou').filter({ visible: true }).first()).toBeVisible()
+  await expect(page.getByText(/R\$ 40,00 · Em análise/).filter({ visible: true }).first()).toBeVisible()
+  await expect(page.getByText('✓ Contestação aberta').filter({ visible: true }).first()).toBeVisible()
+  await shot(page, 'm05-pix-contestation')
+
   await page.getByRole('tab', { name: /Início/ }).filter({ visible: true }).first().click()
   await expect(page.getByLabel('Saldo', { exact: true }).filter({ visible: true })).toHaveText('R$ 210,00')
   // The statement row (exact text), not the notification banner that mentions her.

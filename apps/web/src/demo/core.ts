@@ -192,6 +192,8 @@ export interface State {
   keys: (PixKey & { cents?: never })[]
   contacts: Contact[]
   transfers: PixTransferRec[]
+  /** Pix contestations (simulated MED); absent in states saved before they existed. */
+  contestations?: { id: string; transferId: string; reason: string; description: string; cents: number; at: string }[]
   qrs: QrRec[]
   cards: CardRec[]
   purchases: PurchaseRec[]

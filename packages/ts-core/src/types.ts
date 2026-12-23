@@ -70,6 +70,81 @@ export interface PixTransfer {
   refunded?: Money
 }
 
+/** A Pix contestation (simulated MED). The receiver's view has no reason, description or payer. */
+/** The states the backend really sends: REQUESTED (not blocked yet), BLOCKED (analysis), ACCEPTING / REJECTING / EXPIRING (decided, money moving), then a final one. */
+export type ContestationStatus = 'REQUESTED' | 'BLOCKED' | 'ACCEPTING' | 'REJECTING' | 'EXPIRING' | 'RETURNED' | 'REJECTED' | 'EXPIRED' | 'NOT_RECOVERABLE'
+
+/** Longest free text (description of a contestation, reason of a decision) the backend accepts. */
+export const contestationTextMax = 280
+export interface PixContestation {
+  id: string
+  end_to_end_id: string
+  status: ContestationStatus
+  role: 'PAYER' | 'RECEIVER'
+  blocked: Money
+  returned: Money
+  created_at: string
+  updated_at: string
+  analysis_deadline_at?: string
+  // payer only
+  transfer_id?: string
+  amount?: Money
+  unrecoverable?: Money
+  reason?: 'SCAM' | 'ACCOUNT_TAKEOVER'
+  description?: string
+  decision?: 'ACCEPT' | 'REJECT'
+  decision_reason?: string
+  // receiver only
+  released?: boolean
+  // analysts
+  payer_account_id?: string
+  receiver_account_id?: string
+  decided_by?: string
+  approved_by?: string
+  needs_second_analyst?: boolean
+}
+
+export const contestationReasons: Record<string, string> = {
+  SCAM: 'Caí em um golpe',
+  ACCOUNT_TAKEOVER: 'Minha conta foi invadida',
+}
+
+export const contestationStatusLabels: Record<ContestationStatus, string> = {
+  REQUESTED: 'Em abertura',
+  BLOCKED: 'Em análise',
+  ACCEPTING: 'Devolvendo o valor',
+  REJECTING: 'Liberando o valor',
+  EXPIRING: 'Liberando o valor',
+  RETURNED: 'Devolvido',
+  REJECTED: 'Recusada',
+  EXPIRED: 'Prazo encerrado',
+  NOT_RECOVERABLE: 'Sem saldo para bloquear',
+}
+
+export type ContestationTone = 'amber' | 'green' | 'slate' | 'red'
+export const contestationTone: Record<ContestationStatus, ContestationTone> = {
+  REQUESTED: 'amber', BLOCKED: 'amber', ACCEPTING: 'amber', REJECTING: 'amber', EXPIRING: 'amber',
+  RETURNED: 'green', REJECTED: 'slate', EXPIRED: 'slate', NOT_RECOVERABLE: 'red',
+}
+
+/** A contestation whose money is settled: nothing else will happen to it. */
+export const contestationIsFinal = (s: ContestationStatus) => s === 'RETURNED' || s === 'REJECTED' || s === 'EXPIRED' || s === 'NOT_RECOVERABLE'
+
+/** What the screen says about the money: the blocked amount only exists once the block ran. */
+export function contestationStep(c: Pick<PixContestation, 'status' | 'blocked' | 'returned'>, money: (m: Money) => string): { block: [string, boolean]; decision: [string, boolean] } {
+  const s = c.status
+  const block: [string, boolean] = s === 'REQUESTED' ? ['Bloqueando o valor na conta de quem recebeu', false]
+    : s === 'NOT_RECOVERABLE' ? ['Nada para bloquear na conta de quem recebeu', true]
+    : [`Valor bloqueado: ${money(c.blocked)}`, true]
+  const decision: [string, boolean] = s === 'RETURNED' ? [`Devolvido a você: ${money(c.returned)}`, true]
+    : s === 'REJECTED' ? ['Contestação recusada, o valor foi liberado', true]
+    : s === 'EXPIRED' ? ['Prazo da análise encerrado, o valor foi liberado', true]
+    : s === 'ACCEPTING' ? ['Decisão tomada: devolvendo o valor a você', false]
+    : s === 'REJECTING' || s === 'EXPIRING' ? ['Decisão tomada: liberando o valor', false]
+    : ['Decisão do banco', s === 'NOT_RECOVERABLE']
+  return { block, decision }
+}
+
 export interface CardSecurityControls {
   frozen: boolean
   allow_online: boolean

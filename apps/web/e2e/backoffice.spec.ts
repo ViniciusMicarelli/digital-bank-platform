@@ -216,3 +216,49 @@ test('a manual credit needs a second analyst', async ({ page, browser, request }
   await expect.poll(balance).toBe('25.00')
   await other.close()
 })
+
+test('a customer contests a Pix and an analyst accepts it', async ({ page, browser }) => {
+  await onboard(page)
+  await fund(page, '200,00')
+  await page.goto('/pix?aba=enviar')
+  await page.getByLabel('Chave Pix').fill('maria@outrobanco.com.br')
+  await page.getByRole('button', { name: 'Continuar' }).click()
+  await page.getByLabel('Valor').fill('33,37')
+  await confirmMoneyAction(page, /^Enviar R\$ 33,37/)
+  await expect(page.getByText('Pix enviado').first()).toBeVisible()
+
+  // From the receipt, by keyboard: open, pick the reason, describe, send.
+  const story = `Falso vendedor ${crypto.randomUUID().slice(0, 6)}`
+  await page.getByRole('button', { name: 'Contestar Pix' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Contestar Pix' })
+  await expect(dialog.getByLabel('O que aconteceu?')).toBeFocused()
+  await dialog.getByLabel('O que aconteceu?').selectOption('SCAM')
+  await page.keyboard.press('Tab')
+  await expect(dialog.getByLabel('Conte mais (opcional)')).toBeFocused()
+  await page.keyboard.type(story)
+  await dialog.getByRole('button', { name: 'Contestar Pix' }).click()
+  await expect(page.getByText('Pix que você contestou')).toBeVisible()
+  await expect(page.getByText('Em análise').first()).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Andamento' })).toBeVisible()
+  await shot(page, '13-pix-contestation')
+
+  // The same Pix cannot be contested twice: the history shows it.
+  await page.goto('/pix?aba=historico')
+  await page.getByRole('combobox').selectOption('outgoing')
+  await expect(page.getByText('Contestado')).toBeVisible()
+
+  const other = await browser.newContext()
+  const staff = await other.newPage()
+  await staffLogin(staff, REVIEWER)
+  const item = staff.getByRole('listitem').filter({ hasText: story })
+  await expect(item.getByText(/R\$ 33,37/).first()).toBeVisible()
+  await item.getByRole('button', { name: 'Aceitar e devolver' }).click()
+  await item.getByLabel('Motivo da devolução').fill('Golpe confirmado')
+  await item.getByRole('button', { name: 'Devolver' }).click()
+  await expect(item).toHaveCount(0)
+  await other.close()
+
+  await page.goto('/pix?aba=contestacoes')
+  await expect(page.getByText('Devolvido').first()).toBeVisible()
+  await expect(page.getByText('Motivo da decisão: Golpe confirmado')).toBeVisible()
+})

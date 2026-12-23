@@ -185,6 +185,8 @@ export function Modal({ open, onClose, onCancel, onKeyDown, title, children }: {
     if (!d) return
     if (open && !d.open) {
       d.showModal()
+      // A form can ask for its first field to take focus (`data-autofocus`) instead of the close button.
+      d.querySelector<HTMLElement>('[data-autofocus]')?.focus()
       if (!reducedMotion()) gsap.fromTo(d, { y: 24, scale: 0.97, autoAlpha: 0 }, { y: 0, scale: 1, autoAlpha: 1, duration: 0.35, ease: 'power3.out' })
     }
     if (!open && d.open) d.close()
