@@ -18,10 +18,14 @@ import (
 
 type Server struct {
 	userv1.UnimplementedUserServiceServer
-	app *application.Service
+	app      *application.Service
+	consents *application.Consents
 }
 
 func NewServer(app *application.Service) *Server { return &Server{app: app} }
+
+// WithConsents enables the data-sharing consent RPCs.
+func (s *Server) WithConsents(c *application.Consents) *Server { s.consents = c; return s }
 
 func pb(p domain.Profile) *userv1.Profile {
 	a := p.Address
