@@ -35,10 +35,16 @@ func InboxRetention(keep time.Duration) RetentionRule {
 
 // ApplyRetention runs each rule until nothing is left to delete.
 func ApplyRetention(ctx context.Context, pool *pgxpool.Pool, rules []RetentionRule) (map[string]int64, error) {
+	return ApplyRetentionAt(ctx, pool, rules, time.Now())
+}
+
+// ApplyRetentionAt is ApplyRetention with an explicit "now" (a fake clock for
+// tests): the cutoff of each rule is now - Keep.
+func ApplyRetentionAt(ctx context.Context, pool *pgxpool.Pool, rules []RetentionRule, now time.Time) (map[string]int64, error) {
 	const batch = 1000
 	deleted := map[string]int64{}
 	for _, r := range rules {
-		cutoff := time.Now().Add(-r.Keep)
+		cutoff := now.Add(-r.Keep)
 		for {
 			tag, err := pool.Exec(ctx, `DELETE FROM `+r.Table+` WHERE ctid IN (
 				SELECT ctid FROM `+r.Table+` WHERE `+r.Where+` LIMIT `+itoa(batch)+`)`, cutoff)

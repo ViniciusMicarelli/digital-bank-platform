@@ -49,3 +49,5 @@ flowchart LR
 | `LEDGER_ADDR` / `TRANSACTION_ADDR` | `127.0.0.1:9001` / `127.0.0.1:9003` |
 | `SAVINGS_ANNUAL_RATE_BP` | `1065` |
 | `WORKER_INTERVAL` | `30s` (yield, monthly deposits and recovery) |
+| `SCHEDULE_REQUESTS_RETENTION` | `720h` (30 days; idempotency keys of `SetSchedule`, minimum `24h`) |
+| `DB_MAX_CONNS` | driver default; at least `2` or the service does not start |

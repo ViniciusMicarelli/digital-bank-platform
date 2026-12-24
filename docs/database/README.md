@@ -234,12 +234,35 @@ pgbouncer:
 | `max_db_connections` | 1 per primary per shard |
 | `default_pool_size` | `max_connections` / `num_shards` |
 
+**Every service refuses to start with `DB_MAX_CONNS` below 2** (or not a whole number, or `0`). A pool of one deadlocks as soon as a request holds a connection (a transaction, an advisory lock) and needs a second one (a lookup, an outbox write), and it fails only under load. `packages/go-platform/postgres.Connect` reads `DB_MAX_CONNS`; unset means the driver default (the larger of 4 and the number of CPUs). The error names the variable, for example `postgres: DB_MAX_CONNS=1 is too small: use at least 2`. `ConnectMax` applies the same rule to an explicit size.
+
 ## Migration Strategy
 
 - Each service embeds its SQL files (`services/<service>/migrations/NNNN_name.up.sql`) and applies them on startup with `packages/go-platform/postgres.Migrate`.
 - Applied versions are tracked in `schema_migrations`; a Postgres advisory lock makes concurrent replicas safe.
 - Migrations are forward-only. A bad change is fixed with a new migration (expand/contract for breaking changes).
 - Integration tests run every migration on a fresh database (`packages/go-platform/pgtest`).
+
+### Indexes on existing tables: `CREATE INDEX CONCURRENTLY`
+
+A plain `CREATE INDEX` blocks every write to the table until it finishes. In a migration, an index on a table that already exists (so it may be big and busy) is therefore built with `CREATE INDEX CONCURRENTLY`. Postgres refuses `CONCURRENTLY` inside a transaction, and `Migrate` wraps each file in one, so such a migration is written like this:
+
+```sql
+-- migrate:no-transaction
+CREATE INDEX CONCURRENTLY IF NOT EXISTS boxes_name ON boxes (name);
+```
+
+- The first line must be exactly `-- migrate:no-transaction`. `Migrate` then runs the file outside a transaction and records the version afterwards.
+- The file holds **one statement** only (put a second index in the next migration). `DROP INDEX CONCURRENTLY IF EXISTS ...` follows the same form.
+- Always `IF NOT EXISTS`: the run and the record are not atomic, so a crash between them just runs it again.
+- If a build fails half way (duplicate rows for a unique index, a cancelled statement), Postgres leaves an `INVALID` index. On the next start `Migrate` drops that invalid index and builds it again, so the retry does not skip it.
+- An index on a table created by the same migration can stay a plain `CREATE INDEX` (the table is empty and unused).
+
+**The rule is enforced.** `TestRepositoryMigrationsFollowTheRules` (`packages/go-platform/postgres/lint_test.go`) fails if a migration after the baseline has a plain `CREATE INDEX` on an existing table, uses `CONCURRENTLY` without the marker, or puts several statements in a no-transaction file. `Migrate` also refuses the last two at run time. Migrations up to the version in `legacyMigrations` (one per service, the last one before this rule) are grandfathered; a service that is not in that map has no exception. Do not raise the baseline to silence the test.
+
+### Retention of idempotency keys
+
+Keys are not kept forever (ADR-0016). `savings-service` deletes the keys of `SetSchedule` (`schedule_requests`) older than `SCHEDULE_REQUESTS_RETENTION` (a Go duration, default `720h` = 30 days, minimum `24h`; a shorter value stops the service at start). It deletes keys only: a schedule lives in `boxes` and is never touched. After a key is deleted, repeating that old request is treated as a new one, which is why the window is far longer than any client retry. The job runs hourly through `postgres.RunRetention`, in batches of 1000; the metric `retention_deleted_rows_total{rule="schedule_requests"}` counts the rows.
 
 ## Backup Strategy
 

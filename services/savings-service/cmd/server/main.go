@@ -45,6 +45,14 @@ func main() {
 		log.Error("migrate", "error", err)
 		os.Exit(1)
 	}
+	// Idempotency keys of SetSchedule are kept 30 days by default (never the
+	// schedules themselves, which live in boxes).
+	keysRule, err := pgstore.ScheduleRequestsRetention(config.Duration("SCHEDULE_REQUESTS_RETENTION", pgstore.DefaultScheduleRequestsRetention))
+	if err != nil {
+		log.Error("config", "error", err)
+		os.Exit(1)
+	}
+	go postgres.RunRetention(ctx, pool, log, []postgres.RetentionRule{keysRule}, time.Hour)
 	dial := func(env, def string) *grpc.ClientConn {
 		conn, err := grpcserver.Dial(config.String(env, def))
 		if err != nil {
