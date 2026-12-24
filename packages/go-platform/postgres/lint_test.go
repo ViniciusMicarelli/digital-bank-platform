@@ -21,13 +21,17 @@ func TestLintMigration(t *testing.T) {
 		{"unique index on existing table", `CREATE UNIQUE INDEX IF NOT EXISTS t_id ON public.t (id);`, 0, 1},
 		{"index on table created in the same file, schema-qualified", `CREATE TABLE public.t (id INT); CREATE INDEX t_id ON t (id);`, 0, 0},
 		{"concurrent index with marker", marker + `CREATE INDEX CONCURRENTLY IF NOT EXISTS t_id ON t (id);`, 0, 0},
-		{"concurrent index without marker", `CREATE INDEX CONCURRENTLY t_id ON t (id);`, 1, 0},
-		{"marker with two statements", marker + `CREATE INDEX CONCURRENTLY a ON t (a); CREATE INDEX CONCURRENTLY b ON t (b);`, 1, 0},
-		{"comments do not count", marker + "-- CREATE INDEX x ON t (a);\n/* CREATE INDEX y ON t (b); */\nCREATE INDEX CONCURRENTLY z ON t (c);", 0, 0},
+		{"concurrent index without marker", `CREATE INDEX CONCURRENTLY IF NOT EXISTS t_id ON t (id);`, 1, 0},
+		{"marker with two statements", marker + `CREATE INDEX CONCURRENTLY IF NOT EXISTS a ON t (a); CREATE INDEX CONCURRENTLY IF NOT EXISTS b ON t (b);`, 1, 0},
+		{"comments do not count", marker + "-- CREATE INDEX x ON t (a);\n/* CREATE INDEX y ON t (b); */\nCREATE INDEX CONCURRENTLY IF NOT EXISTS z ON t (c);", 0, 0},
 		{"index in a comment only", "-- CREATE INDEX x ON t (a);\nALTER TABLE t ADD COLUMN c INT;", 0, 0},
-		{"drop index concurrently needs marker", `DROP INDEX CONCURRENTLY t_id;`, 1, 0},
+		{"drop index concurrently needs marker", `DROP INDEX CONCURRENTLY IF EXISTS t_id;`, 1, 0},
 		{"drop index concurrently with marker", marker + `DROP INDEX CONCURRENTLY IF EXISTS t_id;`, 0, 0},
-		{"one concurrent and one plain", marker + `CREATE INDEX CONCURRENTLY a ON t (a);`, 0, 0},
+		{"one concurrent and one plain", marker + `CREATE INDEX CONCURRENTLY IF NOT EXISTS a ON t (a);`, 0, 0},
+		{"concurrent index without IF NOT EXISTS", marker + `CREATE INDEX CONCURRENTLY a ON t (a);`, 1, 0},
+		{"unique concurrent index without IF NOT EXISTS", marker + `CREATE UNIQUE INDEX CONCURRENTLY a ON t (a);`, 1, 0},
+		{"drop concurrently without IF EXISTS", marker + `DROP INDEX CONCURRENTLY a;`, 1, 0},
+		{"quoted name with IF NOT EXISTS", marker + `CREATE INDEX CONCURRENTLY IF NOT EXISTS "A" ON t (a);`, 0, 0},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

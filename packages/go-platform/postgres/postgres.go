@@ -173,7 +173,7 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool, fsys fs.FS, dir string) er
 	defer conn.Release()
 
 	const lockID = 7_365_221 // arbitrary, shared by all services' migrators
-	if _, err := conn.Exec(ctx, `SELECT pg_advisory_lock($1)`, lockID); err != nil {
+	if err := acquireLock(ctx, conn, lockID); err != nil {
 		return fmt.Errorf("migrate: lock: %w", err)
 	}
 	defer conn.Exec(context.WithoutCancel(ctx), `SELECT pg_advisory_unlock($1)`, lockID) //nolint:errcheck
@@ -221,21 +221,58 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool, fsys fs.FS, dir string) er
 	return nil
 }
 
+// acquireLock polls pg_try_advisory_lock instead of blocking in
+// pg_advisory_lock. A blocked waiter has a statement running, and the lock
+// holder's CREATE INDEX CONCURRENTLY waits for every such session to finish, so
+// two booting replicas would deadlock (40P01). Between polls the connection is
+// idle, outside any transaction, so the holder never waits for it.
+func acquireLock(ctx context.Context, conn *pgxpool.Conn, id int64) error {
+	for {
+		var ok bool
+		if err := conn.QueryRow(ctx, `SELECT pg_try_advisory_lock($1)`, id).Scan(&ok); err != nil {
+			return err
+		}
+		if ok {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(lockPoll):
+		}
+	}
+}
+
+const lockPoll = 100 * time.Millisecond
+
+// indexName returns the name a CREATE INDEX statement creates, folded the way
+// Postgres folds it: lower case unless it was quoted.
+func indexName(sql string) (string, bool) {
+	m := createIndexName.FindStringSubmatch(sql)
+	if m == nil {
+		return "", false
+	}
+	if m[1] != "" {
+		return m[1], true
+	}
+	return strings.ToLower(m[2]), true
+}
+
 // applyNoTx runs a single-statement migration outside a transaction and then
 // records it. A CREATE INDEX CONCURRENTLY that failed half way leaves an INVALID
 // index with the same name; it is dropped first, so a retry (the next boot)
 // builds it again instead of skipping it through IF NOT EXISTS.
 func applyNoTx(ctx context.Context, conn *pgxpool.Conn, sql, version string) error {
-	if m := createIndexName.FindStringSubmatch(sql); m != nil {
+	if name, ok := indexName(sql); ok {
 		var invalid bool
 		err := conn.QueryRow(ctx, `SELECT EXISTS (
 			SELECT 1 FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
-			WHERE c.relname = $1 AND c.relnamespace = current_schema()::regnamespace AND NOT i.indisvalid)`, m[1]).Scan(&invalid)
+			WHERE c.relname = $1 AND c.relnamespace = current_schema()::regnamespace AND NOT i.indisvalid)`, name).Scan(&invalid)
 		if err != nil {
 			return err
 		}
 		if invalid {
-			if _, err := conn.Exec(ctx, `DROP INDEX CONCURRENTLY `+pgx.Identifier{m[1]}.Sanitize()); err != nil {
+			if _, err := conn.Exec(ctx, `DROP INDEX CONCURRENTLY `+pgx.Identifier{name}.Sanitize()); err != nil {
 				return err
 			}
 		}
