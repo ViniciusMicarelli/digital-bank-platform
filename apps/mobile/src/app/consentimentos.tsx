@@ -2,7 +2,7 @@ import { errorMessage } from '@bank/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, History, Plus, Share2, ShieldAlert, XCircle } from 'lucide-react-native'
 import { useState } from 'react'
-import { Modal, Pressable, StyleSheet, View } from 'react-native'
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useStepUp } from '../components/StepUp'
 import { Button, Card, Field, Loading, Muted, Notice, Screen, Txt } from '../components/ui'
 import {
@@ -15,6 +15,7 @@ import {
   revokeConsent,
   SCOPE_LABELS,
   STATUS_META,
+  validateGrantInput,
   type Consent,
   type ConsentFilter,
   type ConsentScope,
@@ -44,7 +45,7 @@ export default function ConsentsScreen() {
   const [grantOpen, setGrantOpen] = useState(false)
   const [selectedAppId, setSelectedAppId] = useState('')
   const [selectedAccountId, setSelectedAccountId] = useState('')
-  const [scopes, setScopes] = useState<ConsentScope[]>([])
+  const [scopes, setScopes] = useState<ConsentScope[] | null>(null)
   const [days, setDays] = useState('30')
   const [grantError, setGrantError] = useState('')
   const [createdToken, setCreatedToken] = useState<string | null>(null)
@@ -60,29 +61,30 @@ export default function ConsentsScreen() {
     queryFn: () => fetchConsentEvents(eventsTarget!.id),
   })
 
+  const apps = appsQuery.data ?? []
+  const currentApp = apps.find((a) => a.id === selectedAppId) ?? apps[0]
+  const activeAccounts = accounts.filter((a) => a.status === 'ACTIVE')
+  const currentAccountId = selectedAccountId || activeAccounts[0]?.id || accounts[0]?.id || ''
+  const availableScopes = currentApp?.scopes ?? []
+  const effectiveScopes = scopes === null ? availableScopes : scopes.filter((s) => availableScopes.includes(s))
+
   const grantMutation = useMutation({
     mutationFn: async () => {
-      const apps = appsQuery.data ?? []
-      const app = apps.find((a) => a.id === selectedAppId) ?? apps[0]
-      const activeAccounts = accounts.filter((a) => a.status === 'ACTIVE')
-      const accountId = selectedAccountId || activeAccounts[0]?.id || accounts[0]?.id || ''
-      const availableScopes = app?.scopes ?? []
-      const effectiveScopes = scopes.length > 0 ? scopes.filter((s) => availableScopes.includes(s)) : availableScopes
+      const input = {
+        appId: currentApp?.id ?? '',
+        accountId: currentAccountId,
+        scopes: effectiveScopes,
+        expiresInDays: Number(days),
+      }
+      const validationErr = validateGrantInput(input)
+      if (validationErr) throw new Error(validationErr)
       const stepUp = await confirm()
-      return grantConsent(
-        {
-          appId: app?.id ?? '',
-          accountId,
-          scopes: effectiveScopes,
-          expiresInDays: Number(days),
-        },
-        stepUp,
-      )
+      return grantConsent(input, stepUp)
     },
     onSuccess: (created) => {
       setGrantOpen(false)
       setGrantError('')
-      setScopes([])
+      setScopes(null)
       setCreatedToken(created.token ?? null)
       void qc.invalidateQueries({ queryKey: ['consents'] })
     },
@@ -104,131 +106,48 @@ export default function ConsentsScreen() {
 
   const all = consentsQuery.data ?? []
   const shown = filterConsents(all, filter)
-  const apps = appsQuery.data ?? []
-  const currentApp = apps.find((a) => a.id === selectedAppId) ?? apps[0]
-  const activeAccounts = accounts.filter((a) => a.status === 'ACTIVE')
-  const currentAccountId = selectedAccountId || activeAccounts[0]?.id || accounts[0]?.id || ''
-  const availableScopes = currentApp?.scopes ?? []
-  const effectiveScopes = scopes.length > 0 ? scopes.filter((s) => availableScopes.includes(s)) : availableScopes
 
   const toggleScope = (scope: ConsentScope) => {
-    setScopes(effectiveScopes.includes(scope) ? effectiveScopes.filter((s) => s !== scope) : [...effectiveScopes, scope])
+    const next = effectiveScopes.includes(scope)
+      ? effectiveScopes.filter((s) => s !== scope)
+      : [...effectiveScopes, scope]
+    setScopes(next)
   }
 
   return (
-    <Screen title="Consentimentos">
-      <Notice tone="amber">Ambiente simulado: não representa Open Finance Brasil real.</Notice>
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <Screen title="Consentimentos">
+        <Notice tone="amber">Ambiente simulado: não representa Open Finance Brasil real.</Notice>
 
-      {createdToken && (
-        <Card>
-          <Txt style={{ fontFamily: font.semibold }}>Consentimento autorizado (simulado)</Txt>
-          <Muted>Token de leitura gerado: {createdToken}</Muted>
-          <Button title="Fechar aviso" variant="ghost" onPress={() => setCreatedToken(null)} />
-        </Card>
-      )}
+        {createdToken && (
+          <Card>
+            <Txt style={{ fontFamily: font.semibold }}>Consentimento autorizado (simulado)</Txt>
+            <Muted>Token de leitura gerado: {createdToken}</Muted>
+            <Button title="Fechar aviso" variant="ghost" onPress={() => setCreatedToken(null)} />
+          </Card>
+        )}
 
-      <Button
-        title="Compartilhar dados"
-        icon={Plus}
-        onPress={() => {
-          setGrantError('')
-          setGrantOpen(true)
-        }}
-      />
-
-      <View style={st.filters}>
-        {FILTERS.map((f) => {
-          const active = filter === f.id
-          return (
-            <Pressable
-              key={f.id}
-              onPress={() => setFilter(f.id)}
-              accessibilityRole="button"
-              accessibilityState={{ selected: active }}
-              style={[
-                st.chip,
-                {
-                  backgroundColor: active ? c.brand : c.surface2,
-                  borderColor: active ? c.brand : c.line,
-                },
-              ]}
-            >
-              <Txt variant="caption" style={{ color: active ? c.brandFg : c.fg, fontFamily: font.semibold }}>
-                {f.label}
-              </Txt>
-            </Pressable>
-          )
-        })}
-      </View>
-
-      <Notice>{actionError}</Notice>
-
-      {consentsQuery.isLoading ? (
-        <Loading />
-      ) : consentsQuery.isError ? (
-        <Card>
-          <Notice>Não foi possível carregar os consentimentos.</Notice>
-          <Button title="Tentar de novo" variant="secondary" onPress={() => void consentsQuery.refetch()} />
-        </Card>
-      ) : shown.length === 0 ? (
-        <Card>
-          <View style={st.center}>
-            <Share2 size={28} color={c.muted} />
-            <Txt style={{ fontFamily: font.semibold }}>Nenhum consentimento encontrado</Txt>
-            <Muted>Use Compartilhar dados para autorizar um aplicativo simulado.</Muted>
-          </View>
-        </Card>
-      ) : (
-        shown.map((item, i) => {
-          const meta = STATUS_META[item.status]
-          const pillColor = meta.tone === 'green' ? c.positive : meta.tone === 'red' ? c.danger : c.muted
-          return (
-            <Card key={item.id} index={i}>
-              <View style={st.rowBetween}>
-                <Txt style={{ fontFamily: font.semibold, flex: 1 }}>{item.app.name}</Txt>
-                <View style={[st.statusPill, { borderColor: pillColor }]}>
-                  <Txt variant="caption" style={{ color: pillColor, fontFamily: font.semibold }}>{meta.label}</Txt>
-                </View>
-              </View>
-              <Muted>
-                Permissões: {item.scopes.map((s) => SCOPE_LABELS[s] ?? s).join(', ')}
-              </Muted>
-              <Txt variant="caption" tone="muted">
-                Criado em {shortDate(item.created_at)} · Expira em {shortDate(item.expires_at)} · Leituras: {item.access_count}
-              </Txt>
-              <View style={st.actions}>
-                <View style={{ flex: 1 }}>
-                  <Button title="Histórico" icon={History} variant="secondary" onPress={() => setEventsTarget(item)} />
-                </View>
-                {item.status === 'ACTIVE' && (
-                  <View style={{ flex: 1 }}>
-                    <Button
-                      title="Revogar"
-                      icon={XCircle}
-                      variant="danger"
-                      onPress={() => {
-                        setActionError('')
-                        setRevokeTarget(item)
-                      }}
-                    />
-                  </View>
-                )}
-              </View>
-            </Card>
-          )
-        })
-      )}
-
-      <Modal visible={grantOpen} transparent animationType="slide" onRequestClose={() => setGrantOpen(false)}>
-        <View style={st.backdrop}>
-          <View style={[st.sheet, { backgroundColor: c.surface, borderColor: c.line }]} accessibilityViewIsModal>
-            <Txt variant="heading" style={{ fontSize: 18 }}>Compartilhar dados (simulado)</Txt>
+        {!grantOpen ? (
+          <Button
+            title="Compartilhar dados"
+            icon={Plus}
+            onPress={() => {
+              setGrantError('')
+              setScopes(null)
+              setGrantOpen(true)
+            }}
+          />
+        ) : (
+          <Card title="Compartilhar dados (simulado)">
             {appsQuery.isLoading ? (
               <Loading />
             ) : appsQuery.isError ? (
-              <Notice>Não foi possível carregar os aplicativos simulados.</Notice>
-            ) : (
               <>
+                <Notice>Não foi possível carregar os aplicativos simulados.</Notice>
+                <Button title="Fechar" variant="ghost" onPress={() => setGrantOpen(false)} />
+              </>
+            ) : (
+              <ScrollView nestedScrollEnabled style={{ maxHeight: 420 }} contentContainerStyle={{ gap: 10 }}>
                 <View style={st.infoBox}>
                   <ShieldAlert size={16} color={c.brand} />
                   <Txt variant="caption" tone="muted" style={{ flex: 1 }}>
@@ -245,7 +164,7 @@ export default function ConsentsScreen() {
                         key={a.id}
                         onPress={() => {
                           setSelectedAppId(a.id)
-                          setScopes([])
+                          setScopes(null)
                         }}
                         style={[st.chip, { backgroundColor: selected ? c.brand : c.surface2, borderColor: selected ? c.brand : c.line }]}
                       >
@@ -298,54 +217,139 @@ export default function ConsentsScreen() {
                 <Notice>{grantError}</Notice>
                 <Button title="Autorizar" loading={grantMutation.isPending} onPress={() => grantMutation.mutate()} />
                 <Button title="Cancelar" variant="ghost" onPress={() => setGrantOpen(false)} />
-              </>
+              </ScrollView>
             )}
-          </View>
-        </View>
-      </Modal>
+          </Card>
+        )}
 
-      <Modal visible={!!revokeTarget} transparent animationType="slide" onRequestClose={() => setRevokeTarget(null)}>
-        <View style={st.backdrop}>
-          <View style={[st.sheet, { backgroundColor: c.surface, borderColor: c.line }]} accessibilityViewIsModal>
-            <Txt variant="heading" style={{ fontSize: 18 }}>Confirmar revogação</Txt>
-            <Muted>
-              Ao revogar {revokeTarget?.app.name}, o aplicativo perde o acesso imediatamente.
-            </Muted>
-            <Notice>{actionError}</Notice>
-            <Button
-              title="Revogar consentimento"
-              variant="danger"
-              loading={revokeMutation.isPending}
-              onPress={() => revokeTarget && revokeMutation.mutate(revokeTarget.id)}
-            />
-            <Button title="Cancelar" variant="ghost" onPress={() => setRevokeTarget(null)} />
-          </View>
+        <View style={st.filters}>
+          {FILTERS.map((f) => {
+            const active = filter === f.id
+            return (
+              <Pressable
+                key={f.id}
+                onPress={() => setFilter(f.id)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                style={[
+                  st.chip,
+                  {
+                    backgroundColor: active ? c.brand : c.surface2,
+                    borderColor: active ? c.brand : c.line,
+                  },
+                ]}
+              >
+                <Txt variant="caption" style={{ color: active ? c.brandFg : c.fg, fontFamily: font.semibold }}>
+                  {f.label}
+                </Txt>
+              </Pressable>
+            )
+          })}
         </View>
-      </Modal>
 
-      <Modal visible={!!eventsTarget} transparent animationType="slide" onRequestClose={() => setEventsTarget(null)}>
-        <View style={st.backdrop}>
-          <View style={[st.sheet, { backgroundColor: c.surface, borderColor: c.line }]} accessibilityViewIsModal>
-            <Txt variant="heading" style={{ fontSize: 18 }}>Histórico · {eventsTarget?.app.name}</Txt>
-            {eventsQuery.isLoading ? (
-              <Loading />
-            ) : (eventsQuery.data ?? []).length === 0 ? (
-              <Muted>Nenhum evento registrado.</Muted>
-            ) : (
-              (eventsQuery.data ?? []).map((ev) => (
-                <View key={ev.seq} style={st.rowBetween}>
-                  <Txt variant="caption" style={{ fontFamily: font.semibold }}>{EVENT_LABELS[ev.action]}</Txt>
-                  <Txt variant="caption" tone="muted">{shortDate(ev.at)}</Txt>
+        <Notice>{actionError}</Notice>
+
+        {consentsQuery.isLoading ? (
+          <Loading />
+        ) : consentsQuery.isError ? (
+          <Card>
+            <Notice>Não foi possível carregar os consentimentos.</Notice>
+            <Button title="Tentar de novo" variant="secondary" onPress={() => void consentsQuery.refetch()} />
+          </Card>
+        ) : shown.length === 0 ? (
+          <Card>
+            <View style={st.center}>
+              <Share2 size={28} color={c.muted} />
+              <Txt style={{ fontFamily: font.semibold }}>Nenhum consentimento encontrado</Txt>
+              <Muted>Use Compartilhar dados para autorizar um aplicativo simulado.</Muted>
+            </View>
+          </Card>
+        ) : (
+          shown.map((item, i) => {
+            const meta = STATUS_META[item.status]
+            const pillColor = meta.tone === 'green' ? c.positive : meta.tone === 'red' ? c.danger : c.muted
+            return (
+              <Card key={item.id} index={i}>
+                <View style={st.rowBetween}>
+                  <Txt style={{ fontFamily: font.semibold, flex: 1 }}>{item.app.name}</Txt>
+                  <View style={[st.statusPill, { borderColor: pillColor }]}>
+                    <Txt variant="caption" style={{ color: pillColor, fontFamily: font.semibold }}>{meta.label}</Txt>
+                  </View>
                 </View>
-              ))
-            )}
-            <Button title="Fechar" variant="secondary" onPress={() => setEventsTarget(null)} />
-          </View>
-        </View>
-      </Modal>
+                <Muted>
+                  Permissões: {item.scopes.map((s) => SCOPE_LABELS[s] ?? s).join(', ')}
+                </Muted>
+                <Txt variant="caption" tone="muted">
+                  Criado em {shortDate(item.created_at)} · Expira em {shortDate(item.expires_at)} · Leituras: {item.access_count}
+                </Txt>
+                <View style={st.actions}>
+                  <View style={{ flex: 1 }}>
+                    <Button title="Histórico" icon={History} variant="secondary" onPress={() => setEventsTarget(item)} />
+                  </View>
+                  {item.status === 'ACTIVE' && (
+                    <View style={{ flex: 1 }}>
+                      <Button
+                        title="Revogar"
+                        icon={XCircle}
+                        variant="danger"
+                        onPress={() => {
+                          setActionError('')
+                          setRevokeTarget(item)
+                        }}
+                      />
+                    </View>
+                  )}
+                </View>
+              </Card>
+            )
+          })
+        )}
 
-      {stepUpModal}
-    </Screen>
+        <Modal visible={!!revokeTarget} transparent animationType="slide" onRequestClose={() => setRevokeTarget(null)}>
+          <View style={st.backdrop}>
+            <View style={[st.sheet, { backgroundColor: c.surface, borderColor: c.line }]} accessibilityViewIsModal>
+              <Txt variant="heading" style={{ fontSize: 18 }}>Confirmar revogação</Txt>
+              <Muted>
+                Ao revogar {revokeTarget?.app.name}, o aplicativo perde o acesso imediatamente.
+              </Muted>
+              <Notice>{actionError}</Notice>
+              <Button
+                title="Revogar consentimento"
+                variant="danger"
+                loading={revokeMutation.isPending}
+                onPress={() => revokeTarget && revokeMutation.mutate(revokeTarget.id)}
+              />
+              <Button title="Cancelar" variant="ghost" onPress={() => setRevokeTarget(null)} />
+            </View>
+          </View>
+        </Modal>
+
+        <Modal visible={!!eventsTarget} transparent animationType="slide" onRequestClose={() => setEventsTarget(null)}>
+          <View style={st.backdrop}>
+            <View style={[st.sheet, { backgroundColor: c.surface, borderColor: c.line }]} accessibilityViewIsModal>
+              <Txt variant="heading" style={{ fontSize: 18 }}>Histórico · {eventsTarget?.app.name}</Txt>
+              <ScrollView style={{ maxHeight: 320 }} contentContainerStyle={{ gap: 8 }}>
+                {eventsQuery.isLoading ? (
+                  <Loading />
+                ) : (eventsQuery.data ?? []).length === 0 ? (
+                  <Muted>Nenhum evento registrado.</Muted>
+                ) : (
+                  (eventsQuery.data ?? []).map((ev) => (
+                    <View key={ev.seq} style={st.rowBetween}>
+                      <Txt variant="caption" style={{ fontFamily: font.semibold }}>{EVENT_LABELS[ev.action]}</Txt>
+                      <Txt variant="caption" tone="muted">{shortDate(ev.at)}</Txt>
+                    </View>
+                  ))
+                )}
+              </ScrollView>
+              <Button title="Fechar" variant="secondary" onPress={() => setEventsTarget(null)} />
+            </View>
+          </View>
+        </Modal>
+
+        {stepUpModal}
+      </Screen>
+    </KeyboardAvoidingView>
   )
 }
 
