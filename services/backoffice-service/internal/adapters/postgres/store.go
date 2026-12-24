@@ -171,12 +171,12 @@ func (s *Store) Approval(ctx context.Context, id uuid.UUID) (domain.Approval, er
 	return scanApproval(s.pool.QueryRow(ctx, `SELECT `+approvalCols+` FROM approvals WHERE id = $1`, id))
 }
 
-func (s *Store) ListApprovals(ctx context.Context, status domain.Status, limit int) ([]domain.Approval, error) {
+func (s *Store) ListApprovals(ctx context.Context, f ports.ApprovalFilter, limit int) ([]domain.Approval, error) {
 	if limit <= 0 || limit > 500 {
 		limit = 100
 	}
-	return collect(s.pool.Query(ctx, `SELECT `+approvalCols+` FROM approvals WHERE ($1 = '' OR status = $1)
-		ORDER BY created_at DESC LIMIT $2`, string(status), limit))
+	return collect(s.pool.Query(ctx, `SELECT `+approvalCols+` FROM approvals WHERE ($1 = '' OR status = $1) AND ($2 = '' OR kind = $2) AND ($3 = '' OR target_id = $3)
+		ORDER BY created_at DESC LIMIT $4`, string(f.Status), string(f.Kind), f.TargetID, limit))
 }
 
 func (s *Store) ApprovedBefore(ctx context.Context, before time.Time) ([]domain.Approval, error) {

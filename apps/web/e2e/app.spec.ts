@@ -288,7 +288,7 @@ test('receipt, public check and CSV export', async ({ page, browser }) => {
   await fund(page, '150,00')
   await expect(async () => {
     await page.goto('/extrato')
-    await page.getByRole('button', { name: /^Comprovante:/ }).first().click({ timeout: 2000 })
+    await page.getByRole('button', { name: /Abrir comprovante$/ }).first().click({ timeout: 2000 })
   }).toPass({ timeout: 20_000 })
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByText('Você recebeu')).toBeVisible()

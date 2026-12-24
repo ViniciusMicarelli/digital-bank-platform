@@ -68,6 +68,8 @@ type Tx interface {
 
 	// ClaimHold inserts the hold unless its idempotency key exists.
 	ClaimHold(ctx context.Context, h domain.Hold) (existing *domain.Hold, fingerprint []byte, err error)
+	// HoldByKey returns the hold of an idempotency key, or nil.
+	HoldByKey(ctx context.Context, key string) (existing *domain.Hold, fingerprint []byte, err error)
 	HoldForUpdate(ctx context.Context, id uuid.UUID) (domain.Hold, error)
 	UpdateHold(ctx context.Context, h domain.Hold) error
 

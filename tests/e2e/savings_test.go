@@ -3,11 +3,19 @@
 package e2e
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 )
+
+// sk is a fixed Idempotency-Key suffixed per test run, so a retry in the same run reuses it.
+var skRun = uuid.NewString()[:8]
+
+func sk(name string) map[string]string {
+	return map[string]string{"Idempotency-Key": name + "-" + skRun}
+}
 
 func TestSavingsBoxes(t *testing.T) {
 	ana := login(t, "ana-caixinha-"+uuid.NewString()[:8])
@@ -91,10 +99,20 @@ func TestSavingsBoxes(t *testing.T) {
 	}
 
 	// A monthly deposit: nothing moves when it is set; the sandbox runs it now.
-	if status, body := ana.call("PUT", boxBase+"/schedule", map[string]any{"amount": "150.00", "day": 31}, nil); status != 400 {
+	if status, body := ana.call("PUT", boxBase+"/schedule", map[string]any{"amount": "150.00", "day": 31}, sk("sched-bad-day")); status != 400 {
 		t.Fatalf("day 31: %d %v", status, body)
 	}
-	status, sched := ana.call("PUT", boxBase+"/schedule", map[string]any{"amount": "150.00", "day": 1}, nil)
+	// ADR-0016: no key is 400; the same key and body replay; the same key with another body is 409 IDEMPOTENCY_CONFLICT.
+	if status, body := ana.call("PUT", boxBase+"/schedule", map[string]any{"amount": "150.00", "day": 1}, nil); status != 400 {
+		t.Fatalf("schedule without a key: %d %v", status, body)
+	}
+	status, sched := ana.call("PUT", boxBase+"/schedule", map[string]any{"amount": "150.00", "day": 1}, sk("sched-key-1"))
+	if replay, again := ana.call("PUT", boxBase+"/schedule", map[string]any{"amount": "150.00", "day": 1}, sk("sched-key-1")); replay != status || fmt.Sprint(again["schedule"]) != fmt.Sprint(sched["schedule"]) {
+		t.Fatalf("schedule replay: %d %v", replay, again)
+	}
+	if status, body := ana.call("PUT", boxBase+"/schedule", map[string]any{"amount": "160.00", "day": 1}, sk("sched-key-1")); status != 409 || errorCode(body) != "IDEMPOTENCY_CONFLICT" {
+		t.Fatalf("schedule same key, other body: %d %v", status, body)
+	}
 	sc, _ := sched["schedule"].(map[string]any)
 	if status != 200 || amountOf(sc["amount"]) != "150.00" || sc["day"] != float64(1) || sc["next_run"] == "" || available() != "500.00" {
 		t.Fatalf("schedule: %d %v", status, sched)
@@ -111,7 +129,7 @@ func TestSavingsBoxes(t *testing.T) {
 		amountOf(after["balance"]) != "703.24" || after["schedule"].(map[string]any)["next_run"] != r["box"].(map[string]any)["schedule"].(map[string]any)["next_run"] || available() != "350.00" {
 		t.Fatalf("scheduled replay: %d %v", status, replay)
 	}
-	ana.call("PUT", boxBase+"/schedule", map[string]any{"amount": "400.00", "day": 1}, nil)
+	ana.call("PUT", boxBase+"/schedule", map[string]any{"amount": "400.00", "day": 1}, sk("sched-key-2"))
 	runKey = idem()
 	status, r = ana.call("POST", run, nil, runKey)
 	if status != 422 || errCode(r) != "INSUFFICIENT_FUNDS" ||

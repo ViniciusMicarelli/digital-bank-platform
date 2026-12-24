@@ -65,3 +65,16 @@ func (s *SPI) Send(_ context.Context, e2e string, _ domain.Party, key string, _ 
 	s.settled[e2e] = res
 	return res
 }
+
+// MED simulates the receiving bank's side of a precautionary block: it always
+// finds the whole amount. Being a function of its input only, a retry (or a
+// restart) answers the same.
+type MED struct{}
+
+func NewMED() *MED { return &MED{} }
+
+var _ ports.MED = (*MED)(nil)
+
+func (*MED) Block(_ context.Context, _ string, amount money.Money) (money.Money, error) {
+	return amount, nil
+}

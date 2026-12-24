@@ -30,22 +30,27 @@ const (
 var ErrAccountNotActive = errors.New("account is not active")
 
 type Service struct {
-	store    ports.Store
-	accounts ports.Accounts
-	txs      ports.Transactions
-	dict     ports.Directory
-	spi      ports.SPI
-	log      *slog.Logger
-	now      func() time.Time
-	qr       *QRSigner
-	fetcher  ports.QRFetcher
+	store     ports.Store
+	accounts  ports.Accounts
+	txs       ports.Transactions
+	dict      ports.Directory
+	spi       ports.SPI
+	log       *slog.Logger
+	now       func() time.Time
+	qr        *QRSigner
+	fetcher   ports.QRFetcher
+	rules     domain.ContestationRules
+	med       ports.MED
+	approvals ports.Approvals
+	locks     contestationLocks
 }
 
 // SetClock replaces the clock (tests).
 func (s *Service) SetClock(now func() time.Time) { s.now = now }
 
 func New(store ports.Store, accounts ports.Accounts, txs ports.Transactions, dict ports.Directory, spi ports.SPI, log *slog.Logger) *Service {
-	return &Service{store: store, accounts: accounts, txs: txs, dict: dict, spi: spi, log: log, now: time.Now}
+	return &Service{store: store, accounts: accounts, txs: txs, dict: dict, spi: spi, log: log, now: time.Now,
+		rules: domain.DefaultContestationRules(), med: simulatedMED{}}
 }
 
 // RegisterKey adds a key to an active account. A CPF key must be the holder's own CPF.
@@ -603,7 +608,7 @@ func (s *Service) RecoverOnce(ctx context.Context, staleAfter time.Duration) int
 			s.log.WarnContext(ctx, "pix recovery attempt failed", "transfer_id", id, "error", err)
 		}
 	}
-	return len(ids)
+	return len(ids) + s.recoverContestations(ctx, staleAfter)
 }
 
 func (s *Service) RunRecovery(ctx context.Context, interval, staleAfter time.Duration) {
@@ -647,4 +652,11 @@ func nullableID(id uuid.UUID) string {
 		return ""
 	}
 	return id.String()
+}
+
+// simulatedMED is the default block at other banks: it finds the whole amount.
+type simulatedMED struct{}
+
+func (simulatedMED) Block(_ context.Context, _ string, amount money.Money) (money.Money, error) {
+	return amount, nil
 }

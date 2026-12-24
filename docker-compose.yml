@@ -164,19 +164,21 @@ services:
       TLS_CA: /certs/ca.pem
       TLS_CERT: /certs/backoffice-service.pem
       TLS_KEY: /certs/backoffice-service-key.pem
-      ALLOWED_CALLERS: api-gateway,dev-client
+      ALLOWED_CALLERS: api-gateway,pix-service
       DATABASE_URL: postgres://bank:bank@postgres:5432/backoffice?sslmode=disable
       OTEL_EXPORTER_OTLP_ENDPOINT: jaeger:4317
       GRPC_ADDR: ":9013"
       ACCOUNT_ADDR: account-service:9002
       CREDIT_ADDR: credit-service:9009
       TRANSACTION_ADDR: transaction-service:9003
+      PIX_ADDR: pix-service:9004
     ports: ["9013:9013"]
     depends_on:
       postgres: { condition: service_healthy }
       account-service: { condition: service_healthy }
       credit-service: { condition: service_healthy }
       transaction-service: { condition: service_healthy }
+      pix-service: { condition: service_healthy }
 
   savings-service:
     build: { context: ., args: { SERVICE: savings-service } }
@@ -248,13 +250,15 @@ services:
       TLS_CA: /certs/ca.pem
       TLS_CERT: /certs/pix-service.pem
       TLS_KEY: /certs/pix-service-key.pem
-      ALLOWED_CALLERS: api-gateway,dev-client
+      ALLOWED_CALLERS: api-gateway,backoffice-service,dev-client
       DATABASE_URL: postgres://bank:bank@postgres:5432/pix?sslmode=disable
       KAFKA_BROKERS: kafka:9092
       OTEL_EXPORTER_OTLP_ENDPOINT: jaeger:4317
       GRPC_ADDR: ":9004"
       ACCOUNT_ADDR: account-service:9002
       TRANSACTION_ADDR: transaction-service:9003
+      # Lazy dial: backoffice-service depends on this service, not the other way round.
+      BACKOFFICE_ADDR: backoffice-service:9013
     ports: ["9004:9004"]
     depends_on:
       kms-service: { condition: service_healthy }

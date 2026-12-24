@@ -11,6 +11,7 @@ import { createSubmissionKey } from '../lib/idempotency'
 import { reconcileScheduleRunFailure } from '../lib/scheduleRunRecovery'
 import { withMinDuration } from '../lib/actionTiming'
 import { cx, dateBR, dateTimeBR } from '../lib/format'
+import { tabButtonId } from '../lib/tabs'
 
 const rate = (bp?: number) => (bp ? `${(bp / 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%` : '')
 
@@ -44,8 +45,10 @@ function BoxForm({ base, box, onDone }: { base: string; box?: SavingsBox; onDone
 
 const days = Array.from({ length: 28 }, (_, i) => i + 1)
 
+const movePanelId = 'savings-move-tabpanel'
+
 /** The monthly deposit: set, change or remove it. */
-function SchedulePanel({ base, box, onChange }: { base: string; box: SavingsBox; onChange: () => void }) {
+export function SchedulePanel({ base, box, onChange }: { base: string; box: SavingsBox; onChange: () => void }) {
   const sc = box.schedule
   const [editing, setEditing] = useState(false)
   const [amount, setAmount] = useState<string | null>(null)
@@ -53,10 +56,18 @@ function SchedulePanel({ base, box, onChange }: { base: string; box: SavingsBox;
   const [error, setError] = useState('')
   const [confirmSave, setConfirmSave] = useState(false)
   const [confirmRemove, setConfirmRemove] = useState(false)
+  const saveKey = useRef(createSubmissionKey()).current
   const save = useMutation({
-    mutationFn: () => withMinDuration(api<SavingsBox>('PUT', `${base}/${box.id}/schedule`, { body: { amount, day } })),
-    onSuccess: () => { setEditing(false); setConfirmSave(false); setError(''); onChange() },
-    onError: (e) => setError(errorMessage(e)),
+    // Same box, amount and day: same key, so a retry after an uncertain failure never schedules twice.
+    mutationFn: () => {
+      const key = saveKey.forSubmission(JSON.stringify([box.id, amount, day]))
+      return withMinDuration(api<SavingsBox>('PUT', `${base}/${box.id}/schedule`, { body: { amount, day }, idempotent: key }))
+    },
+    onSuccess: () => { saveKey.reset(); setEditing(false); setConfirmSave(false); setError(''); onChange() },
+    onError: async (e) => {
+      setError(errorMessage(e))
+      await reconcileScheduleRunFailure(e, () => saveKey.reset(), async () => { onChange() })
+    },
   })
   const remove = useMutation({
     mutationFn: () => withMinDuration(api<SavingsBox>('DELETE', `${base}/${box.id}/schedule`)),
@@ -214,12 +225,14 @@ function BoxDetail({ base, accountId, id, onClosed }: { base: string; accountId:
         </div>
         <p className="mt-3 flex items-center gap-1.5 text-xs text-muted"><TrendingUp className="size-3.5" /> Rende {rate(b.annual_rate_bp)} ao ano, todo dia. Resgate quando quiser.</p>
         <form className="mt-5 space-y-3" onSubmit={(e) => { e.preventDefault(); setMessage(null); setConfirmingMove(true) }}>
-          <Tabs value={tab} onChange={(t) => { setTab(t); setMessage(null) }} tabs={[['in', 'Guardar'], ['out', 'Resgatar']]} />
-          <MoneyField key={tab} label={tab === 'in' ? 'Quanto guardar' : 'Quanto resgatar'} onValue={setAmount} />
-          <Button type="submit" icon={tab === 'in' ? ArrowDownLeft : ArrowUpRight} loading={move.isPending} disabled={!amount}>
-            {tab === 'in' ? 'Guardar' : 'Resgatar'}
-          </Button>
-          {message && <Alert tone={message.tone}>{message.text}</Alert>}
+          <Tabs value={tab} onChange={(t) => { setTab(t); setMessage(null) }} panelId={movePanelId} tabs={[['in', 'Guardar'], ['out', 'Resgatar']]} />
+          <div role="tabpanel" id={movePanelId} aria-labelledby={tabButtonId(movePanelId, tab)} className="space-y-3">
+            <MoneyField key={tab} label={tab === 'in' ? 'Quanto guardar' : 'Quanto resgatar'} onValue={setAmount} />
+            <Button type="submit" icon={tab === 'in' ? ArrowDownLeft : ArrowUpRight} loading={move.isPending} disabled={!amount}>
+              {tab === 'in' ? 'Guardar' : 'Resgatar'}
+            </Button>
+            {message && <Alert tone={message.tone}>{message.text}</Alert>}
+          </div>
         </form>
       </Panel>
       <SchedulePanel base={base} box={b} onChange={refresh} />

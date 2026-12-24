@@ -1,4 +1,4 @@
-import { disputeReasons, errorMessage, formatBRL, type Account, type Dispute, type LimitRequest, type Money, type Profile } from '@bank/core'
+import { contestationReasons, contestationTextMax, disputeReasons, errorMessage, formatBRL, type Account, type Dispute, type LimitRequest, type Money, type PixContestation, type Profile } from '@bank/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, CreditCard, FileClock, Gauge, HandCoins, Inbox, Landmark, Lock, LockOpen, LogOut, Search, ShieldAlert, ShieldCheck, UserRound, Users, X } from 'lucide-react'
 import { useState } from 'react'
@@ -15,13 +15,15 @@ import { TOTP } from './Settings'
 interface Review extends Profile { customer_id: string; reviewed_by: string; updated_at: string }
 interface CustomerFile { customer_id: string; profile?: Review; accounts: { account: Account; available?: Money }[] }
 interface Approval {
-  id: string; kind: 'UNBLOCK_ACCOUNT' | 'LIMIT_INCREASE' | 'MANUAL_CREDIT'; target_id: string; reason: string; requested_by: string
+  id: string; kind: 'UNBLOCK_ACCOUNT' | 'LIMIT_INCREASE' | 'MANUAL_CREDIT' | 'PIX_CONTESTATION'; target_id: string; reason: string; requested_by: string
   params: Record<string, string>
   status: 'PENDING' | 'APPROVED' | 'EXECUTED' | 'REJECTED' | 'FAILED' | 'EXPIRED'
   decided_by: string; decision_reason: string; failure_reason: string; created_at: string; expires_at: string
   customer_id?: string; account?: Account
   // LIMIT_INCREASE: where the line stands now.
   current_limit?: Money; used?: Money; score?: number
+  // PIX_CONTESTATION: the contestation being decided.
+  contestation?: PixContestation
 }
 
 /** The largest limit one analyst may grant alone (credit-service enforces it). */
@@ -34,6 +36,8 @@ const actionLabels: Record<string, string> = {
   ACCOUNT_BLOCK: 'Conta bloqueada', APPROVAL_REQUESTED: 'Desbloqueio solicitado', APPROVAL_APPROVED: 'Desbloqueio aprovado',
   APPROVAL_REJECTED: 'Desbloqueio recusado', APPROVAL_EXECUTED: 'Conta desbloqueada', APPROVAL_FAILED: 'Desbloqueio falhou',
   APPROVAL_EXPIRED: 'Pedido expirado', DISPUTE_ACCEPT: 'Contestação aceita (estorno)', DISPUTE_REJECT: 'Contestação recusada',
+  PIX_CONTESTATION_ACCEPT: 'Contestação de Pix aceita (devolução)', PIX_CONTESTATION_REJECT: 'Contestação de Pix recusada',
+  PIX_CONTESTATION_REQUESTED: 'Decisão de contestação de Pix solicitada',
   LIMIT_APPROVE: 'Aumento de limite aprovado', LIMIT_REJECT: 'Aumento de limite recusado',
 }
 const actionLabel = (a: string) => actionLabels[a] ?? (a.endsWith('_FAILED') ? `${actionLabels[a.slice(0, -7)] ?? a} (falhou)` : a)
@@ -226,12 +230,22 @@ function ApprovalItem({ item, me, onOpen }: { item: Approval; me?: string; onOpe
   return (
     <li className="space-y-3 rounded-2xl px-3 py-3 hover:bg-surface-2">
       <div className="flex items-start gap-3">
-        <IconTile icon={{ LIMIT_INCREASE: Gauge, MANUAL_CREDIT: HandCoins, UNBLOCK_ACCOUNT: LockOpen }[item.kind]} tone="credit" />
+        <IconTile icon={{ LIMIT_INCREASE: Gauge, MANUAL_CREDIT: HandCoins, UNBLOCK_ACCOUNT: LockOpen, PIX_CONTESTATION: ShieldAlert }[item.kind]} tone="credit" />
         <div className="min-w-0 flex-1">
           {item.kind === 'MANUAL_CREDIT' ? (
             <p className="text-sm font-semibold text-fg">
               Crédito de {formatBRL(centsToBRL(item.params.amount_minor))} para {item.account ? `${item.account.holder_name} · conta ${item.account.number}` : `conta ${short(item.target_id)}`}
             </p>
+          ) : item.kind === 'PIX_CONTESTATION' ? (
+            <>
+              <p className="text-sm font-semibold text-fg">
+                {item.params.decision === 'ACCEPT' ? 'Aceitar' : 'Recusar'} contestação de Pix de {formatBRL(item.contestation?.amount ?? centsToBRL(item.params.amount_minor))}
+              </p>
+              <p className="text-xs text-muted">
+                Bloqueado {formatBRL(item.contestation?.blocked ?? centsToBRL(item.params.blocked_minor))}
+                {item.contestation?.reason ? ` · ${contestationReasons[item.contestation.reason]}` : ''}
+              </p>
+            </>
           ) : item.kind === 'LIMIT_INCREASE' ? (
             <>
               <p className="text-sm font-semibold text-fg">
@@ -408,6 +422,67 @@ function DisputesPanel({ onOpenCustomer }: { onOpenCustomer: (customerId: string
   )
 }
 
+function PixContestationItem({ item }: { item: PixContestation }) {
+  const qc = useQueryClient()
+  const [mode, setMode] = useState<'idle' | 'accept' | 'reject'>('idle')
+  const [reason, setReason] = useState('')
+  const [error, setError] = useState('')
+  const [info, setInfo] = useState('')
+  const decide = useMutation({
+    mutationFn: (accept: boolean) => api<{ status?: string }>('POST', `/v1/backoffice/pix-contestations/${item.id}/decide`, { body: { accept, reason } }),
+    onSuccess: (_r, accept) => {
+      setMode('idle'); setReason(''); setError('')
+      setInfo(item.needs_second_analyst ? 'Pedido enviado: outro analista precisa aprovar (quatro olhos).' : accept ? 'Contestação aceita.' : 'Contestação recusada.')
+      qc.invalidateQueries({ queryKey: ['backoffice'] })
+    },
+    onError: (e) => setError(errorMessage(e)),
+  })
+  return (
+    <li className="space-y-3 rounded-2xl px-3 py-3 hover:bg-surface-2">
+      <div className="flex items-start gap-3">
+        <IconTile icon={ShieldAlert} tone="red" />
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold text-fg">{formatBRL(item.amount)} · bloqueado {formatBRL(item.blocked)}</p>
+          <p className="text-xs text-muted">{item.reason ? contestationReasons[item.reason] : ''} · aberta em {dateTimeBR(item.created_at)}{item.analysis_deadline_at ? ` · prazo ${dateTimeBR(item.analysis_deadline_at)}` : ''}</p>
+          {item.unrecoverable && item.unrecoverable.amount !== '0.00' && <p className="text-xs text-muted">{formatBRL(item.unrecoverable)} sem como recuperar.</p>}
+          {item.description && <p className="mt-1 text-xs text-fg-2">“{item.description}”</p>}
+          {item.needs_second_analyst && <p className="mt-1 text-xs text-warning">Acima de R$ 10.000,00: precisa da aprovação de um segundo analista.</p>}
+        </div>
+      </div>
+      {mode !== 'idle' ? (
+        <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); decide.mutate(mode === 'accept') }}>
+          <div className="flex-1"><Field label={mode === 'accept' ? 'Motivo da devolução' : 'Motivo da recusa'} maxLength={contestationTextMax} value={reason} onChange={(e) => setReason(e.target.value)} /></div>
+          <Button type="submit" variant={mode === 'accept' ? 'primary' : 'danger'} size="sm" disabled={!reason.trim()} loading={decide.isPending}>{mode === 'accept' ? 'Devolver' : 'Recusar'}</Button>
+          <Button type="button" variant="ghost" size="sm" onClick={() => setMode('idle')}>Voltar</Button>
+        </form>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" icon={Check} onClick={() => { setMode('accept'); setInfo('') }}>Aceitar e devolver</Button>
+          <Button size="sm" variant="secondary" icon={X} onClick={() => { setMode('reject'); setInfo('') }}>Recusar</Button>
+        </div>
+      )}
+      <Alert tone="green">{info}</Alert>
+      <Alert>{error}</Alert>
+    </li>
+  )
+}
+
+function PixContestationsPanel() {
+  const queue = useQuery({
+    queryKey: ['backoffice', 'pix-contestations'],
+    queryFn: async () => (await api<{ contestations: PixContestation[] }>('GET', '/v1/backoffice/pix-contestations')).contestations,
+    refetchInterval: 15_000,
+  })
+  const list = queue.data ?? []
+  return (
+    <Panel title={`Contestações de Pix · ${list.length}`} icon={ShieldAlert}>
+      {queue.isLoading ? <Loading /> : !list.length ? <Empty icon={ShieldAlert}>Nenhum Pix contestado esperando análise.</Empty> : (
+        <ul className="-mx-2 space-y-1">{list.map((c) => <PixContestationItem key={c.id} item={c} />)}</ul>
+      )}
+    </Panel>
+  )
+}
+
 /** The back office needs a second factor; a password-only analyst enrolls here first. */
 function MFAGate() {
   const [enabled, setEnabled] = useState(false)
@@ -477,6 +552,7 @@ export function BackofficePage() {
           </Panel>
           <ApprovalsPanel me={me.data?.customer_id} onOpenCustomer={setSelected} />
           <DisputesPanel onOpenCustomer={setSelected} />
+          <PixContestationsPanel />
           <LimitsPanel onOpenCustomer={setSelected} />
         </div>
         <div>

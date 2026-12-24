@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nextTabIndex } from './tabs'
+import { nextTabIndex, resolveTab } from './tabs'
 
 describe('nextTabIndex', () => {
   it('moves right and wraps to the first tab', () => {
@@ -22,5 +22,18 @@ describe('nextTabIndex', () => {
   it('a single tab stays put', () => {
     expect(nextTabIndex('ArrowRight', 0, 1)).toBe(0)
     expect(nextTabIndex('ArrowLeft', 0, 1)).toBe(0)
+  })
+})
+
+describe('resolveTab', () => {
+  const ids = ['enviar', 'cobrar', 'pagar'] as const
+  it('keeps a valid value', () => {
+    expect(resolveTab('pagar', ids)).toBe('pagar')
+  })
+  it('falls back to the first tab for a missing, empty or unknown value', () => {
+    expect(resolveTab(null, ids)).toBe('enviar')
+    expect(resolveTab('', ids)).toBe('enviar')
+    expect(resolveTab('inexistente', ids)).toBe('enviar')
+    expect(resolveTab('__proto__', ids)).toBe('enviar')
   })
 })

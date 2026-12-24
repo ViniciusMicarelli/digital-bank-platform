@@ -414,3 +414,125 @@ func TestReconciliationDetectsCorruption(t *testing.T) {
 		t.Fatalf("corruption not detected: %v", res)
 	}
 }
+
+func TestHoldUpToReservesWhatIsAvailable(t *testing.T) {
+	svc, _ := newService(t)
+	ctx := context.Background()
+	a := customer(t, svc, 5000) // overdraft must never be used by an up-to hold
+	fund(t, svc, a, "100")
+	to := domain.PixSettlementAccountID
+
+	// Asks for more than the balance: gets exactly the balance.
+	h, err := svc.HoldUpTo(ctx, "med-1", a, to, brl("250"), "med")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if h.Amount != brl("100") {
+		t.Fatalf("held %v, want 100", h.Amount)
+	}
+	if b := balance(t, svc, a); b.Pending != 10000 || b.Available() != 0 || b.Posted != 10000 {
+		t.Fatalf("after hold: %+v", b)
+	}
+	// Retry with the same key returns the same hold, even though nothing is available now.
+	again, err := svc.HoldUpTo(ctx, "med-1", a, to, brl("250"), "med")
+	if err != nil || again.ID != h.ID || again.Amount != brl("100") {
+		t.Fatalf("retry = %+v, %v", again, err)
+	}
+	// Same key, different request: conflict.
+	if _, err := svc.HoldUpTo(ctx, "med-1", a, to, brl("251"), "med"); !errors.Is(err, domain.ErrIdempotencyConflict) {
+		t.Fatalf("different body err = %v", err)
+	}
+	// Nothing left: refused, no overdraft.
+	if _, err := svc.HoldUpTo(ctx, "med-2", a, to, brl("10"), "med"); !errors.Is(err, domain.ErrNothingToHold) {
+		t.Fatalf("empty account err = %v", err)
+	}
+	// A request below the balance holds the full request.
+	b := customer(t, svc, 0)
+	fund(t, svc, b, "100")
+	if h2, err := svc.HoldUpTo(ctx, "med-3", b, to, brl("30"), "med"); err != nil || h2.Amount != brl("30") {
+		t.Fatalf("small hold = %+v, %v", h2, err)
+	}
+	// Capture moves exactly the held amount; release gives it all back.
+	if _, _, err := svc.Capture(ctx, h.ID, nil); err != nil {
+		t.Fatal(err)
+	}
+	if bal := balance(t, svc, a); bal.Posted != 0 || bal.Pending != 0 {
+		t.Fatalf("after capture: %+v", bal)
+	}
+	assertClean(t, svc)
+}
+
+// A hold-up-to racing with spending never overdraws and never loses money:
+// whatever is held plus whatever was spent equals the opening balance.
+func TestHoldUpToRacesWithSpending(t *testing.T) {
+	svc, _ := newService(t)
+	ctx := context.Background()
+	a := customer(t, svc, 0)
+	fund(t, svc, a, "100")
+	to := domain.PixSettlementAccountID
+
+	var held atomic.Int64
+	var spent atomic.Int64
+	var wg sync.WaitGroup
+	for i := range 20 {
+		wg.Go(func() {
+			if _, err := transfer(svc, fmt.Sprintf("spend-%d", i), a, to, brl("7")); err == nil {
+				spent.Add(700)
+			}
+		})
+	}
+	wg.Go(func() {
+		if h, err := svc.HoldUpTo(ctx, "med-race", a, to, brl("100"), "med"); err == nil {
+			held.Store(h.Amount.Minor())
+		}
+	})
+	wg.Wait()
+	b := balance(t, svc, a)
+	if b.Posted != 10000-spent.Load() || b.Pending != held.Load() || b.Available() < 0 {
+		t.Fatalf("balance %+v, spent %d, held %d", b, spent.Load(), held.Load())
+	}
+	assertClean(t, svc)
+}
+
+// The same key sent twice at once is one hold: the loser must answer with the
+// winner's hold, not recompute against the balance the winner already took.
+func TestHoldUpToSameKeyConcurrentlyIsOneHold(t *testing.T) {
+	svc, _ := newService(t)
+	ctx := context.Background()
+	a := customer(t, svc, 0)
+	fund(t, svc, a, "100")
+	to := domain.PixSettlementAccountID
+
+	ids := make([]uuid.UUID, 8)
+	errs := make([]error, 8)
+	var wg sync.WaitGroup
+	for i := range ids {
+		wg.Go(func() {
+			h, err := svc.HoldUpTo(ctx, "med-same-key", a, to, brl("100"), "med")
+			ids[i], errs[i] = h.ID, err
+		})
+	}
+	wg.Wait()
+	for i := range ids {
+		if errs[i] != nil || ids[i] != ids[0] {
+			t.Fatalf("call %d: hold %s, err %v; every call must return the one hold %s", i, ids[i], errs[i], ids[0])
+		}
+	}
+	if b := balance(t, svc, a); b.Pending != 10000 {
+		t.Fatalf("balance %+v: held more or less than once", b)
+	}
+	assertClean(t, svc)
+}
+
+func assertClean(t *testing.T, svc *application.Service) {
+	t.Helper()
+	res, err := svc.Reconcile(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, n := range res {
+		if n != 0 {
+			t.Fatalf("invariant %s violated %d times", name, n)
+		}
+	}
+}

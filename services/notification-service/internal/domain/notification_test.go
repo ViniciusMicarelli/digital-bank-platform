@@ -2,6 +2,7 @@ package domain
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -106,5 +107,51 @@ func TestChannels(t *testing.T) {
 	}
 	if ch := (Preferences{Email: true}).Channels(Draft{}); len(ch) != 1 {
 		t.Fatalf("not important, no e-mail = %v", ch)
+	}
+}
+
+func TestPixContestationNotices(t *testing.T) {
+	payer, receiver := uuid.NewString(), uuid.NewString()
+	base := map[string]any{"payer_account_id": payer, "receiver_account_id": receiver, "amount_minor": 10000,
+		"blocked_minor": 6000, "unrecoverable_minor": 4000, "analysis_deadline_at": "2026-06-08T15:00:00Z"}
+	with := func(extra map[string]any) map[string]any {
+		out := map[string]any{}
+		for k, v := range base {
+			out[k] = v
+		}
+		for k, v := range extra {
+			out[k] = v
+		}
+		return out
+	}
+	cases := []struct {
+		typ        string
+		payload    map[string]any
+		recipients map[string]string // account -> title
+	}{
+		{"pix.contestation.opened", base, map[string]string{payer: "Contestação de Pix aberta"}},
+		{"pix.contestation.blocked", base, map[string]string{payer: "Valor bloqueado", receiver: "Valor bloqueado na sua conta"}},
+		{"pix.contestation.blocked", with(map[string]any{"blocked_minor": 0, "unrecoverable_minor": 10000}), map[string]string{payer: "Nada para bloquear"}},
+		{"pix.contestation.decided", with(map[string]any{"status": "RETURNED", "returned_minor": 6000}), map[string]string{payer: "Contestação aceita", receiver: "Valor bloqueado devolvido"}},
+		{"pix.contestation.decided", with(map[string]any{"status": "REJECTED", "decision_reason": "sem indício"}), map[string]string{payer: "Contestação recusada", receiver: "Valor liberado"}},
+		{"pix.contestation.decided", with(map[string]any{"status": "EXPIRED"}), map[string]string{payer: "Contestação encerrada sem decisão", receiver: "Valor liberado"}},
+	}
+	for _, tc := range cases {
+		drafts, err := FromEvent(ev(t, tc.typ, tc.payload), time.Now())
+		if err != nil || len(drafts) != len(tc.recipients) {
+			t.Fatalf("%s: %d drafts, %v", tc.typ, len(drafts), err)
+		}
+		for _, d := range drafts {
+			if want := tc.recipients[d.AccountID.String()]; want != d.Title {
+				t.Errorf("%s: %s got %q, want %q", tc.typ, d.AccountID, d.Title, want)
+			}
+			if d.AccountID.String() == receiver && (strings.Contains(d.Body, "golpe") || strings.Contains(d.Body, "sem indício") || strings.Contains(d.Body, "R$ 100,00")) {
+				t.Errorf("the receiver's notice leaks the payer's side: %q", d.Body)
+			}
+		}
+	}
+	got, _ := FromEvent(ev(t, "pix.contestation.blocked", base), time.Now())
+	if want := "Bloqueamos R$ 60,00 do Pix de R$ 100,00. Os outros R$ 40,00 já tinham saído da conta de quem recebeu e não são recuperáveis. Ela fica em análise até 08/06/2026."; got[0].Body != want {
+		t.Errorf("payer body = %q", got[0].Body)
 	}
 }

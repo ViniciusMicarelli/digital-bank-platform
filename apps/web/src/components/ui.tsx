@@ -1,9 +1,9 @@
 import { AlertCircle, CheckCircle2, FlaskConical, Info, TriangleAlert, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useId, useLayoutEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type KeyboardEventHandler, type ReactNode, type Ref, type SelectHTMLAttributes, type SyntheticEvent } from 'react'
-import { formatBRL, type Money } from '@bank/core'
-import { cx } from '../lib/format'
+import type { Money } from '@bank/core'
+import { amountText, cx } from '../lib/format'
 import { gsap, reducedMotion } from '../lib/motion'
-import { nextTabIndex } from '../lib/tabs'
+import { nextTabIndex, tabButtonId } from '../lib/tabs'
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'credit'
 
@@ -144,8 +144,7 @@ export function Alert({ tone = 'red', children }: { tone?: 'red' | 'green' | 'am
 export function Amount({ value, direction, className }: { value?: Money | string; direction?: 'DEBIT' | 'CREDIT'; className?: string }) {
   return (
     <span className={cx('tabular font-semibold whitespace-nowrap', direction === 'CREDIT' ? 'text-positive' : 'text-fg', className)}>
-      {direction === 'DEBIT' ? '− ' : direction === 'CREDIT' ? '+ ' : ''}
-      {formatBRL(value)}
+      {amountText(value, direction)}
     </span>
   )
 }
@@ -185,6 +184,8 @@ export function Modal({ open, onClose, onCancel, onKeyDown, title, children }: {
     if (!d) return
     if (open && !d.open) {
       d.showModal()
+      // A form can ask for its first field to take focus (`data-autofocus`) instead of the close button.
+      d.querySelector<HTMLElement>('[data-autofocus]')?.focus()
       if (!reducedMotion()) gsap.fromTo(d, { y: 24, scale: 0.97, autoAlpha: 0 }, { y: 0, scale: 1, autoAlpha: 1, duration: 0.35, ease: 'power3.out' })
     }
     if (!open && d.open) d.close()
@@ -204,11 +205,18 @@ export function Modal({ open, onClose, onCancel, onKeyDown, title, children }: {
   )
 }
 
-/** Segmented tabs with a sliding indicator; inline drops the space below (for a toolbar). */
-export function Tabs<T extends string>({ value, onChange, tabs, inline }: { value: T; onChange: (t: T) => void; tabs: [T, string][]; inline?: boolean }) {
+/**
+ * Segmented tabs with a sliding indicator; inline drops the space below (for a toolbar).
+ * A value that is not one of the tabs falls back to the first tab, so exactly one tab is always selected and has tabIndex 0.
+ * With panelId every tab points (aria-controls) at the one tabpanel that holds the selected content: the caller renders
+ * <div role="tabpanel" id={panelId} aria-labelledby={tabButtonId(panelId, selected)}>. Without it no aria-controls is set,
+ * so there is never a reference to a panel that does not exist.
+ */
+export function Tabs<T extends string>({ value, onChange, tabs, inline, panelId }: { value: T; onChange: (t: T) => void; tabs: [T, string][]; inline?: boolean; panelId?: string }) {
   const list = useRef<HTMLDivElement>(null)
   const pill = useRef<HTMLSpanElement>(null)
   const first = useRef(true)
+  const current = tabs.some(([id]) => id === value) ? value : tabs[0]?.[0]
   // Re-measure when the set of tabs (ids or labels) changes, not only the selected one.
   const tabKey = tabs.map(([id, label]) => `${id}\u0000${label}`).join('\u0001')
   useLayoutEffect(() => {
@@ -218,9 +226,9 @@ export function Tabs<T extends string>({ value, onChange, tabs, inline }: { valu
     if (first.current || reducedMotion()) gsap.set(pill.current, to)
     else gsap.to(pill.current, { ...to, duration: 0.45, ease: 'power3.out' })
     first.current = false
-  }, [value, tabKey])
+  }, [current, tabKey])
   const onKeyDown: KeyboardEventHandler<HTMLDivElement> = (e) => {
-    const at = tabs.findIndex(([id]) => id === value)
+    const at = tabs.findIndex(([id]) => id === current)
     const to = nextTabIndex(e.key, at < 0 ? 0 : at, tabs.length)
     if (to === null) return
     e.preventDefault()
@@ -232,9 +240,10 @@ export function Tabs<T extends string>({ value, onChange, tabs, inline }: { valu
       className={cx('no-scrollbar relative flex shrink-0 gap-1 overflow-x-auto rounded-full bg-surface-2 p-1', !inline && 'mb-6')}>
       <span ref={pill} aria-hidden className="glass-strong absolute top-1 bottom-1 left-0 rounded-full" />
       {tabs.map(([id, label]) => (
-        <button key={id} role="tab" aria-selected={value === id} tabIndex={value === id ? 0 : -1} onClick={() => onChange(id)}
+        <button key={id} role="tab" id={panelId ? tabButtonId(panelId, id) : undefined} aria-controls={panelId} aria-selected={current === id}
+          tabIndex={current === id ? 0 : -1} onClick={() => onChange(id)}
           className={cx('relative z-10 flex-1 rounded-full px-4 py-2 text-[13px] font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
-            value === id ? 'text-fg' : 'text-muted hover:text-fg-2')}>
+            current === id ? 'text-fg' : 'text-fg-2 hover:text-fg')}>
           {label}
         </button>
       ))}

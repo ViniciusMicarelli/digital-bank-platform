@@ -59,6 +59,7 @@ Kafka headers repeat `event_type`, `event_id` and `correlation_id` for routing a
 | `bank.transaction.events` | `transaction.reserved` / `transaction.completed` / `transaction.failed` | transaction id | `transaction_id`, `type`, `from_account_id`, `to_account_id`, `amount_minor`, `description`, `metadata`, `failure_reason` |
 | `bank.pix.events` | `pix.key.registered` / `pix.key.deleted` | key id | see [pix-service](../services/pix-service.md) |
 | | `pix.transfer.completed` / `pix.transfer.failed` / `pix.transfer.received` | transfer id | `end_to_end_id`, accounts, counterparty, amount |
+| | `pix.contestation.opened` / `pix.contestation.blocked` / `pix.contestation.decided` | contestation id | `contestation_id`, `transfer_id`, `end_to_end_id`, `status`, `reason`, `payer_account_id`, `receiver_account_id`, `amount_minor`, `blocked_minor`, `unrecoverable_minor`, `returned_minor`, `currency`, `decision`, `decision_reason`, `analyst_id`, `approved_by`, `analysis_deadline_at` |
 
 ## Consumers
 

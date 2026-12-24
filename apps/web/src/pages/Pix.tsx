@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import QRCode from 'qrcode'
-import { Check, Copy, IdCard, KeyRound, Mail, QrCode, Smartphone, Star, Trash2, type LucideIcon } from 'lucide-react'
+import { Check, Copy, IdCard, KeyRound, Mail, QrCode, ShieldAlert, Smartphone, Star, Trash2, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { gsap, reducedMotion, useGSAP } from '../lib/motion'
 import { useSearchParams } from 'react-router'
@@ -8,13 +8,16 @@ import { useAccount } from '../app/queries'
 import { MoneyField } from '../components/MoneyField'
 import { MoneyActionConfirmation } from '../components/MoneyActionConfirmation'
 import { Alert, Amount, Badge, Button, Empty, Field, IconTile, Loading, Modal, PageTitle, Panel, Sandbox, Select, Tabs, Toggle } from '../components/ui'
+import { resolveTab, tabButtonId } from '../lib/tabs'
 import { dateTimeBR } from '../lib/format'
 import { api, newIdempotencyKey } from '../lib/api'
 import { createSubmissionKey } from '../lib/idempotency'
 import { withMinDuration } from '../lib/actionTiming'
-import { errorMessage, formatBRL, type Money, type Party, type PixContact, type PixKey, type PixTransfer } from '@bank/core'
+import { contestationReasons, contestationStep, contestationTextMax, contestationTone, contestationStatusLabels, errorMessage, formatBRL, mergeParams, type Money, type Party, type PixContact, type PixContestation, type PixKey, type PixTransfer } from '@bank/core'
 
-type Tab = 'enviar' | 'cobrar' | 'pagar' | 'chaves' | 'historico'
+type Tab = 'enviar' | 'cobrar' | 'pagar' | 'chaves' | 'historico' | 'contestacoes'
+const pixTabs: [Tab, string][] = [['enviar', 'Enviar'], ['cobrar', 'Cobrar'], ['pagar', 'Pagar QR Code'], ['chaves', 'Minhas chaves'], ['historico', 'Histórico'], ['contestacoes', 'Contestações']]
+const pixPanelId = 'pix-tabpanel'
 
 function usePixKeys(accountId?: string) {
   return useQuery({
@@ -29,6 +32,110 @@ const keyIcons: Record<string, LucideIcon> = { EMAIL: Mail, PHONE: Smartphone, C
 function Avatar({ name }: { name: string }) {
   const p = name.split(' ').filter(Boolean)
   return <span className="grid size-12 shrink-0 place-items-center rounded-full bg-brand-soft text-sm font-bold text-brand-strong">{(p[0]?.[0] ?? '') + (p.at(-1)?.[0] ?? '')}</span>
+}
+
+function useContestations(accountId: string, role: 'payer' | 'receiver') {
+  return useQuery({
+    queryKey: ['pix', accountId, 'contestations', role],
+    queryFn: async () => (await api<{ contestations: PixContestation[] }>('GET', `/v1/accounts/${accountId}/pix/contestations${role === 'receiver' ? '?role=receiver' : ''}`)).contestations,
+    refetchInterval: 20_000,
+  })
+}
+
+
+/** Asks the bank to contest a sent Pix: the money still on the receiver's account is blocked during the analysis. */
+function ContestPix({ accountId, transfer, onClose }: { accountId: string; transfer: PixTransfer | null; onClose: () => void }) {
+  const qc = useQueryClient()
+  const [, setParams] = useSearchParams()
+  const [reason, setReason] = useState('SCAM')
+  const [description, setDescription] = useState('')
+  const [error, setError] = useState('')
+  const submissionKey = useRef(createSubmissionKey()).current
+  const open = useMutation({
+    mutationFn: (idempotent: string) => withMinDuration(api('POST', `/v1/accounts/${accountId}/pix/transfers/${transfer!.id}/contestations`, { body: { reason, description }, idempotent })),
+    onSuccess: () => {
+      submissionKey.reset()
+      qc.invalidateQueries({ queryKey: ['pix'] })
+      onClose()
+      setParams((p) => mergeParams(p, { aba: 'contestacoes' }))
+    },
+    onError: (e) => setError(errorMessage(e)),
+  })
+  return (
+    <Modal open={!!transfer} onClose={onClose} title="Contestar Pix">
+      <form onSubmit={(e) => { e.preventDefault(); setError(''); open.mutate(submissionKey.forSubmission(JSON.stringify([transfer?.id, reason, description]))) }} className="space-y-4">
+        <p className="text-sm text-fg-2">Pix de {formatBRL(transfer?.amount)} para {transfer?.counterparty.name}. Se ainda houver saldo na conta de quem recebeu, esse valor fica bloqueado até a análise.</p>
+        <Select label="O que aconteceu?" data-autofocus value={reason} onChange={(e) => setReason(e.target.value)}>
+          {Object.entries(contestationReasons).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </Select>
+        <Field label="Conte mais (opcional)" maxLength={contestationTextMax} value={description} onChange={(e) => setDescription(e.target.value)} />
+        <Alert tone="amber">Simulação: os prazos e limites deste fluxo são do banco de testes, não as regras oficiais do Banco Central.</Alert>
+        <Alert>{error}</Alert>
+        <Button type="submit" loading={open.isPending}>Contestar Pix</Button>
+      </form>
+    </Modal>
+  )
+}
+
+function Tracking({ c }: { c: PixContestation }) {
+  const { block, decision } = contestationStep(c, formatBRL)
+  const steps: [string, boolean][] = [['Contestação aberta', true], block, decision]
+  return (
+    <ol aria-label="Andamento" className="mt-3 space-y-1.5 text-sm">
+      {steps.map(([label, done]) => (
+        <li key={label} className={done ? 'flex items-center gap-2 text-fg' : 'flex items-center gap-2 text-subtle'}>
+          <Check aria-hidden className={done ? 'size-4 text-brand' : 'size-4 opacity-30'} />
+          <span>{label}{done ? '' : ' (aguardando)'}</span>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+function Contestations({ accountId }: { accountId: string }) {
+  const mine = useContestations(accountId, 'payer')
+  const notices = useContestations(accountId, 'receiver')
+  return (
+    <div className="space-y-6">
+      <Panel title="Pix que você contestou" icon={ShieldAlert}>
+        {mine.isLoading ? <Loading /> : !mine.data?.length ? <Empty icon={ShieldAlert}>Você não contestou nenhum Pix. Para contestar, use o Histórico, em Enviados.</Empty> : (
+          <ul className="-my-1 divide-y divide-line">
+            {mine.data.map((c) => (
+              <li key={c.id} className="py-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="min-w-0 flex-1 text-sm font-semibold">{formatBRL(c.amount)} · {c.reason ? contestationReasons[c.reason] : ''}</p>
+                  <Badge tone={contestationTone[c.status]}>{contestationStatusLabels[c.status]}</Badge>
+                </div>
+                <p className="text-xs text-muted">Aberta em {dateTimeBR(c.created_at)}{c.status === 'BLOCKED' && c.analysis_deadline_at ? ` · decisão até ${dateTimeBR(c.analysis_deadline_at)}` : ''}</p>
+                {c.unrecoverable && c.unrecoverable.amount !== '0.00' && <p className="text-xs text-muted">{formatBRL(c.unrecoverable)} já tinham saído da conta de quem recebeu e não podem ser bloqueados.</p>}
+                {c.decision_reason && <p className="text-xs text-fg-2">Motivo da decisão: {c.decision_reason}</p>}
+                <Tracking c={c} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+      {!!notices.data?.length && (
+        <Panel title="Valores bloqueados na sua conta" icon={ShieldAlert}>
+          <ul className="-my-1 divide-y divide-line">
+            {notices.data.map((c) => (
+              <li key={c.id} className="py-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="min-w-0 flex-1 text-sm font-semibold">{c.status === 'REQUESTED' ? 'Verificando o valor' : `${formatBRL(c.blocked)} ${c.released ? 'liberado' : c.status === 'RETURNED' ? 'devolvido ao pagador' : 'bloqueado'}`}</p>
+                  <Badge tone={contestationTone[c.status]}>{contestationStatusLabels[c.status]}</Badge>
+                </div>
+                <p className="text-xs text-muted">Contestação de um Pix recebido, em {dateTimeBR(c.created_at)}.{c.status === 'BLOCKED' && c.analysis_deadline_at ? ` O banco decide até ${dateTimeBR(c.analysis_deadline_at)}.` : ''} Se for recusada, o valor volta para você.</p>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
+    </div>
+  )
+}
+
+function useContested(accountId: string) {
+  return new Set((useContestations(accountId, 'payer').data ?? []).map((c) => c.transfer_id))
 }
 
 function Receipt({ t, title }: { t: PixTransfer; title: string }) {
@@ -115,6 +222,7 @@ function SendPix({ accountId }: { accountId: string }) {
   const [description, setDescription] = useState('')
   const [owner, setOwner] = useState<Party | null>(null)
   const [done, setDone] = useState<PixTransfer | null>(null)
+  const [contesting, setContesting] = useState<PixTransfer | null>(null)
   const [error, setError] = useState('')
   const [confirming, setConfirming] = useState(false)
   const submissionKey = useRef(createSubmissionKey()).current
@@ -131,7 +239,18 @@ function SendPix({ accountId }: { accountId: string }) {
   })
   const reset = () => { setKey(''); setOwner(null); setDone(null); setError(''); submissionKey.reset() }
 
-  if (done) return <Panel><Receipt t={done} title="Pix enviado" /><Button className="mt-6 w-full" variant="secondary" onClick={reset}>Novo Pix</Button></Panel>
+  if (done) {
+    return (
+      <Panel>
+        <Receipt t={done} title="Pix enviado" />
+        <div className="mt-6 grid gap-2">
+          {done.status === 'COMPLETED' && <Button variant="ghost" icon={ShieldAlert} onClick={() => setContesting(done)}>Contestar Pix</Button>}
+          <Button className="w-full" variant="secondary" onClick={reset}>Novo Pix</Button>
+        </div>
+        <ContestPix accountId={accountId} transfer={contesting} onClose={() => setContesting(null)} />
+      </Panel>
+    )
+  }
 
   return (
     <Panel title="Enviar Pix">
@@ -339,6 +458,8 @@ function History({ accountId }: { accountId: string }) {
   const qc = useQueryClient()
   const [direction, setDirection] = useState<'incoming' | 'outgoing'>('incoming')
   const [refunding, setRefunding] = useState<PixTransfer | null>(null)
+  const [contesting, setContesting] = useState<PixTransfer | null>(null)
+  const contested = useContested(accountId)
   const [amount, setAmount] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [confirming, setConfirming] = useState(false)
@@ -371,10 +492,14 @@ function History({ accountId }: { accountId: string }) {
               {direction === 'incoming' && t.status === 'COMPLETED' && (
                 <Button variant="ghost" onClick={() => { setRefunding(t); setError('') }}>Devolver</Button>
               )}
+              {direction === 'outgoing' && t.status === 'COMPLETED' && (contested.has(t.id)
+                ? <Badge tone="amber">Contestado</Badge>
+                : <Button variant="ghost" aria-label={`Contestar Pix para ${t.counterparty.name}`} onClick={() => setContesting(t)}>Contestar</Button>)}
             </li>
           ))}
         </ul>
       )}
+      <ContestPix accountId={accountId} transfer={contesting} onClose={() => setContesting(null)} />
       <Modal open={!!refunding} onClose={() => setRefunding(null)} title="Devolver Pix">
         <form onSubmit={(e) => { e.preventDefault(); setError(''); setConfirming(true) }} className="space-y-4">
           <p className="text-sm text-fg-2">Para {refunding?.counterparty.name}, até {formatBRL(refunding?.amount)}.</p>
@@ -423,21 +548,24 @@ function ReceiveSandbox({ keys }: { keys: PixKey[] }) {
 export function PixPage() {
   const account = useAccount()
   const [params, setParams] = useSearchParams()
-  const tab = (params.get('aba') as Tab) || 'enviar'
+  const tab = resolveTab(params.get('aba'), pixTabs.map(([id]) => id))
   const keys = usePixKeys(account?.id)
-  useEffect(() => { if (!params.get('aba')) setParams({ aba: 'enviar' }, { replace: true }) }, [params, setParams])
+  // A missing or invalid ?aba= is rewritten to the first tab.
+  useEffect(() => { if (params.get('aba') !== tab) setParams((p) => mergeParams(p, { aba: tab }), { replace: true }) }, [params, setParams, tab])
   if (!account || keys.isLoading) return <Loading />
   const k = keys.data ?? []
   return (
     <div className="space-y-6">
       <PageTitle subtitle="Transferências instantâneas, 24 horas por dia.">Pix</PageTitle>
-      <Tabs<Tab> value={tab} onChange={(t) => setParams({ aba: t })} tabs={[
-        ['enviar', 'Enviar'], ['cobrar', 'Cobrar'], ['pagar', 'Pagar QR Code'], ['chaves', 'Minhas chaves'], ['historico', 'Histórico']]} />
-      {tab === 'enviar' && <SendPix accountId={account.id} />}
-      {tab === 'cobrar' && <ChargePix accountId={account.id} keys={k} />}
-      {tab === 'pagar' && <PayQR accountId={account.id} />}
-      {tab === 'chaves' && <Keys accountId={account.id} keys={k} />}
-      {tab === 'historico' && <History accountId={account.id} />}
+      <Tabs<Tab> value={tab} onChange={(t) => setParams((p) => mergeParams(p, { aba: t }))} panelId={pixPanelId} tabs={pixTabs} />
+      <div role="tabpanel" id={pixPanelId} aria-labelledby={tabButtonId(pixPanelId, tab)} className="space-y-6">
+        {tab === 'enviar' && <SendPix accountId={account.id} />}
+        {tab === 'cobrar' && <ChargePix accountId={account.id} keys={k} />}
+        {tab === 'pagar' && <PayQR accountId={account.id} />}
+        {tab === 'chaves' && <Keys accountId={account.id} keys={k} />}
+        {tab === 'historico' && <History accountId={account.id} />}
+        {tab === 'contestacoes' && <Contestations accountId={account.id} />}
+      </div>
       <ReceiveSandbox keys={k} />
     </div>
   )

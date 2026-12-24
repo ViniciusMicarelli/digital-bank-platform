@@ -81,6 +81,27 @@ func (l *fakeLedger) Hold(_ context.Context, key string, from, _ uuid.UUID, amou
 	return id, nil
 }
 
+func (l *fakeLedger) HoldUpTo(_ context.Context, key string, from, _ uuid.UUID, amount money.Money, _ string) (uuid.UUID, money.Money, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.down {
+		return uuid.Nil, money.Money{}, errDown
+	}
+	if id, ok := l.holdKeys[key]; ok {
+		held, _ := money.New(l.holdAmt[id], amount.Currency())
+		return id, held, nil
+	}
+	room := min(l.balances[from], amount.Minor())
+	if room <= 0 {
+		return uuid.Nil, money.Money{}, domain.Reject("NOTHING_TO_HOLD", "nothing available to hold")
+	}
+	l.balances[from] -= room
+	id := uuid.New()
+	l.holdKeys[key], l.holds[id], l.holdAmt[id] = id, "ACTIVE", room
+	held, _ := money.New(room, amount.Currency())
+	return id, held, nil
+}
+
 func (l *fakeLedger) Capture(_ context.Context, id uuid.UUID, _ *money.Money) (uuid.UUID, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -465,5 +486,75 @@ func TestDebitCardPartialCaptureAndLongReservation(t *testing.T) {
 	done, err := e.svc.Complete(ctx, card.ID, &partial)
 	if err != nil || done.Status != domain.StatusCompleted || done.Amount != partial {
 		t.Fatalf("partial capture = %+v, %v", done, err)
+	}
+}
+
+func TestPixMedBlockHoldsWhatIsAvailableAndWaitsForDecision(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	e.ledger.balances[e.alice] = 4000 // R$ 40 of the R$ 100 contested
+	meta := map[string]string{"contestation_id": "c1"}
+
+	tx, err := e.svc.ReserveOutgoing(ctx, "med:c1:block", domain.TypePixMedBlock, e.alice, e.bob, brl("100"), "med", meta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tx.Status != domain.StatusReserved || tx.Amount != brl("40") {
+		t.Fatalf("block = %s %v, want RESERVED 40", tx.Status, tx.Amount)
+	}
+	// Retrying the same key returns the same block.
+	if again, err := e.svc.ReserveOutgoing(ctx, "med:c1:block", domain.TypePixMedBlock, e.alice, e.bob, brl("100"), "med", meta); err != nil || again.ID != tx.ID || again.Amount != brl("40") {
+		t.Fatalf("retry = %+v, %v", again, err)
+	}
+	// It never expires on its own: recovery with a tiny timeout for other types leaves it alone.
+	if _, err := e.svc.RecoverOnce(ctx, time.Hour, application.ReservationTimeouts{domain.TypePixOut: time.Nanosecond}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := e.svc.Get(ctx, tx.ID); got.Status != domain.StatusReserved {
+		t.Fatalf("after recovery: %s", got.Status)
+	}
+	// Accept = capture, exactly the held amount, and retrying changes nothing.
+	done, err := e.svc.Complete(ctx, tx.ID, nil)
+	if err != nil || done.Status != domain.StatusCompleted || done.Amount != brl("40") {
+		t.Fatalf("complete = %+v, %v", done, err)
+	}
+	if _, err := e.svc.Complete(ctx, tx.ID, nil); err != nil {
+		t.Fatalf("complete retry: %v", err)
+	}
+	if _, err := e.svc.Compensate(ctx, tx.ID, "REJECTED"); err == nil {
+		t.Fatal("a captured block must not be released")
+	}
+}
+
+func TestPixMedBlockWithNothingAvailableFails(t *testing.T) {
+	e := setup(t)
+	e.ledger.balances[e.alice] = 0
+	tx, err := e.svc.ReserveOutgoing(context.Background(), "med:c2:block", domain.TypePixMedBlock, e.alice, e.bob, brl("100"), "med", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tx.Status != domain.StatusFailed || tx.FailureReason != "NOTHING_TO_HOLD" {
+		t.Fatalf("block = %s %q", tx.Status, tx.FailureReason)
+	}
+}
+
+func TestPixMedBlockReleasedGivesEverythingBack(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	e.ledger.balances[e.alice] = 9000
+	tx, _ := e.svc.ReserveOutgoing(ctx, "med:c3:block", domain.TypePixMedBlock, e.alice, e.bob, brl("100"), "med", nil)
+	if e.ledger.balances[e.alice] != 0 {
+		t.Fatalf("balance while blocked = %d", e.ledger.balances[e.alice])
+	}
+	if _, err := e.svc.Compensate(ctx, tx.ID, "REJECTED"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := e.svc.Get(ctx, tx.ID); got.Status != domain.StatusFailed {
+		t.Fatalf("status = %s", got.Status)
+	}
+	for id, st := range e.ledger.holds {
+		if st != "RELEASED" {
+			t.Fatalf("hold %s is %s", id, st)
+		}
 	}
 }

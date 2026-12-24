@@ -30,9 +30,10 @@ func eventPB(e domain.Event) *backofficev1.AuditEvent {
 
 var (
 	kindToPB = map[domain.Kind]backofficev1.ApprovalKind{
-		domain.KindUnblockAccount: backofficev1.ApprovalKind_APPROVAL_KIND_UNBLOCK_ACCOUNT,
-		domain.KindLimitIncrease:  backofficev1.ApprovalKind_APPROVAL_KIND_LIMIT_INCREASE,
-		domain.KindManualCredit:   backofficev1.ApprovalKind_APPROVAL_KIND_MANUAL_CREDIT,
+		domain.KindUnblockAccount:  backofficev1.ApprovalKind_APPROVAL_KIND_UNBLOCK_ACCOUNT,
+		domain.KindLimitIncrease:   backofficev1.ApprovalKind_APPROVAL_KIND_LIMIT_INCREASE,
+		domain.KindManualCredit:    backofficev1.ApprovalKind_APPROVAL_KIND_MANUAL_CREDIT,
+		domain.KindPixContestation: backofficev1.ApprovalKind_APPROVAL_KIND_PIX_CONTESTATION,
 	}
 	statusToPB = map[domain.Status]backofficev1.ApprovalStatus{
 		domain.StatusPending:  backofficev1.ApprovalStatus_APPROVAL_STATUS_PENDING,
@@ -117,7 +118,18 @@ func (s *Server) ListApprovals(ctx context.Context, req *backofficev1.ListApprov
 			status = k
 		}
 	}
-	list, err := s.app.Approvals(ctx, status, int(req.GetLimit()))
+	var kind domain.Kind
+	if req.GetKind() != backofficev1.ApprovalKind_APPROVAL_KIND_UNSPECIFIED {
+		for k, v := range kindToPB {
+			if v == req.GetKind() {
+				kind = k
+			}
+		}
+		if kind == "" {
+			return nil, grpcserver.Error(codes.InvalidArgument, "INVALID_ARGUMENT", "unknown approval kind")
+		}
+	}
+	list, err := s.app.Approvals(ctx, ports.ApprovalFilter{Status: status, Kind: kind, TargetID: req.GetTargetId()}, int(req.GetLimit()))
 	if err != nil {
 		return nil, toStatus(err)
 	}

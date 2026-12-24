@@ -85,6 +85,10 @@ enum ApprovalKind {
   // (goodwill, corrections). Target: the account; params: amount_minor
   // (up to R$ 50.000,00).
   APPROVAL_KIND_MANUAL_CREDIT = 3;
+  // Decide a Pix contestation (simulated MED) above the four-eyes threshold.
+  // Target: the contestation id; params: decision (ACCEPT or REJECT). The reason
+  // is the decision reason; requested_by is the first analyst.
+  APPROVAL_KIND_PIX_CONTESTATION = 4;
 }
 
 enum ApprovalStatus {
@@ -132,6 +136,10 @@ message ListApprovalsRequest {
   // Unspecified lists every status.
   ApprovalStatus status = 1;
   int32 limit = 2;
+  // Unspecified lists every kind.
+  ApprovalKind kind = 3;
+  // Empty lists every target.
+  string target_id = 4;
 }
 
 message ListApprovalsResponse {

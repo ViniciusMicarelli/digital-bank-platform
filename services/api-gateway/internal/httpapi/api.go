@@ -122,6 +122,8 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/backoffice/accounts/{id}/block", a.staff(a.blockAccount))
 	mux.HandleFunc("POST /v1/backoffice/accounts/{id}/unblock", a.staff(a.unblockAccount))
 	mux.HandleFunc("POST /v1/backoffice/accounts/{id}/credits", a.staff(a.requestManualCredit))
+	mux.HandleFunc("GET /v1/backoffice/pix-contestations", a.staff(a.pixContestationQueue))
+	mux.HandleFunc("POST /v1/backoffice/pix-contestations/{id}/decide", a.staff(a.decidePixContestation))
 	mux.HandleFunc("GET /v1/backoffice/approvals", a.staff(a.approvals))
 	mux.HandleFunc("POST /v1/backoffice/approvals/{id}/approve", a.staff(a.decideApproval(true)))
 	mux.HandleFunc("POST /v1/backoffice/approvals/{id}/reject", a.staff(a.decideApproval(false)))
@@ -227,6 +229,9 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/pix/qr-codes/decode", a.authenticated(a.decodeQRCode))
 	mux.HandleFunc("POST /v1/accounts/{id}/pix/qr-payments", a.authenticated(a.owned(a.payQRCode)))
 	mux.HandleFunc("POST /v1/accounts/{id}/pix/transfers/{transferID}/refunds", a.authenticated(a.owned(a.refundPix)))
+	mux.HandleFunc("POST /v1/accounts/{id}/pix/transfers/{transferID}/contestations", a.authenticated(a.owned(a.openContestation)))
+	mux.HandleFunc("GET /v1/accounts/{id}/pix/contestations", a.authenticated(a.owned(a.listContestations)))
+	mux.HandleFunc("GET /v1/accounts/{id}/pix/contestations/{contestationID}", a.authenticated(a.owned(a.getContestation)))
 	// MaxBytesHandler copies the request, so it wraps observe (which must see
 	// the request the mux routes, to read its Pattern).
 	return cors(a.opts.AllowedOrigins, http.MaxBytesHandler(observe(a.log, mux), 64<<10))
@@ -263,6 +268,7 @@ func writeGRPCError(w http.ResponseWriter, ctx context.Context, err error) {
 		codes.AlreadyExists:      http.StatusConflict,
 		codes.Aborted:            http.StatusConflict,
 		codes.FailedPrecondition: http.StatusUnprocessableEntity,
+		codes.ResourceExhausted:  http.StatusTooManyRequests,
 		codes.Unauthenticated:    http.StatusUnauthorized,
 		codes.PermissionDenied:   http.StatusForbidden,
 		codes.Unavailable:        http.StatusServiceUnavailable,

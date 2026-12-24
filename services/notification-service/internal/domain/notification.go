@@ -148,6 +148,15 @@ type payload struct {
 	Spent           int64             `json:"spent"`
 	Device          string            `json:"device"`
 	Description     string            `json:"description"`
+
+	// Pix contestation (simulated MED).
+	PayerAccountID     string `json:"payer_account_id"`
+	ReceiverAccountID  string `json:"receiver_account_id"`
+	BlockedMinor       int64  `json:"blocked_minor"`
+	UnrecoverableMinor int64  `json:"unrecoverable_minor"`
+	ReturnedMinor      int64  `json:"returned_minor"`
+	Decision           string `json:"decision"`
+	DeadlineAt         string `json:"analysis_deadline_at"`
 }
 
 // declineReasons tells the customer, in Portuguese, why card-service declined.
@@ -227,6 +236,8 @@ func FromEvent(ev Event, now time.Time) ([]Draft, error) {
 	case "pix.transfer.failed":
 		d.Category, d.Title, d.Important = CategoryPix, "Pix não concluído", true
 		d.Body = fmt.Sprintf("Seu Pix de %s para %s não foi concluído (%s). O valor não saiu da sua conta.", BRL(p.AmountMinor), p.CounterpartName, p.FailureReason)
+	case "pix.contestation.opened", "pix.contestation.blocked", "pix.contestation.decided":
+		return contestationDrafts(ev, p, d), nil
 	case "transaction.completed":
 		if p.Type == "MANUAL_CREDIT" { // a credit by the bank (two analysts approved it)
 			account = p.ToAccountID
@@ -367,4 +378,78 @@ func FromEvent(ev Event, now time.Time) ([]Draft, error) {
 	}
 	d.AccountID = id
 	return []Draft{d}, nil
+}
+
+// contestationDrafts tells the payer and the receiver what happened to a Pix
+// contestation. The receiver is told that money was blocked and what became of
+// it, never who contested nor why. (Analysts are not notified: they work from
+// the back-office queue, and the second analyst from the approvals list.)
+func contestationDrafts(ev Event, p payload, base Draft) []Draft {
+	to := func(account, title, body string, important bool) []Draft {
+		id, err := uuid.Parse(account)
+		if err != nil || id == uuid.Nil {
+			return nil
+		}
+		d := base
+		d.AccountID, d.Category, d.Title, d.Body, d.Important = id, CategoryPix, title, body, important
+		return []Draft{d}
+	}
+	deadline := ""
+	if t, err := time.Parse(time.RFC3339Nano, p.DeadlineAt); err == nil {
+		deadline = " Ela fica em análise até " + t.In(brLocation()).Format("02/01/2006") + "."
+	}
+	switch ev.Type {
+	case "pix.contestation.opened":
+		return to(p.PayerAccountID, "Contestação de Pix aberta",
+			fmt.Sprintf("Recebemos sua contestação do Pix de %s. Estamos tentando bloquear o valor com quem recebeu.", BRL(p.AmountMinor)), false)
+	case "pix.contestation.blocked":
+		var out []Draft
+		if p.BlockedMinor == 0 {
+			return to(p.PayerAccountID, "Nada para bloquear", fmt.Sprintf(
+				"Não havia saldo para bloquear do Pix de %s: o valor já tinha saído da conta de quem recebeu. Não temos como recuperá-lo por aqui.", BRL(p.AmountMinor)), true)
+		}
+		body := fmt.Sprintf("Bloqueamos %s do Pix de %s.", BRL(p.BlockedMinor), BRL(p.AmountMinor))
+		if p.UnrecoverableMinor > 0 {
+			body += fmt.Sprintf(" Os outros %s já tinham saído da conta de quem recebeu e não são recuperáveis.", BRL(p.UnrecoverableMinor))
+		}
+		out = append(out, to(p.PayerAccountID, "Valor bloqueado", body+deadline, true)...)
+		if p.ReceiverAccountID != "" {
+			out = append(out, to(p.ReceiverAccountID, "Valor bloqueado na sua conta", fmt.Sprintf(
+				"Bloqueamos %s do Pix que você recebeu, por contestação em análise.%s Se a contestação não for aceita, o valor volta para você.", BRL(p.BlockedMinor), deadline), true)...)
+		}
+		return out
+	default: // decided
+		var out []Draft
+		switch p.Status {
+		case "RETURNED":
+			out = append(out, to(p.PayerAccountID, "Contestação aceita",
+				fmt.Sprintf("Sua contestação foi aceita e %s voltaram para sua conta.", BRL(p.ReturnedMinor)), true)...)
+			if p.ReceiverAccountID != "" {
+				out = append(out, to(p.ReceiverAccountID, "Valor bloqueado devolvido",
+					fmt.Sprintf("Os %s bloqueados na sua conta foram devolvidos a quem enviou o Pix, após análise.", BRL(p.ReturnedMinor)), true)...)
+			}
+		case "REJECTED":
+			out = append(out, to(p.PayerAccountID, "Contestação recusada",
+				fmt.Sprintf("Sua contestação do Pix de %s foi recusada: %s.", BRL(p.AmountMinor), p.DecisionReason), true)...)
+			if p.ReceiverAccountID != "" {
+				out = append(out, to(p.ReceiverAccountID, "Valor liberado",
+					fmt.Sprintf("Liberamos os %s que estavam bloqueados na sua conta.", BRL(p.BlockedMinor)), true)...)
+			}
+		case "EXPIRED":
+			out = append(out, to(p.PayerAccountID, "Contestação encerrada sem decisão",
+				fmt.Sprintf("O prazo de análise da contestação do Pix de %s terminou e o bloqueio foi liberado.", BRL(p.AmountMinor)), true)...)
+			if p.ReceiverAccountID != "" {
+				out = append(out, to(p.ReceiverAccountID, "Valor liberado",
+					fmt.Sprintf("Liberamos os %s que estavam bloqueados na sua conta.", BRL(p.BlockedMinor)), true)...)
+			}
+		}
+		return out
+	}
+}
+
+func brLocation() *time.Location {
+	if loc, err := time.LoadLocation("America/Sao_Paulo"); err == nil {
+		return loc
+	}
+	return time.UTC
 }

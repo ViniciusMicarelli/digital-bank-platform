@@ -77,6 +77,22 @@ func (l *Ledger) Hold(ctx context.Context, key string, from, to uuid.UUID, amoun
 	return uuid.Parse(resp.GetHold().GetId())
 }
 
+func (l *Ledger) HoldUpTo(ctx context.Context, key string, from, to uuid.UUID, amount money.Money, description string) (uuid.UUID, money.Money, error) {
+	resp, err := l.c.Hold(ctx, &ledgerv1.HoldRequest{
+		IdempotencyKey: key, AccountId: from.String(), CounterAccountId: to.String(),
+		Amount: moneyPB(amount), Description: description, UpTo: true,
+	})
+	if err != nil {
+		return uuid.Nil, money.Money{}, classify(err)
+	}
+	id, err := uuid.Parse(resp.GetHold().GetId())
+	if err != nil {
+		return uuid.Nil, money.Money{}, err
+	}
+	held, err := money.New(resp.GetHold().GetAmount().GetMinorUnits(), money.Currency(resp.GetHold().GetAmount().GetCurrency()))
+	return id, held, err
+}
+
 func (l *Ledger) Capture(ctx context.Context, holdID uuid.UUID, amount *money.Money) (uuid.UUID, error) {
 	req := &ledgerv1.CaptureRequest{HoldId: holdID.String()}
 	if amount != nil {

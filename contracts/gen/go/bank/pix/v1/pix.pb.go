@@ -242,6 +242,179 @@ func (Frequency) EnumDescriptor() ([]byte, []int) {
 	return file_bank_pix_v1_pix_proto_rawDescGZIP(), []int{3}
 }
 
+type ContestationStatus int32
+
+const (
+	ContestationStatus_CONTESTATION_STATUS_UNSPECIFIED ContestationStatus = 0
+	ContestationStatus_CONTESTATION_STATUS_REQUESTED   ContestationStatus = 1
+	ContestationStatus_CONTESTATION_STATUS_BLOCKED     ContestationStatus = 2
+	ContestationStatus_CONTESTATION_STATUS_ACCEPTING   ContestationStatus = 3
+	ContestationStatus_CONTESTATION_STATUS_REJECTING   ContestationStatus = 4
+	ContestationStatus_CONTESTATION_STATUS_EXPIRING    ContestationStatus = 5
+	ContestationStatus_CONTESTATION_STATUS_RETURNED    ContestationStatus = 6
+	ContestationStatus_CONTESTATION_STATUS_REJECTED    ContestationStatus = 7
+	ContestationStatus_CONTESTATION_STATUS_EXPIRED     ContestationStatus = 8
+	// Nothing was left on the receiver's account to block.
+	ContestationStatus_CONTESTATION_STATUS_NOT_RECOVERABLE ContestationStatus = 9
+)
+
+// Enum value maps for ContestationStatus.
+var (
+	ContestationStatus_name = map[int32]string{
+		0: "CONTESTATION_STATUS_UNSPECIFIED",
+		1: "CONTESTATION_STATUS_REQUESTED",
+		2: "CONTESTATION_STATUS_BLOCKED",
+		3: "CONTESTATION_STATUS_ACCEPTING",
+		4: "CONTESTATION_STATUS_REJECTING",
+		5: "CONTESTATION_STATUS_EXPIRING",
+		6: "CONTESTATION_STATUS_RETURNED",
+		7: "CONTESTATION_STATUS_REJECTED",
+		8: "CONTESTATION_STATUS_EXPIRED",
+		9: "CONTESTATION_STATUS_NOT_RECOVERABLE",
+	}
+	ContestationStatus_value = map[string]int32{
+		"CONTESTATION_STATUS_UNSPECIFIED":     0,
+		"CONTESTATION_STATUS_REQUESTED":       1,
+		"CONTESTATION_STATUS_BLOCKED":         2,
+		"CONTESTATION_STATUS_ACCEPTING":       3,
+		"CONTESTATION_STATUS_REJECTING":       4,
+		"CONTESTATION_STATUS_EXPIRING":        5,
+		"CONTESTATION_STATUS_RETURNED":        6,
+		"CONTESTATION_STATUS_REJECTED":        7,
+		"CONTESTATION_STATUS_EXPIRED":         8,
+		"CONTESTATION_STATUS_NOT_RECOVERABLE": 9,
+	}
+)
+
+func (x ContestationStatus) Enum() *ContestationStatus {
+	p := new(ContestationStatus)
+	*p = x
+	return p
+}
+
+func (x ContestationStatus) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ContestationStatus) Descriptor() protoreflect.EnumDescriptor {
+	return file_bank_pix_v1_pix_proto_enumTypes[4].Descriptor()
+}
+
+func (ContestationStatus) Type() protoreflect.EnumType {
+	return &file_bank_pix_v1_pix_proto_enumTypes[4]
+}
+
+func (x ContestationStatus) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ContestationStatus.Descriptor instead.
+func (ContestationStatus) EnumDescriptor() ([]byte, []int) {
+	return file_bank_pix_v1_pix_proto_rawDescGZIP(), []int{4}
+}
+
+type ContestationReason int32
+
+const (
+	ContestationReason_CONTESTATION_REASON_UNSPECIFIED      ContestationReason = 0
+	ContestationReason_CONTESTATION_REASON_SCAM             ContestationReason = 1
+	ContestationReason_CONTESTATION_REASON_ACCOUNT_TAKEOVER ContestationReason = 2
+)
+
+// Enum value maps for ContestationReason.
+var (
+	ContestationReason_name = map[int32]string{
+		0: "CONTESTATION_REASON_UNSPECIFIED",
+		1: "CONTESTATION_REASON_SCAM",
+		2: "CONTESTATION_REASON_ACCOUNT_TAKEOVER",
+	}
+	ContestationReason_value = map[string]int32{
+		"CONTESTATION_REASON_UNSPECIFIED":      0,
+		"CONTESTATION_REASON_SCAM":             1,
+		"CONTESTATION_REASON_ACCOUNT_TAKEOVER": 2,
+	}
+)
+
+func (x ContestationReason) Enum() *ContestationReason {
+	p := new(ContestationReason)
+	*p = x
+	return p
+}
+
+func (x ContestationReason) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ContestationReason) Descriptor() protoreflect.EnumDescriptor {
+	return file_bank_pix_v1_pix_proto_enumTypes[5].Descriptor()
+}
+
+func (ContestationReason) Type() protoreflect.EnumType {
+	return &file_bank_pix_v1_pix_proto_enumTypes[5]
+}
+
+func (x ContestationReason) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ContestationReason.Descriptor instead.
+func (ContestationReason) EnumDescriptor() ([]byte, []int) {
+	return file_bank_pix_v1_pix_proto_rawDescGZIP(), []int{5}
+}
+
+type ContestationDecision int32
+
+const (
+	ContestationDecision_CONTESTATION_DECISION_UNSPECIFIED ContestationDecision = 0
+	ContestationDecision_CONTESTATION_DECISION_ACCEPT      ContestationDecision = 1
+	ContestationDecision_CONTESTATION_DECISION_REJECT      ContestationDecision = 2
+	// Set by the system when the analysis deadline passes.
+	ContestationDecision_CONTESTATION_DECISION_EXPIRE ContestationDecision = 3
+)
+
+// Enum value maps for ContestationDecision.
+var (
+	ContestationDecision_name = map[int32]string{
+		0: "CONTESTATION_DECISION_UNSPECIFIED",
+		1: "CONTESTATION_DECISION_ACCEPT",
+		2: "CONTESTATION_DECISION_REJECT",
+		3: "CONTESTATION_DECISION_EXPIRE",
+	}
+	ContestationDecision_value = map[string]int32{
+		"CONTESTATION_DECISION_UNSPECIFIED": 0,
+		"CONTESTATION_DECISION_ACCEPT":      1,
+		"CONTESTATION_DECISION_REJECT":      2,
+		"CONTESTATION_DECISION_EXPIRE":      3,
+	}
+)
+
+func (x ContestationDecision) Enum() *ContestationDecision {
+	p := new(ContestationDecision)
+	*p = x
+	return p
+}
+
+func (x ContestationDecision) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ContestationDecision) Descriptor() protoreflect.EnumDescriptor {
+	return file_bank_pix_v1_pix_proto_enumTypes[6].Descriptor()
+}
+
+func (ContestationDecision) Type() protoreflect.EnumType {
+	return &file_bank_pix_v1_pix_proto_enumTypes[6]
+}
+
+func (x ContestationDecision) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ContestationDecision.Descriptor instead.
+func (ContestationDecision) EnumDescriptor() ([]byte, []int) {
+	return file_bank_pix_v1_pix_proto_rawDescGZIP(), []int{6}
+}
+
 type PixKey struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -3738,6 +3911,751 @@ func (*RemoveFavoriteResponse) Descriptor() ([]byte, []int) {
 	return file_bank_pix_v1_pix_proto_rawDescGZIP(), []int{58}
 }
 
+type Contestation struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Id             string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	TransferId     string                 `protobuf:"bytes,2,opt,name=transfer_id,json=transferId,proto3" json:"transfer_id,omitempty"`
+	EndToEndId     string                 `protobuf:"bytes,3,opt,name=end_to_end_id,json=endToEndId,proto3" json:"end_to_end_id,omitempty"`
+	PayerAccountId string                 `protobuf:"bytes,4,opt,name=payer_account_id,json=payerAccountId,proto3" json:"payer_account_id,omitempty"`
+	// Empty when the receiver is at another bank.
+	ReceiverAccountId string             `protobuf:"bytes,5,opt,name=receiver_account_id,json=receiverAccountId,proto3" json:"receiver_account_id,omitempty"`
+	Amount            *v1.Money          `protobuf:"bytes,6,opt,name=amount,proto3" json:"amount,omitempty"`
+	Reason            ContestationReason `protobuf:"varint,7,opt,name=reason,proto3,enum=bank.pix.v1.ContestationReason" json:"reason,omitempty"`
+	Description       string             `protobuf:"bytes,8,opt,name=description,proto3" json:"description,omitempty"`
+	Status            ContestationStatus `protobuf:"varint,9,opt,name=status,proto3,enum=bank.pix.v1.ContestationStatus" json:"status,omitempty"`
+	Blocked           *v1.Money          `protobuf:"bytes,10,opt,name=blocked,proto3" json:"blocked,omitempty"`
+	// The part that could not be blocked.
+	Unrecoverable      *v1.Money              `protobuf:"bytes,11,opt,name=unrecoverable,proto3" json:"unrecoverable,omitempty"`
+	Returned           *v1.Money              `protobuf:"bytes,12,opt,name=returned,proto3" json:"returned,omitempty"`
+	AnalysisDeadlineAt *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=analysis_deadline_at,json=analysisDeadlineAt,proto3" json:"analysis_deadline_at,omitempty"`
+	Decision           ContestationDecision   `protobuf:"varint,14,opt,name=decision,proto3,enum=bank.pix.v1.ContestationDecision" json:"decision,omitempty"`
+	DecisionReason     string                 `protobuf:"bytes,15,opt,name=decision_reason,json=decisionReason,proto3" json:"decision_reason,omitempty"`
+	DecidedBy          string                 `protobuf:"bytes,16,opt,name=decided_by,json=decidedBy,proto3" json:"decided_by,omitempty"`
+	ApprovedBy         string                 `protobuf:"bytes,17,opt,name=approved_by,json=approvedBy,proto3" json:"approved_by,omitempty"`
+	DecidedAt          *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=decided_at,json=decidedAt,proto3" json:"decided_at,omitempty"`
+	CreatedAt          *timestamppb.Timestamp `protobuf:"bytes,19,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt          *timestamppb.Timestamp `protobuf:"bytes,20,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// True when the amount needs a second analyst (above the configured threshold).
+	NeedsSecondAnalyst bool `protobuf:"varint,21,opt,name=needs_second_analyst,json=needsSecondAnalyst,proto3" json:"needs_second_analyst,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *Contestation) Reset() {
+	*x = Contestation{}
+	mi := &file_bank_pix_v1_pix_proto_msgTypes[59]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Contestation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Contestation) ProtoMessage() {}
+
+func (x *Contestation) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_pix_v1_pix_proto_msgTypes[59]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Contestation.ProtoReflect.Descriptor instead.
+func (*Contestation) Descriptor() ([]byte, []int) {
+	return file_bank_pix_v1_pix_proto_rawDescGZIP(), []int{59}
+}
+
+func (x *Contestation) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Contestation) GetTransferId() string {
+	if x != nil {
+		return x.TransferId
+	}
+	return ""
+}
+
+func (x *Contestation) GetEndToEndId() string {
+	if x != nil {
+		return x.EndToEndId
+	}
+	return ""
+}
+
+func (x *Contestation) GetPayerAccountId() string {
+	if x != nil {
+		return x.PayerAccountId
+	}
+	return ""
+}
+
+func (x *Contestation) GetReceiverAccountId() string {
+	if x != nil {
+		return x.ReceiverAccountId
+	}
+	return ""
+}
+
+func (x *Contestation) GetAmount() *v1.Money {
+	if x != nil {
+		return x.Amount
+	}
+	return nil
+}
+
+func (x *Contestation) GetReason() ContestationReason {
+	if x != nil {
+		return x.Reason
+	}
+	return ContestationReason_CONTESTATION_REASON_UNSPECIFIED
+}
+
+func (x *Contestation) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *Contestation) GetStatus() ContestationStatus {
+	if x != nil {
+		return x.Status
+	}
+	return ContestationStatus_CONTESTATION_STATUS_UNSPECIFIED
+}
+
+func (x *Contestation) GetBlocked() *v1.Money {
+	if x != nil {
+		return x.Blocked
+	}
+	return nil
+}
+
+func (x *Contestation) GetUnrecoverable() *v1.Money {
+	if x != nil {
+		return x.Unrecoverable
+	}
+	return nil
+}
+
+func (x *Contestation) GetReturned() *v1.Money {
+	if x != nil {
+		return x.Returned
+	}
+	return nil
+}
+
+func (x *Contestation) GetAnalysisDeadlineAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.AnalysisDeadlineAt
+	}
+	return nil
+}
+
+func (x *Contestation) GetDecision() ContestationDecision {
+	if x != nil {
+		return x.Decision
+	}
+	return ContestationDecision_CONTESTATION_DECISION_UNSPECIFIED
+}
+
+func (x *Contestation) GetDecisionReason() string {
+	if x != nil {
+		return x.DecisionReason
+	}
+	return ""
+}
+
+func (x *Contestation) GetDecidedBy() string {
+	if x != nil {
+		return x.DecidedBy
+	}
+	return ""
+}
+
+func (x *Contestation) GetApprovedBy() string {
+	if x != nil {
+		return x.ApprovedBy
+	}
+	return ""
+}
+
+func (x *Contestation) GetDecidedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.DecidedAt
+	}
+	return nil
+}
+
+func (x *Contestation) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *Contestation) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+func (x *Contestation) GetNeedsSecondAnalyst() bool {
+	if x != nil {
+		return x.NeedsSecondAnalyst
+	}
+	return false
+}
+
+type OpenContestationRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	IdempotencyKey string                 `protobuf:"bytes,1,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	AccountId      string                 `protobuf:"bytes,2,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	TransferId     string                 `protobuf:"bytes,3,opt,name=transfer_id,json=transferId,proto3" json:"transfer_id,omitempty"`
+	Reason         ContestationReason     `protobuf:"varint,4,opt,name=reason,proto3,enum=bank.pix.v1.ContestationReason" json:"reason,omitempty"`
+	Description    string                 `protobuf:"bytes,5,opt,name=description,proto3" json:"description,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *OpenContestationRequest) Reset() {
+	*x = OpenContestationRequest{}
+	mi := &file_bank_pix_v1_pix_proto_msgTypes[60]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OpenContestationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OpenContestationRequest) ProtoMessage() {}
+
+func (x *OpenContestationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_pix_v1_pix_proto_msgTypes[60]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OpenContestationRequest.ProtoReflect.Descriptor instead.
+func (*OpenContestationRequest) Descriptor() ([]byte, []int) {
+	return file_bank_pix_v1_pix_proto_rawDescGZIP(), []int{60}
+}
+
+func (x *OpenContestationRequest) GetIdempotencyKey() string {
+	if x != nil {
+		return x.IdempotencyKey
+	}
+	return ""
+}
+
+func (x *OpenContestationRequest) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *OpenContestationRequest) GetTransferId() string {
+	if x != nil {
+		return x.TransferId
+	}
+	return ""
+}
+
+func (x *OpenContestationRequest) GetReason() ContestationReason {
+	if x != nil {
+		return x.Reason
+	}
+	return ContestationReason_CONTESTATION_REASON_UNSPECIFIED
+}
+
+func (x *OpenContestationRequest) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+type OpenContestationResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Contestation  *Contestation          `protobuf:"bytes,1,opt,name=contestation,proto3" json:"contestation,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OpenContestationResponse) Reset() {
+	*x = OpenContestationResponse{}
+	mi := &file_bank_pix_v1_pix_proto_msgTypes[61]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OpenContestationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OpenContestationResponse) ProtoMessage() {}
+
+func (x *OpenContestationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_pix_v1_pix_proto_msgTypes[61]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OpenContestationResponse.ProtoReflect.Descriptor instead.
+func (*OpenContestationResponse) Descriptor() ([]byte, []int) {
+	return file_bank_pix_v1_pix_proto_rawDescGZIP(), []int{61}
+}
+
+func (x *OpenContestationResponse) GetContestation() *Contestation {
+	if x != nil {
+		return x.Contestation
+	}
+	return nil
+}
+
+type GetContestationRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// When set, only the payer or the receiver of the money may read it.
+	AccountId     string `protobuf:"bytes,2,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetContestationRequest) Reset() {
+	*x = GetContestationRequest{}
+	mi := &file_bank_pix_v1_pix_proto_msgTypes[62]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetContestationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetContestationRequest) ProtoMessage() {}
+
+func (x *GetContestationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_pix_v1_pix_proto_msgTypes[62]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetContestationRequest.ProtoReflect.Descriptor instead.
+func (*GetContestationRequest) Descriptor() ([]byte, []int) {
+	return file_bank_pix_v1_pix_proto_rawDescGZIP(), []int{62}
+}
+
+func (x *GetContestationRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *GetContestationRequest) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+type GetContestationResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Contestation  *Contestation          `protobuf:"bytes,1,opt,name=contestation,proto3" json:"contestation,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetContestationResponse) Reset() {
+	*x = GetContestationResponse{}
+	mi := &file_bank_pix_v1_pix_proto_msgTypes[63]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetContestationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetContestationResponse) ProtoMessage() {}
+
+func (x *GetContestationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_pix_v1_pix_proto_msgTypes[63]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetContestationResponse.ProtoReflect.Descriptor instead.
+func (*GetContestationResponse) Descriptor() ([]byte, []int) {
+	return file_bank_pix_v1_pix_proto_rawDescGZIP(), []int{63}
+}
+
+func (x *GetContestationResponse) GetContestation() *Contestation {
+	if x != nil {
+		return x.Contestation
+	}
+	return nil
+}
+
+type ListContestationsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	AsReceiver    bool                   `protobuf:"varint,2,opt,name=as_receiver,json=asReceiver,proto3" json:"as_receiver,omitempty"`
+	Limit         int32                  `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListContestationsRequest) Reset() {
+	*x = ListContestationsRequest{}
+	mi := &file_bank_pix_v1_pix_proto_msgTypes[64]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListContestationsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListContestationsRequest) ProtoMessage() {}
+
+func (x *ListContestationsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_pix_v1_pix_proto_msgTypes[64]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListContestationsRequest.ProtoReflect.Descriptor instead.
+func (*ListContestationsRequest) Descriptor() ([]byte, []int) {
+	return file_bank_pix_v1_pix_proto_rawDescGZIP(), []int{64}
+}
+
+func (x *ListContestationsRequest) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *ListContestationsRequest) GetAsReceiver() bool {
+	if x != nil {
+		return x.AsReceiver
+	}
+	return false
+}
+
+func (x *ListContestationsRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type ListContestationsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Contestations []*Contestation        `protobuf:"bytes,1,rep,name=contestations,proto3" json:"contestations,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListContestationsResponse) Reset() {
+	*x = ListContestationsResponse{}
+	mi := &file_bank_pix_v1_pix_proto_msgTypes[65]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListContestationsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListContestationsResponse) ProtoMessage() {}
+
+func (x *ListContestationsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_pix_v1_pix_proto_msgTypes[65]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListContestationsResponse.ProtoReflect.Descriptor instead.
+func (*ListContestationsResponse) Descriptor() ([]byte, []int) {
+	return file_bank_pix_v1_pix_proto_rawDescGZIP(), []int{65}
+}
+
+func (x *ListContestationsResponse) GetContestations() []*Contestation {
+	if x != nil {
+		return x.Contestations
+	}
+	return nil
+}
+
+type ListContestationQueueRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Defaults to BLOCKED (waiting for a decision).
+	Statuses      []ContestationStatus `protobuf:"varint,1,rep,packed,name=statuses,proto3,enum=bank.pix.v1.ContestationStatus" json:"statuses,omitempty"`
+	Limit         int32                `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListContestationQueueRequest) Reset() {
+	*x = ListContestationQueueRequest{}
+	mi := &file_bank_pix_v1_pix_proto_msgTypes[66]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListContestationQueueRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListContestationQueueRequest) ProtoMessage() {}
+
+func (x *ListContestationQueueRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_pix_v1_pix_proto_msgTypes[66]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListContestationQueueRequest.ProtoReflect.Descriptor instead.
+func (*ListContestationQueueRequest) Descriptor() ([]byte, []int) {
+	return file_bank_pix_v1_pix_proto_rawDescGZIP(), []int{66}
+}
+
+func (x *ListContestationQueueRequest) GetStatuses() []ContestationStatus {
+	if x != nil {
+		return x.Statuses
+	}
+	return nil
+}
+
+func (x *ListContestationQueueRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type ListContestationQueueResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Contestations []*Contestation        `protobuf:"bytes,1,rep,name=contestations,proto3" json:"contestations,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListContestationQueueResponse) Reset() {
+	*x = ListContestationQueueResponse{}
+	mi := &file_bank_pix_v1_pix_proto_msgTypes[67]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListContestationQueueResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListContestationQueueResponse) ProtoMessage() {}
+
+func (x *ListContestationQueueResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_pix_v1_pix_proto_msgTypes[67]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListContestationQueueResponse.ProtoReflect.Descriptor instead.
+func (*ListContestationQueueResponse) Descriptor() ([]byte, []int) {
+	return file_bank_pix_v1_pix_proto_rawDescGZIP(), []int{67}
+}
+
+func (x *ListContestationQueueResponse) GetContestations() []*Contestation {
+	if x != nil {
+		return x.Contestations
+	}
+	return nil
+}
+
+type DecideContestationRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Decision      ContestationDecision   `protobuf:"varint,2,opt,name=decision,proto3,enum=bank.pix.v1.ContestationDecision" json:"decision,omitempty"`
+	Reason        string                 `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	DecidedBy     string                 `protobuf:"bytes,4,opt,name=decided_by,json=decidedBy,proto3" json:"decided_by,omitempty"`
+	ApprovedBy    string                 `protobuf:"bytes,5,opt,name=approved_by,json=approvedBy,proto3" json:"approved_by,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DecideContestationRequest) Reset() {
+	*x = DecideContestationRequest{}
+	mi := &file_bank_pix_v1_pix_proto_msgTypes[68]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DecideContestationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DecideContestationRequest) ProtoMessage() {}
+
+func (x *DecideContestationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_pix_v1_pix_proto_msgTypes[68]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DecideContestationRequest.ProtoReflect.Descriptor instead.
+func (*DecideContestationRequest) Descriptor() ([]byte, []int) {
+	return file_bank_pix_v1_pix_proto_rawDescGZIP(), []int{68}
+}
+
+func (x *DecideContestationRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *DecideContestationRequest) GetDecision() ContestationDecision {
+	if x != nil {
+		return x.Decision
+	}
+	return ContestationDecision_CONTESTATION_DECISION_UNSPECIFIED
+}
+
+func (x *DecideContestationRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *DecideContestationRequest) GetDecidedBy() string {
+	if x != nil {
+		return x.DecidedBy
+	}
+	return ""
+}
+
+func (x *DecideContestationRequest) GetApprovedBy() string {
+	if x != nil {
+		return x.ApprovedBy
+	}
+	return ""
+}
+
+type DecideContestationResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Contestation  *Contestation          `protobuf:"bytes,1,opt,name=contestation,proto3" json:"contestation,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DecideContestationResponse) Reset() {
+	*x = DecideContestationResponse{}
+	mi := &file_bank_pix_v1_pix_proto_msgTypes[69]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DecideContestationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DecideContestationResponse) ProtoMessage() {}
+
+func (x *DecideContestationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_pix_v1_pix_proto_msgTypes[69]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DecideContestationResponse.ProtoReflect.Descriptor instead.
+func (*DecideContestationResponse) Descriptor() ([]byte, []int) {
+	return file_bank_pix_v1_pix_proto_rawDescGZIP(), []int{69}
+}
+
+func (x *DecideContestationResponse) GetContestation() *Contestation {
+	if x != nil {
+		return x.Contestation
+	}
+	return nil
+}
+
 var File_bank_pix_v1_pix_proto protoreflect.FileDescriptor
 
 const file_bank_pix_v1_pix_proto_rawDesc = "" +
@@ -4008,7 +4926,76 @@ const file_bank_pix_v1_pix_proto_rawDesc = "" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\"\x18\n" +
-	"\x16RemoveFavoriteResponse*o\n" +
+	"\x16RemoveFavoriteResponse\"\xf9\a\n" +
+	"\fContestation\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
+	"\vtransfer_id\x18\x02 \x01(\tR\n" +
+	"transferId\x12!\n" +
+	"\rend_to_end_id\x18\x03 \x01(\tR\n" +
+	"endToEndId\x12(\n" +
+	"\x10payer_account_id\x18\x04 \x01(\tR\x0epayerAccountId\x12.\n" +
+	"\x13receiver_account_id\x18\x05 \x01(\tR\x11receiverAccountId\x12-\n" +
+	"\x06amount\x18\x06 \x01(\v2\x15.bank.common.v1.MoneyR\x06amount\x127\n" +
+	"\x06reason\x18\a \x01(\x0e2\x1f.bank.pix.v1.ContestationReasonR\x06reason\x12 \n" +
+	"\vdescription\x18\b \x01(\tR\vdescription\x127\n" +
+	"\x06status\x18\t \x01(\x0e2\x1f.bank.pix.v1.ContestationStatusR\x06status\x12/\n" +
+	"\ablocked\x18\n" +
+	" \x01(\v2\x15.bank.common.v1.MoneyR\ablocked\x12;\n" +
+	"\runrecoverable\x18\v \x01(\v2\x15.bank.common.v1.MoneyR\runrecoverable\x121\n" +
+	"\breturned\x18\f \x01(\v2\x15.bank.common.v1.MoneyR\breturned\x12L\n" +
+	"\x14analysis_deadline_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\x12analysisDeadlineAt\x12=\n" +
+	"\bdecision\x18\x0e \x01(\x0e2!.bank.pix.v1.ContestationDecisionR\bdecision\x12'\n" +
+	"\x0fdecision_reason\x18\x0f \x01(\tR\x0edecisionReason\x12\x1d\n" +
+	"\n" +
+	"decided_by\x18\x10 \x01(\tR\tdecidedBy\x12\x1f\n" +
+	"\vapproved_by\x18\x11 \x01(\tR\n" +
+	"approvedBy\x129\n" +
+	"\n" +
+	"decided_at\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\tdecidedAt\x129\n" +
+	"\n" +
+	"created_at\x18\x13 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
+	"\n" +
+	"updated_at\x18\x14 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x120\n" +
+	"\x14needs_second_analyst\x18\x15 \x01(\bR\x12needsSecondAnalyst\"\xdd\x01\n" +
+	"\x17OpenContestationRequest\x12'\n" +
+	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x02 \x01(\tR\taccountId\x12\x1f\n" +
+	"\vtransfer_id\x18\x03 \x01(\tR\n" +
+	"transferId\x127\n" +
+	"\x06reason\x18\x04 \x01(\x0e2\x1f.bank.pix.v1.ContestationReasonR\x06reason\x12 \n" +
+	"\vdescription\x18\x05 \x01(\tR\vdescription\"Y\n" +
+	"\x18OpenContestationResponse\x12=\n" +
+	"\fcontestation\x18\x01 \x01(\v2\x19.bank.pix.v1.ContestationR\fcontestation\"G\n" +
+	"\x16GetContestationRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x02 \x01(\tR\taccountId\"X\n" +
+	"\x17GetContestationResponse\x12=\n" +
+	"\fcontestation\x18\x01 \x01(\v2\x19.bank.pix.v1.ContestationR\fcontestation\"p\n" +
+	"\x18ListContestationsRequest\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x12\x1f\n" +
+	"\vas_receiver\x18\x02 \x01(\bR\n" +
+	"asReceiver\x12\x14\n" +
+	"\x05limit\x18\x03 \x01(\x05R\x05limit\"\\\n" +
+	"\x19ListContestationsResponse\x12?\n" +
+	"\rcontestations\x18\x01 \x03(\v2\x19.bank.pix.v1.ContestationR\rcontestations\"q\n" +
+	"\x1cListContestationQueueRequest\x12;\n" +
+	"\bstatuses\x18\x01 \x03(\x0e2\x1f.bank.pix.v1.ContestationStatusR\bstatuses\x12\x14\n" +
+	"\x05limit\x18\x02 \x01(\x05R\x05limit\"`\n" +
+	"\x1dListContestationQueueResponse\x12?\n" +
+	"\rcontestations\x18\x01 \x03(\v2\x19.bank.pix.v1.ContestationR\rcontestations\"\xc2\x01\n" +
+	"\x19DecideContestationRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12=\n" +
+	"\bdecision\x18\x02 \x01(\x0e2!.bank.pix.v1.ContestationDecisionR\bdecision\x12\x16\n" +
+	"\x06reason\x18\x03 \x01(\tR\x06reason\x12\x1d\n" +
+	"\n" +
+	"decided_by\x18\x04 \x01(\tR\tdecidedBy\x12\x1f\n" +
+	"\vapproved_by\x18\x05 \x01(\tR\n" +
+	"approvedBy\"[\n" +
+	"\x1aDecideContestationResponse\x12=\n" +
+	"\fcontestation\x18\x01 \x01(\v2\x19.bank.pix.v1.ContestationR\fcontestation*o\n" +
 	"\aKeyType\x12\x18\n" +
 	"\x14KEY_TYPE_UNSPECIFIED\x10\x00\x12\x10\n" +
 	"\fKEY_TYPE_CPF\x10\x01\x12\x12\n" +
@@ -4031,7 +5018,27 @@ const file_bank_pix_v1_pix_proto_rawDesc = "" +
 	"\x15FREQUENCY_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eFREQUENCY_ONCE\x10\x01\x12\x14\n" +
 	"\x10FREQUENCY_WEEKLY\x10\x02\x12\x15\n" +
-	"\x11FREQUENCY_MONTHLY\x10\x032\xd5\x11\n" +
+	"\x11FREQUENCY_MONTHLY\x10\x03*\xf3\x02\n" +
+	"\x12ContestationStatus\x12#\n" +
+	"\x1fCONTESTATION_STATUS_UNSPECIFIED\x10\x00\x12!\n" +
+	"\x1dCONTESTATION_STATUS_REQUESTED\x10\x01\x12\x1f\n" +
+	"\x1bCONTESTATION_STATUS_BLOCKED\x10\x02\x12!\n" +
+	"\x1dCONTESTATION_STATUS_ACCEPTING\x10\x03\x12!\n" +
+	"\x1dCONTESTATION_STATUS_REJECTING\x10\x04\x12 \n" +
+	"\x1cCONTESTATION_STATUS_EXPIRING\x10\x05\x12 \n" +
+	"\x1cCONTESTATION_STATUS_RETURNED\x10\x06\x12 \n" +
+	"\x1cCONTESTATION_STATUS_REJECTED\x10\a\x12\x1f\n" +
+	"\x1bCONTESTATION_STATUS_EXPIRED\x10\b\x12'\n" +
+	"#CONTESTATION_STATUS_NOT_RECOVERABLE\x10\t*\x81\x01\n" +
+	"\x12ContestationReason\x12#\n" +
+	"\x1fCONTESTATION_REASON_UNSPECIFIED\x10\x00\x12\x1c\n" +
+	"\x18CONTESTATION_REASON_SCAM\x10\x01\x12(\n" +
+	"$CONTESTATION_REASON_ACCOUNT_TAKEOVER\x10\x02*\xa3\x01\n" +
+	"\x14ContestationDecision\x12%\n" +
+	"!CONTESTATION_DECISION_UNSPECIFIED\x10\x00\x12 \n" +
+	"\x1cCONTESTATION_DECISION_ACCEPT\x10\x01\x12 \n" +
+	"\x1cCONTESTATION_DECISION_REJECT\x10\x02\x12 \n" +
+	"\x1cCONTESTATION_DECISION_EXPIRE\x10\x032\xcf\x15\n" +
 	"\n" +
 	"PixService\x12P\n" +
 	"\vRegisterKey\x12\x1f.bank.pix.v1.RegisterKeyRequest\x1a .bank.pix.v1.RegisterKeyResponse\x12J\n" +
@@ -4059,7 +5066,12 @@ const file_bank_pix_v1_pix_proto_rawDesc = "" +
 	"\rDecideMandate\x12!.bank.pix.v1.DecideMandateRequest\x1a\".bank.pix.v1.DecideMandateResponse\x12V\n" +
 	"\rRevokeMandate\x12!.bank.pix.v1.RevokeMandateRequest\x1a\".bank.pix.v1.RevokeMandateResponse\x12S\n" +
 	"\fListMandates\x12 .bank.pix.v1.ListMandatesRequest\x1a!.bank.pix.v1.ListMandatesResponse\x12V\n" +
-	"\rChargeMandate\x12!.bank.pix.v1.ChargeMandateRequest\x1a\".bank.pix.v1.ChargeMandateResponseB\xc0\x01\n" +
+	"\rChargeMandate\x12!.bank.pix.v1.ChargeMandateRequest\x1a\".bank.pix.v1.ChargeMandateResponse\x12_\n" +
+	"\x10OpenContestation\x12$.bank.pix.v1.OpenContestationRequest\x1a%.bank.pix.v1.OpenContestationResponse\x12\\\n" +
+	"\x0fGetContestation\x12#.bank.pix.v1.GetContestationRequest\x1a$.bank.pix.v1.GetContestationResponse\x12b\n" +
+	"\x11ListContestations\x12%.bank.pix.v1.ListContestationsRequest\x1a&.bank.pix.v1.ListContestationsResponse\x12n\n" +
+	"\x15ListContestationQueue\x12).bank.pix.v1.ListContestationQueueRequest\x1a*.bank.pix.v1.ListContestationQueueResponse\x12e\n" +
+	"\x12DecideContestation\x12&.bank.pix.v1.DecideContestationRequest\x1a'.bank.pix.v1.DecideContestationResponseB\xc0\x01\n" +
 	"\x0fcom.bank.pix.v1B\bPixProtoP\x01ZUgithub.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/pix/v1;pixv1\xa2\x02\x03BPX\xaa\x02\vBank.Pix.V1\xca\x02\vBank\\Pix\\V1\xe2\x02\x17Bank\\Pix\\V1\\GPBMetadata\xea\x02\rBank::Pix::V1b\x06proto3"
 
 var (
@@ -4074,184 +5086,227 @@ func file_bank_pix_v1_pix_proto_rawDescGZIP() []byte {
 	return file_bank_pix_v1_pix_proto_rawDescData
 }
 
-var file_bank_pix_v1_pix_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_bank_pix_v1_pix_proto_msgTypes = make([]protoimpl.MessageInfo, 59)
+var file_bank_pix_v1_pix_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
+var file_bank_pix_v1_pix_proto_msgTypes = make([]protoimpl.MessageInfo, 70)
 var file_bank_pix_v1_pix_proto_goTypes = []any{
-	(KeyType)(0),                        // 0: bank.pix.v1.KeyType
-	(TransferDirection)(0),              // 1: bank.pix.v1.TransferDirection
-	(TransferStatus)(0),                 // 2: bank.pix.v1.TransferStatus
-	(Frequency)(0),                      // 3: bank.pix.v1.Frequency
-	(*PixKey)(nil),                      // 4: bank.pix.v1.PixKey
-	(*Party)(nil),                       // 5: bank.pix.v1.Party
-	(*Transfer)(nil),                    // 6: bank.pix.v1.Transfer
-	(*RegisterKeyRequest)(nil),          // 7: bank.pix.v1.RegisterKeyRequest
-	(*RegisterKeyResponse)(nil),         // 8: bank.pix.v1.RegisterKeyResponse
-	(*DeleteKeyRequest)(nil),            // 9: bank.pix.v1.DeleteKeyRequest
-	(*DeleteKeyResponse)(nil),           // 10: bank.pix.v1.DeleteKeyResponse
-	(*ListKeysRequest)(nil),             // 11: bank.pix.v1.ListKeysRequest
-	(*ListKeysResponse)(nil),            // 12: bank.pix.v1.ListKeysResponse
-	(*LookupKeyRequest)(nil),            // 13: bank.pix.v1.LookupKeyRequest
-	(*LookupKeyResponse)(nil),           // 14: bank.pix.v1.LookupKeyResponse
-	(*CreateTransferRequest)(nil),       // 15: bank.pix.v1.CreateTransferRequest
-	(*CreateTransferResponse)(nil),      // 16: bank.pix.v1.CreateTransferResponse
-	(*GetTransferRequest)(nil),          // 17: bank.pix.v1.GetTransferRequest
-	(*GetTransferResponse)(nil),         // 18: bank.pix.v1.GetTransferResponse
-	(*SimulateIncomingRequest)(nil),     // 19: bank.pix.v1.SimulateIncomingRequest
-	(*SimulateIncomingResponse)(nil),    // 20: bank.pix.v1.SimulateIncomingResponse
-	(*CreateQrCodeRequest)(nil),         // 21: bank.pix.v1.CreateQrCodeRequest
-	(*CreateQrCodeResponse)(nil),        // 22: bank.pix.v1.CreateQrCodeResponse
-	(*DecodeQrCodeRequest)(nil),         // 23: bank.pix.v1.DecodeQrCodeRequest
-	(*DecodeQrCodeResponse)(nil),        // 24: bank.pix.v1.DecodeQrCodeResponse
-	(*PayQrCodeRequest)(nil),            // 25: bank.pix.v1.PayQrCodeRequest
-	(*PayQrCodeResponse)(nil),           // 26: bank.pix.v1.PayQrCodeResponse
-	(*RefundTransferRequest)(nil),       // 27: bank.pix.v1.RefundTransferRequest
-	(*RefundTransferResponse)(nil),      // 28: bank.pix.v1.RefundTransferResponse
-	(*ListTransfersRequest)(nil),        // 29: bank.pix.v1.ListTransfersRequest
-	(*ListTransfersResponse)(nil),       // 30: bank.pix.v1.ListTransfersResponse
-	(*GetDynamicQrPayloadRequest)(nil),  // 31: bank.pix.v1.GetDynamicQrPayloadRequest
-	(*GetDynamicQrPayloadResponse)(nil), // 32: bank.pix.v1.GetDynamicQrPayloadResponse
-	(*GetQrJwksRequest)(nil),            // 33: bank.pix.v1.GetQrJwksRequest
-	(*Jwk)(nil),                         // 34: bank.pix.v1.Jwk
-	(*GetQrJwksResponse)(nil),           // 35: bank.pix.v1.GetQrJwksResponse
-	(*Schedule)(nil),                    // 36: bank.pix.v1.Schedule
-	(*CreateScheduleRequest)(nil),       // 37: bank.pix.v1.CreateScheduleRequest
-	(*CreateScheduleResponse)(nil),      // 38: bank.pix.v1.CreateScheduleResponse
-	(*ListSchedulesRequest)(nil),        // 39: bank.pix.v1.ListSchedulesRequest
-	(*ListSchedulesResponse)(nil),       // 40: bank.pix.v1.ListSchedulesResponse
-	(*CancelScheduleRequest)(nil),       // 41: bank.pix.v1.CancelScheduleRequest
-	(*CancelScheduleResponse)(nil),      // 42: bank.pix.v1.CancelScheduleResponse
-	(*RunDueSchedulesRequest)(nil),      // 43: bank.pix.v1.RunDueSchedulesRequest
-	(*RunDueSchedulesResponse)(nil),     // 44: bank.pix.v1.RunDueSchedulesResponse
-	(*Mandate)(nil),                     // 45: bank.pix.v1.Mandate
-	(*RequestMandateRequest)(nil),       // 46: bank.pix.v1.RequestMandateRequest
-	(*RequestMandateResponse)(nil),      // 47: bank.pix.v1.RequestMandateResponse
-	(*DecideMandateRequest)(nil),        // 48: bank.pix.v1.DecideMandateRequest
-	(*DecideMandateResponse)(nil),       // 49: bank.pix.v1.DecideMandateResponse
-	(*RevokeMandateRequest)(nil),        // 50: bank.pix.v1.RevokeMandateRequest
-	(*RevokeMandateResponse)(nil),       // 51: bank.pix.v1.RevokeMandateResponse
-	(*ListMandatesRequest)(nil),         // 52: bank.pix.v1.ListMandatesRequest
-	(*ListMandatesResponse)(nil),        // 53: bank.pix.v1.ListMandatesResponse
-	(*ChargeMandateRequest)(nil),        // 54: bank.pix.v1.ChargeMandateRequest
-	(*ChargeMandateResponse)(nil),       // 55: bank.pix.v1.ChargeMandateResponse
-	(*Contact)(nil),                     // 56: bank.pix.v1.Contact
-	(*ListContactsRequest)(nil),         // 57: bank.pix.v1.ListContactsRequest
-	(*ListContactsResponse)(nil),        // 58: bank.pix.v1.ListContactsResponse
-	(*SaveFavoriteRequest)(nil),         // 59: bank.pix.v1.SaveFavoriteRequest
-	(*SaveFavoriteResponse)(nil),        // 60: bank.pix.v1.SaveFavoriteResponse
-	(*RemoveFavoriteRequest)(nil),       // 61: bank.pix.v1.RemoveFavoriteRequest
-	(*RemoveFavoriteResponse)(nil),      // 62: bank.pix.v1.RemoveFavoriteResponse
-	(*timestamppb.Timestamp)(nil),       // 63: google.protobuf.Timestamp
-	(*v1.Money)(nil),                    // 64: bank.common.v1.Money
+	(KeyType)(0),                          // 0: bank.pix.v1.KeyType
+	(TransferDirection)(0),                // 1: bank.pix.v1.TransferDirection
+	(TransferStatus)(0),                   // 2: bank.pix.v1.TransferStatus
+	(Frequency)(0),                        // 3: bank.pix.v1.Frequency
+	(ContestationStatus)(0),               // 4: bank.pix.v1.ContestationStatus
+	(ContestationReason)(0),               // 5: bank.pix.v1.ContestationReason
+	(ContestationDecision)(0),             // 6: bank.pix.v1.ContestationDecision
+	(*PixKey)(nil),                        // 7: bank.pix.v1.PixKey
+	(*Party)(nil),                         // 8: bank.pix.v1.Party
+	(*Transfer)(nil),                      // 9: bank.pix.v1.Transfer
+	(*RegisterKeyRequest)(nil),            // 10: bank.pix.v1.RegisterKeyRequest
+	(*RegisterKeyResponse)(nil),           // 11: bank.pix.v1.RegisterKeyResponse
+	(*DeleteKeyRequest)(nil),              // 12: bank.pix.v1.DeleteKeyRequest
+	(*DeleteKeyResponse)(nil),             // 13: bank.pix.v1.DeleteKeyResponse
+	(*ListKeysRequest)(nil),               // 14: bank.pix.v1.ListKeysRequest
+	(*ListKeysResponse)(nil),              // 15: bank.pix.v1.ListKeysResponse
+	(*LookupKeyRequest)(nil),              // 16: bank.pix.v1.LookupKeyRequest
+	(*LookupKeyResponse)(nil),             // 17: bank.pix.v1.LookupKeyResponse
+	(*CreateTransferRequest)(nil),         // 18: bank.pix.v1.CreateTransferRequest
+	(*CreateTransferResponse)(nil),        // 19: bank.pix.v1.CreateTransferResponse
+	(*GetTransferRequest)(nil),            // 20: bank.pix.v1.GetTransferRequest
+	(*GetTransferResponse)(nil),           // 21: bank.pix.v1.GetTransferResponse
+	(*SimulateIncomingRequest)(nil),       // 22: bank.pix.v1.SimulateIncomingRequest
+	(*SimulateIncomingResponse)(nil),      // 23: bank.pix.v1.SimulateIncomingResponse
+	(*CreateQrCodeRequest)(nil),           // 24: bank.pix.v1.CreateQrCodeRequest
+	(*CreateQrCodeResponse)(nil),          // 25: bank.pix.v1.CreateQrCodeResponse
+	(*DecodeQrCodeRequest)(nil),           // 26: bank.pix.v1.DecodeQrCodeRequest
+	(*DecodeQrCodeResponse)(nil),          // 27: bank.pix.v1.DecodeQrCodeResponse
+	(*PayQrCodeRequest)(nil),              // 28: bank.pix.v1.PayQrCodeRequest
+	(*PayQrCodeResponse)(nil),             // 29: bank.pix.v1.PayQrCodeResponse
+	(*RefundTransferRequest)(nil),         // 30: bank.pix.v1.RefundTransferRequest
+	(*RefundTransferResponse)(nil),        // 31: bank.pix.v1.RefundTransferResponse
+	(*ListTransfersRequest)(nil),          // 32: bank.pix.v1.ListTransfersRequest
+	(*ListTransfersResponse)(nil),         // 33: bank.pix.v1.ListTransfersResponse
+	(*GetDynamicQrPayloadRequest)(nil),    // 34: bank.pix.v1.GetDynamicQrPayloadRequest
+	(*GetDynamicQrPayloadResponse)(nil),   // 35: bank.pix.v1.GetDynamicQrPayloadResponse
+	(*GetQrJwksRequest)(nil),              // 36: bank.pix.v1.GetQrJwksRequest
+	(*Jwk)(nil),                           // 37: bank.pix.v1.Jwk
+	(*GetQrJwksResponse)(nil),             // 38: bank.pix.v1.GetQrJwksResponse
+	(*Schedule)(nil),                      // 39: bank.pix.v1.Schedule
+	(*CreateScheduleRequest)(nil),         // 40: bank.pix.v1.CreateScheduleRequest
+	(*CreateScheduleResponse)(nil),        // 41: bank.pix.v1.CreateScheduleResponse
+	(*ListSchedulesRequest)(nil),          // 42: bank.pix.v1.ListSchedulesRequest
+	(*ListSchedulesResponse)(nil),         // 43: bank.pix.v1.ListSchedulesResponse
+	(*CancelScheduleRequest)(nil),         // 44: bank.pix.v1.CancelScheduleRequest
+	(*CancelScheduleResponse)(nil),        // 45: bank.pix.v1.CancelScheduleResponse
+	(*RunDueSchedulesRequest)(nil),        // 46: bank.pix.v1.RunDueSchedulesRequest
+	(*RunDueSchedulesResponse)(nil),       // 47: bank.pix.v1.RunDueSchedulesResponse
+	(*Mandate)(nil),                       // 48: bank.pix.v1.Mandate
+	(*RequestMandateRequest)(nil),         // 49: bank.pix.v1.RequestMandateRequest
+	(*RequestMandateResponse)(nil),        // 50: bank.pix.v1.RequestMandateResponse
+	(*DecideMandateRequest)(nil),          // 51: bank.pix.v1.DecideMandateRequest
+	(*DecideMandateResponse)(nil),         // 52: bank.pix.v1.DecideMandateResponse
+	(*RevokeMandateRequest)(nil),          // 53: bank.pix.v1.RevokeMandateRequest
+	(*RevokeMandateResponse)(nil),         // 54: bank.pix.v1.RevokeMandateResponse
+	(*ListMandatesRequest)(nil),           // 55: bank.pix.v1.ListMandatesRequest
+	(*ListMandatesResponse)(nil),          // 56: bank.pix.v1.ListMandatesResponse
+	(*ChargeMandateRequest)(nil),          // 57: bank.pix.v1.ChargeMandateRequest
+	(*ChargeMandateResponse)(nil),         // 58: bank.pix.v1.ChargeMandateResponse
+	(*Contact)(nil),                       // 59: bank.pix.v1.Contact
+	(*ListContactsRequest)(nil),           // 60: bank.pix.v1.ListContactsRequest
+	(*ListContactsResponse)(nil),          // 61: bank.pix.v1.ListContactsResponse
+	(*SaveFavoriteRequest)(nil),           // 62: bank.pix.v1.SaveFavoriteRequest
+	(*SaveFavoriteResponse)(nil),          // 63: bank.pix.v1.SaveFavoriteResponse
+	(*RemoveFavoriteRequest)(nil),         // 64: bank.pix.v1.RemoveFavoriteRequest
+	(*RemoveFavoriteResponse)(nil),        // 65: bank.pix.v1.RemoveFavoriteResponse
+	(*Contestation)(nil),                  // 66: bank.pix.v1.Contestation
+	(*OpenContestationRequest)(nil),       // 67: bank.pix.v1.OpenContestationRequest
+	(*OpenContestationResponse)(nil),      // 68: bank.pix.v1.OpenContestationResponse
+	(*GetContestationRequest)(nil),        // 69: bank.pix.v1.GetContestationRequest
+	(*GetContestationResponse)(nil),       // 70: bank.pix.v1.GetContestationResponse
+	(*ListContestationsRequest)(nil),      // 71: bank.pix.v1.ListContestationsRequest
+	(*ListContestationsResponse)(nil),     // 72: bank.pix.v1.ListContestationsResponse
+	(*ListContestationQueueRequest)(nil),  // 73: bank.pix.v1.ListContestationQueueRequest
+	(*ListContestationQueueResponse)(nil), // 74: bank.pix.v1.ListContestationQueueResponse
+	(*DecideContestationRequest)(nil),     // 75: bank.pix.v1.DecideContestationRequest
+	(*DecideContestationResponse)(nil),    // 76: bank.pix.v1.DecideContestationResponse
+	(*timestamppb.Timestamp)(nil),         // 77: google.protobuf.Timestamp
+	(*v1.Money)(nil),                      // 78: bank.common.v1.Money
 }
 var file_bank_pix_v1_pix_proto_depIdxs = []int32{
-	0,  // 0: bank.pix.v1.PixKey.type:type_name -> bank.pix.v1.KeyType
-	63, // 1: bank.pix.v1.PixKey.created_at:type_name -> google.protobuf.Timestamp
-	1,  // 2: bank.pix.v1.Transfer.direction:type_name -> bank.pix.v1.TransferDirection
-	2,  // 3: bank.pix.v1.Transfer.status:type_name -> bank.pix.v1.TransferStatus
-	5,  // 4: bank.pix.v1.Transfer.counterparty:type_name -> bank.pix.v1.Party
-	64, // 5: bank.pix.v1.Transfer.amount:type_name -> bank.common.v1.Money
-	63, // 6: bank.pix.v1.Transfer.created_at:type_name -> google.protobuf.Timestamp
-	63, // 7: bank.pix.v1.Transfer.updated_at:type_name -> google.protobuf.Timestamp
-	64, // 8: bank.pix.v1.Transfer.refunded:type_name -> bank.common.v1.Money
-	0,  // 9: bank.pix.v1.RegisterKeyRequest.type:type_name -> bank.pix.v1.KeyType
-	4,  // 10: bank.pix.v1.RegisterKeyResponse.key:type_name -> bank.pix.v1.PixKey
-	4,  // 11: bank.pix.v1.ListKeysResponse.keys:type_name -> bank.pix.v1.PixKey
-	0,  // 12: bank.pix.v1.LookupKeyResponse.type:type_name -> bank.pix.v1.KeyType
-	5,  // 13: bank.pix.v1.LookupKeyResponse.owner:type_name -> bank.pix.v1.Party
-	64, // 14: bank.pix.v1.CreateTransferRequest.amount:type_name -> bank.common.v1.Money
-	6,  // 15: bank.pix.v1.CreateTransferResponse.transfer:type_name -> bank.pix.v1.Transfer
-	6,  // 16: bank.pix.v1.GetTransferResponse.transfer:type_name -> bank.pix.v1.Transfer
-	64, // 17: bank.pix.v1.SimulateIncomingRequest.amount:type_name -> bank.common.v1.Money
-	5,  // 18: bank.pix.v1.SimulateIncomingRequest.payer:type_name -> bank.pix.v1.Party
-	6,  // 19: bank.pix.v1.SimulateIncomingResponse.transfer:type_name -> bank.pix.v1.Transfer
-	64, // 20: bank.pix.v1.CreateQrCodeRequest.amount:type_name -> bank.common.v1.Money
-	63, // 21: bank.pix.v1.CreateQrCodeResponse.expires_at:type_name -> google.protobuf.Timestamp
-	5,  // 22: bank.pix.v1.DecodeQrCodeResponse.receiver:type_name -> bank.pix.v1.Party
-	64, // 23: bank.pix.v1.DecodeQrCodeResponse.amount:type_name -> bank.common.v1.Money
-	64, // 24: bank.pix.v1.PayQrCodeRequest.amount:type_name -> bank.common.v1.Money
-	6,  // 25: bank.pix.v1.PayQrCodeResponse.transfer:type_name -> bank.pix.v1.Transfer
-	64, // 26: bank.pix.v1.RefundTransferRequest.amount:type_name -> bank.common.v1.Money
-	6,  // 27: bank.pix.v1.RefundTransferResponse.transfer:type_name -> bank.pix.v1.Transfer
-	1,  // 28: bank.pix.v1.ListTransfersRequest.direction:type_name -> bank.pix.v1.TransferDirection
-	6,  // 29: bank.pix.v1.ListTransfersResponse.transfers:type_name -> bank.pix.v1.Transfer
-	34, // 30: bank.pix.v1.GetQrJwksResponse.keys:type_name -> bank.pix.v1.Jwk
-	64, // 31: bank.pix.v1.Schedule.amount:type_name -> bank.common.v1.Money
-	3,  // 32: bank.pix.v1.Schedule.frequency:type_name -> bank.pix.v1.Frequency
-	64, // 33: bank.pix.v1.CreateScheduleRequest.amount:type_name -> bank.common.v1.Money
-	3,  // 34: bank.pix.v1.CreateScheduleRequest.frequency:type_name -> bank.pix.v1.Frequency
-	36, // 35: bank.pix.v1.CreateScheduleResponse.schedule:type_name -> bank.pix.v1.Schedule
-	36, // 36: bank.pix.v1.ListSchedulesResponse.schedules:type_name -> bank.pix.v1.Schedule
-	36, // 37: bank.pix.v1.CancelScheduleResponse.schedule:type_name -> bank.pix.v1.Schedule
-	64, // 38: bank.pix.v1.Mandate.max_amount:type_name -> bank.common.v1.Money
-	3,  // 39: bank.pix.v1.Mandate.frequency:type_name -> bank.pix.v1.Frequency
-	64, // 40: bank.pix.v1.RequestMandateRequest.max_amount:type_name -> bank.common.v1.Money
-	3,  // 41: bank.pix.v1.RequestMandateRequest.frequency:type_name -> bank.pix.v1.Frequency
-	45, // 42: bank.pix.v1.RequestMandateResponse.mandate:type_name -> bank.pix.v1.Mandate
-	45, // 43: bank.pix.v1.DecideMandateResponse.mandate:type_name -> bank.pix.v1.Mandate
-	45, // 44: bank.pix.v1.RevokeMandateResponse.mandate:type_name -> bank.pix.v1.Mandate
-	45, // 45: bank.pix.v1.ListMandatesResponse.mandates:type_name -> bank.pix.v1.Mandate
-	64, // 46: bank.pix.v1.ChargeMandateRequest.amount:type_name -> bank.common.v1.Money
-	36, // 47: bank.pix.v1.ChargeMandateResponse.schedule:type_name -> bank.pix.v1.Schedule
-	63, // 48: bank.pix.v1.Contact.last_sent_at:type_name -> google.protobuf.Timestamp
-	56, // 49: bank.pix.v1.ListContactsResponse.contacts:type_name -> bank.pix.v1.Contact
-	56, // 50: bank.pix.v1.SaveFavoriteResponse.contact:type_name -> bank.pix.v1.Contact
-	7,  // 51: bank.pix.v1.PixService.RegisterKey:input_type -> bank.pix.v1.RegisterKeyRequest
-	9,  // 52: bank.pix.v1.PixService.DeleteKey:input_type -> bank.pix.v1.DeleteKeyRequest
-	11, // 53: bank.pix.v1.PixService.ListKeys:input_type -> bank.pix.v1.ListKeysRequest
-	57, // 54: bank.pix.v1.PixService.ListContacts:input_type -> bank.pix.v1.ListContactsRequest
-	59, // 55: bank.pix.v1.PixService.SaveFavorite:input_type -> bank.pix.v1.SaveFavoriteRequest
-	61, // 56: bank.pix.v1.PixService.RemoveFavorite:input_type -> bank.pix.v1.RemoveFavoriteRequest
-	13, // 57: bank.pix.v1.PixService.LookupKey:input_type -> bank.pix.v1.LookupKeyRequest
-	15, // 58: bank.pix.v1.PixService.CreateTransfer:input_type -> bank.pix.v1.CreateTransferRequest
-	17, // 59: bank.pix.v1.PixService.GetTransfer:input_type -> bank.pix.v1.GetTransferRequest
-	29, // 60: bank.pix.v1.PixService.ListTransfers:input_type -> bank.pix.v1.ListTransfersRequest
-	19, // 61: bank.pix.v1.PixService.SimulateIncoming:input_type -> bank.pix.v1.SimulateIncomingRequest
-	21, // 62: bank.pix.v1.PixService.CreateQrCode:input_type -> bank.pix.v1.CreateQrCodeRequest
-	23, // 63: bank.pix.v1.PixService.DecodeQrCode:input_type -> bank.pix.v1.DecodeQrCodeRequest
-	25, // 64: bank.pix.v1.PixService.PayQrCode:input_type -> bank.pix.v1.PayQrCodeRequest
-	27, // 65: bank.pix.v1.PixService.RefundTransfer:input_type -> bank.pix.v1.RefundTransferRequest
-	31, // 66: bank.pix.v1.PixService.GetDynamicQrPayload:input_type -> bank.pix.v1.GetDynamicQrPayloadRequest
-	33, // 67: bank.pix.v1.PixService.GetQrJwks:input_type -> bank.pix.v1.GetQrJwksRequest
-	37, // 68: bank.pix.v1.PixService.CreateSchedule:input_type -> bank.pix.v1.CreateScheduleRequest
-	39, // 69: bank.pix.v1.PixService.ListSchedules:input_type -> bank.pix.v1.ListSchedulesRequest
-	41, // 70: bank.pix.v1.PixService.CancelSchedule:input_type -> bank.pix.v1.CancelScheduleRequest
-	43, // 71: bank.pix.v1.PixService.RunDueSchedules:input_type -> bank.pix.v1.RunDueSchedulesRequest
-	46, // 72: bank.pix.v1.PixService.RequestMandate:input_type -> bank.pix.v1.RequestMandateRequest
-	48, // 73: bank.pix.v1.PixService.DecideMandate:input_type -> bank.pix.v1.DecideMandateRequest
-	50, // 74: bank.pix.v1.PixService.RevokeMandate:input_type -> bank.pix.v1.RevokeMandateRequest
-	52, // 75: bank.pix.v1.PixService.ListMandates:input_type -> bank.pix.v1.ListMandatesRequest
-	54, // 76: bank.pix.v1.PixService.ChargeMandate:input_type -> bank.pix.v1.ChargeMandateRequest
-	8,  // 77: bank.pix.v1.PixService.RegisterKey:output_type -> bank.pix.v1.RegisterKeyResponse
-	10, // 78: bank.pix.v1.PixService.DeleteKey:output_type -> bank.pix.v1.DeleteKeyResponse
-	12, // 79: bank.pix.v1.PixService.ListKeys:output_type -> bank.pix.v1.ListKeysResponse
-	58, // 80: bank.pix.v1.PixService.ListContacts:output_type -> bank.pix.v1.ListContactsResponse
-	60, // 81: bank.pix.v1.PixService.SaveFavorite:output_type -> bank.pix.v1.SaveFavoriteResponse
-	62, // 82: bank.pix.v1.PixService.RemoveFavorite:output_type -> bank.pix.v1.RemoveFavoriteResponse
-	14, // 83: bank.pix.v1.PixService.LookupKey:output_type -> bank.pix.v1.LookupKeyResponse
-	16, // 84: bank.pix.v1.PixService.CreateTransfer:output_type -> bank.pix.v1.CreateTransferResponse
-	18, // 85: bank.pix.v1.PixService.GetTransfer:output_type -> bank.pix.v1.GetTransferResponse
-	30, // 86: bank.pix.v1.PixService.ListTransfers:output_type -> bank.pix.v1.ListTransfersResponse
-	20, // 87: bank.pix.v1.PixService.SimulateIncoming:output_type -> bank.pix.v1.SimulateIncomingResponse
-	22, // 88: bank.pix.v1.PixService.CreateQrCode:output_type -> bank.pix.v1.CreateQrCodeResponse
-	24, // 89: bank.pix.v1.PixService.DecodeQrCode:output_type -> bank.pix.v1.DecodeQrCodeResponse
-	26, // 90: bank.pix.v1.PixService.PayQrCode:output_type -> bank.pix.v1.PayQrCodeResponse
-	28, // 91: bank.pix.v1.PixService.RefundTransfer:output_type -> bank.pix.v1.RefundTransferResponse
-	32, // 92: bank.pix.v1.PixService.GetDynamicQrPayload:output_type -> bank.pix.v1.GetDynamicQrPayloadResponse
-	35, // 93: bank.pix.v1.PixService.GetQrJwks:output_type -> bank.pix.v1.GetQrJwksResponse
-	38, // 94: bank.pix.v1.PixService.CreateSchedule:output_type -> bank.pix.v1.CreateScheduleResponse
-	40, // 95: bank.pix.v1.PixService.ListSchedules:output_type -> bank.pix.v1.ListSchedulesResponse
-	42, // 96: bank.pix.v1.PixService.CancelSchedule:output_type -> bank.pix.v1.CancelScheduleResponse
-	44, // 97: bank.pix.v1.PixService.RunDueSchedules:output_type -> bank.pix.v1.RunDueSchedulesResponse
-	47, // 98: bank.pix.v1.PixService.RequestMandate:output_type -> bank.pix.v1.RequestMandateResponse
-	49, // 99: bank.pix.v1.PixService.DecideMandate:output_type -> bank.pix.v1.DecideMandateResponse
-	51, // 100: bank.pix.v1.PixService.RevokeMandate:output_type -> bank.pix.v1.RevokeMandateResponse
-	53, // 101: bank.pix.v1.PixService.ListMandates:output_type -> bank.pix.v1.ListMandatesResponse
-	55, // 102: bank.pix.v1.PixService.ChargeMandate:output_type -> bank.pix.v1.ChargeMandateResponse
-	77, // [77:103] is the sub-list for method output_type
-	51, // [51:77] is the sub-list for method input_type
-	51, // [51:51] is the sub-list for extension type_name
-	51, // [51:51] is the sub-list for extension extendee
-	0,  // [0:51] is the sub-list for field type_name
+	0,   // 0: bank.pix.v1.PixKey.type:type_name -> bank.pix.v1.KeyType
+	77,  // 1: bank.pix.v1.PixKey.created_at:type_name -> google.protobuf.Timestamp
+	1,   // 2: bank.pix.v1.Transfer.direction:type_name -> bank.pix.v1.TransferDirection
+	2,   // 3: bank.pix.v1.Transfer.status:type_name -> bank.pix.v1.TransferStatus
+	8,   // 4: bank.pix.v1.Transfer.counterparty:type_name -> bank.pix.v1.Party
+	78,  // 5: bank.pix.v1.Transfer.amount:type_name -> bank.common.v1.Money
+	77,  // 6: bank.pix.v1.Transfer.created_at:type_name -> google.protobuf.Timestamp
+	77,  // 7: bank.pix.v1.Transfer.updated_at:type_name -> google.protobuf.Timestamp
+	78,  // 8: bank.pix.v1.Transfer.refunded:type_name -> bank.common.v1.Money
+	0,   // 9: bank.pix.v1.RegisterKeyRequest.type:type_name -> bank.pix.v1.KeyType
+	7,   // 10: bank.pix.v1.RegisterKeyResponse.key:type_name -> bank.pix.v1.PixKey
+	7,   // 11: bank.pix.v1.ListKeysResponse.keys:type_name -> bank.pix.v1.PixKey
+	0,   // 12: bank.pix.v1.LookupKeyResponse.type:type_name -> bank.pix.v1.KeyType
+	8,   // 13: bank.pix.v1.LookupKeyResponse.owner:type_name -> bank.pix.v1.Party
+	78,  // 14: bank.pix.v1.CreateTransferRequest.amount:type_name -> bank.common.v1.Money
+	9,   // 15: bank.pix.v1.CreateTransferResponse.transfer:type_name -> bank.pix.v1.Transfer
+	9,   // 16: bank.pix.v1.GetTransferResponse.transfer:type_name -> bank.pix.v1.Transfer
+	78,  // 17: bank.pix.v1.SimulateIncomingRequest.amount:type_name -> bank.common.v1.Money
+	8,   // 18: bank.pix.v1.SimulateIncomingRequest.payer:type_name -> bank.pix.v1.Party
+	9,   // 19: bank.pix.v1.SimulateIncomingResponse.transfer:type_name -> bank.pix.v1.Transfer
+	78,  // 20: bank.pix.v1.CreateQrCodeRequest.amount:type_name -> bank.common.v1.Money
+	77,  // 21: bank.pix.v1.CreateQrCodeResponse.expires_at:type_name -> google.protobuf.Timestamp
+	8,   // 22: bank.pix.v1.DecodeQrCodeResponse.receiver:type_name -> bank.pix.v1.Party
+	78,  // 23: bank.pix.v1.DecodeQrCodeResponse.amount:type_name -> bank.common.v1.Money
+	78,  // 24: bank.pix.v1.PayQrCodeRequest.amount:type_name -> bank.common.v1.Money
+	9,   // 25: bank.pix.v1.PayQrCodeResponse.transfer:type_name -> bank.pix.v1.Transfer
+	78,  // 26: bank.pix.v1.RefundTransferRequest.amount:type_name -> bank.common.v1.Money
+	9,   // 27: bank.pix.v1.RefundTransferResponse.transfer:type_name -> bank.pix.v1.Transfer
+	1,   // 28: bank.pix.v1.ListTransfersRequest.direction:type_name -> bank.pix.v1.TransferDirection
+	9,   // 29: bank.pix.v1.ListTransfersResponse.transfers:type_name -> bank.pix.v1.Transfer
+	37,  // 30: bank.pix.v1.GetQrJwksResponse.keys:type_name -> bank.pix.v1.Jwk
+	78,  // 31: bank.pix.v1.Schedule.amount:type_name -> bank.common.v1.Money
+	3,   // 32: bank.pix.v1.Schedule.frequency:type_name -> bank.pix.v1.Frequency
+	78,  // 33: bank.pix.v1.CreateScheduleRequest.amount:type_name -> bank.common.v1.Money
+	3,   // 34: bank.pix.v1.CreateScheduleRequest.frequency:type_name -> bank.pix.v1.Frequency
+	39,  // 35: bank.pix.v1.CreateScheduleResponse.schedule:type_name -> bank.pix.v1.Schedule
+	39,  // 36: bank.pix.v1.ListSchedulesResponse.schedules:type_name -> bank.pix.v1.Schedule
+	39,  // 37: bank.pix.v1.CancelScheduleResponse.schedule:type_name -> bank.pix.v1.Schedule
+	78,  // 38: bank.pix.v1.Mandate.max_amount:type_name -> bank.common.v1.Money
+	3,   // 39: bank.pix.v1.Mandate.frequency:type_name -> bank.pix.v1.Frequency
+	78,  // 40: bank.pix.v1.RequestMandateRequest.max_amount:type_name -> bank.common.v1.Money
+	3,   // 41: bank.pix.v1.RequestMandateRequest.frequency:type_name -> bank.pix.v1.Frequency
+	48,  // 42: bank.pix.v1.RequestMandateResponse.mandate:type_name -> bank.pix.v1.Mandate
+	48,  // 43: bank.pix.v1.DecideMandateResponse.mandate:type_name -> bank.pix.v1.Mandate
+	48,  // 44: bank.pix.v1.RevokeMandateResponse.mandate:type_name -> bank.pix.v1.Mandate
+	48,  // 45: bank.pix.v1.ListMandatesResponse.mandates:type_name -> bank.pix.v1.Mandate
+	78,  // 46: bank.pix.v1.ChargeMandateRequest.amount:type_name -> bank.common.v1.Money
+	39,  // 47: bank.pix.v1.ChargeMandateResponse.schedule:type_name -> bank.pix.v1.Schedule
+	77,  // 48: bank.pix.v1.Contact.last_sent_at:type_name -> google.protobuf.Timestamp
+	59,  // 49: bank.pix.v1.ListContactsResponse.contacts:type_name -> bank.pix.v1.Contact
+	59,  // 50: bank.pix.v1.SaveFavoriteResponse.contact:type_name -> bank.pix.v1.Contact
+	78,  // 51: bank.pix.v1.Contestation.amount:type_name -> bank.common.v1.Money
+	5,   // 52: bank.pix.v1.Contestation.reason:type_name -> bank.pix.v1.ContestationReason
+	4,   // 53: bank.pix.v1.Contestation.status:type_name -> bank.pix.v1.ContestationStatus
+	78,  // 54: bank.pix.v1.Contestation.blocked:type_name -> bank.common.v1.Money
+	78,  // 55: bank.pix.v1.Contestation.unrecoverable:type_name -> bank.common.v1.Money
+	78,  // 56: bank.pix.v1.Contestation.returned:type_name -> bank.common.v1.Money
+	77,  // 57: bank.pix.v1.Contestation.analysis_deadline_at:type_name -> google.protobuf.Timestamp
+	6,   // 58: bank.pix.v1.Contestation.decision:type_name -> bank.pix.v1.ContestationDecision
+	77,  // 59: bank.pix.v1.Contestation.decided_at:type_name -> google.protobuf.Timestamp
+	77,  // 60: bank.pix.v1.Contestation.created_at:type_name -> google.protobuf.Timestamp
+	77,  // 61: bank.pix.v1.Contestation.updated_at:type_name -> google.protobuf.Timestamp
+	5,   // 62: bank.pix.v1.OpenContestationRequest.reason:type_name -> bank.pix.v1.ContestationReason
+	66,  // 63: bank.pix.v1.OpenContestationResponse.contestation:type_name -> bank.pix.v1.Contestation
+	66,  // 64: bank.pix.v1.GetContestationResponse.contestation:type_name -> bank.pix.v1.Contestation
+	66,  // 65: bank.pix.v1.ListContestationsResponse.contestations:type_name -> bank.pix.v1.Contestation
+	4,   // 66: bank.pix.v1.ListContestationQueueRequest.statuses:type_name -> bank.pix.v1.ContestationStatus
+	66,  // 67: bank.pix.v1.ListContestationQueueResponse.contestations:type_name -> bank.pix.v1.Contestation
+	6,   // 68: bank.pix.v1.DecideContestationRequest.decision:type_name -> bank.pix.v1.ContestationDecision
+	66,  // 69: bank.pix.v1.DecideContestationResponse.contestation:type_name -> bank.pix.v1.Contestation
+	10,  // 70: bank.pix.v1.PixService.RegisterKey:input_type -> bank.pix.v1.RegisterKeyRequest
+	12,  // 71: bank.pix.v1.PixService.DeleteKey:input_type -> bank.pix.v1.DeleteKeyRequest
+	14,  // 72: bank.pix.v1.PixService.ListKeys:input_type -> bank.pix.v1.ListKeysRequest
+	60,  // 73: bank.pix.v1.PixService.ListContacts:input_type -> bank.pix.v1.ListContactsRequest
+	62,  // 74: bank.pix.v1.PixService.SaveFavorite:input_type -> bank.pix.v1.SaveFavoriteRequest
+	64,  // 75: bank.pix.v1.PixService.RemoveFavorite:input_type -> bank.pix.v1.RemoveFavoriteRequest
+	16,  // 76: bank.pix.v1.PixService.LookupKey:input_type -> bank.pix.v1.LookupKeyRequest
+	18,  // 77: bank.pix.v1.PixService.CreateTransfer:input_type -> bank.pix.v1.CreateTransferRequest
+	20,  // 78: bank.pix.v1.PixService.GetTransfer:input_type -> bank.pix.v1.GetTransferRequest
+	32,  // 79: bank.pix.v1.PixService.ListTransfers:input_type -> bank.pix.v1.ListTransfersRequest
+	22,  // 80: bank.pix.v1.PixService.SimulateIncoming:input_type -> bank.pix.v1.SimulateIncomingRequest
+	24,  // 81: bank.pix.v1.PixService.CreateQrCode:input_type -> bank.pix.v1.CreateQrCodeRequest
+	26,  // 82: bank.pix.v1.PixService.DecodeQrCode:input_type -> bank.pix.v1.DecodeQrCodeRequest
+	28,  // 83: bank.pix.v1.PixService.PayQrCode:input_type -> bank.pix.v1.PayQrCodeRequest
+	30,  // 84: bank.pix.v1.PixService.RefundTransfer:input_type -> bank.pix.v1.RefundTransferRequest
+	34,  // 85: bank.pix.v1.PixService.GetDynamicQrPayload:input_type -> bank.pix.v1.GetDynamicQrPayloadRequest
+	36,  // 86: bank.pix.v1.PixService.GetQrJwks:input_type -> bank.pix.v1.GetQrJwksRequest
+	40,  // 87: bank.pix.v1.PixService.CreateSchedule:input_type -> bank.pix.v1.CreateScheduleRequest
+	42,  // 88: bank.pix.v1.PixService.ListSchedules:input_type -> bank.pix.v1.ListSchedulesRequest
+	44,  // 89: bank.pix.v1.PixService.CancelSchedule:input_type -> bank.pix.v1.CancelScheduleRequest
+	46,  // 90: bank.pix.v1.PixService.RunDueSchedules:input_type -> bank.pix.v1.RunDueSchedulesRequest
+	49,  // 91: bank.pix.v1.PixService.RequestMandate:input_type -> bank.pix.v1.RequestMandateRequest
+	51,  // 92: bank.pix.v1.PixService.DecideMandate:input_type -> bank.pix.v1.DecideMandateRequest
+	53,  // 93: bank.pix.v1.PixService.RevokeMandate:input_type -> bank.pix.v1.RevokeMandateRequest
+	55,  // 94: bank.pix.v1.PixService.ListMandates:input_type -> bank.pix.v1.ListMandatesRequest
+	57,  // 95: bank.pix.v1.PixService.ChargeMandate:input_type -> bank.pix.v1.ChargeMandateRequest
+	67,  // 96: bank.pix.v1.PixService.OpenContestation:input_type -> bank.pix.v1.OpenContestationRequest
+	69,  // 97: bank.pix.v1.PixService.GetContestation:input_type -> bank.pix.v1.GetContestationRequest
+	71,  // 98: bank.pix.v1.PixService.ListContestations:input_type -> bank.pix.v1.ListContestationsRequest
+	73,  // 99: bank.pix.v1.PixService.ListContestationQueue:input_type -> bank.pix.v1.ListContestationQueueRequest
+	75,  // 100: bank.pix.v1.PixService.DecideContestation:input_type -> bank.pix.v1.DecideContestationRequest
+	11,  // 101: bank.pix.v1.PixService.RegisterKey:output_type -> bank.pix.v1.RegisterKeyResponse
+	13,  // 102: bank.pix.v1.PixService.DeleteKey:output_type -> bank.pix.v1.DeleteKeyResponse
+	15,  // 103: bank.pix.v1.PixService.ListKeys:output_type -> bank.pix.v1.ListKeysResponse
+	61,  // 104: bank.pix.v1.PixService.ListContacts:output_type -> bank.pix.v1.ListContactsResponse
+	63,  // 105: bank.pix.v1.PixService.SaveFavorite:output_type -> bank.pix.v1.SaveFavoriteResponse
+	65,  // 106: bank.pix.v1.PixService.RemoveFavorite:output_type -> bank.pix.v1.RemoveFavoriteResponse
+	17,  // 107: bank.pix.v1.PixService.LookupKey:output_type -> bank.pix.v1.LookupKeyResponse
+	19,  // 108: bank.pix.v1.PixService.CreateTransfer:output_type -> bank.pix.v1.CreateTransferResponse
+	21,  // 109: bank.pix.v1.PixService.GetTransfer:output_type -> bank.pix.v1.GetTransferResponse
+	33,  // 110: bank.pix.v1.PixService.ListTransfers:output_type -> bank.pix.v1.ListTransfersResponse
+	23,  // 111: bank.pix.v1.PixService.SimulateIncoming:output_type -> bank.pix.v1.SimulateIncomingResponse
+	25,  // 112: bank.pix.v1.PixService.CreateQrCode:output_type -> bank.pix.v1.CreateQrCodeResponse
+	27,  // 113: bank.pix.v1.PixService.DecodeQrCode:output_type -> bank.pix.v1.DecodeQrCodeResponse
+	29,  // 114: bank.pix.v1.PixService.PayQrCode:output_type -> bank.pix.v1.PayQrCodeResponse
+	31,  // 115: bank.pix.v1.PixService.RefundTransfer:output_type -> bank.pix.v1.RefundTransferResponse
+	35,  // 116: bank.pix.v1.PixService.GetDynamicQrPayload:output_type -> bank.pix.v1.GetDynamicQrPayloadResponse
+	38,  // 117: bank.pix.v1.PixService.GetQrJwks:output_type -> bank.pix.v1.GetQrJwksResponse
+	41,  // 118: bank.pix.v1.PixService.CreateSchedule:output_type -> bank.pix.v1.CreateScheduleResponse
+	43,  // 119: bank.pix.v1.PixService.ListSchedules:output_type -> bank.pix.v1.ListSchedulesResponse
+	45,  // 120: bank.pix.v1.PixService.CancelSchedule:output_type -> bank.pix.v1.CancelScheduleResponse
+	47,  // 121: bank.pix.v1.PixService.RunDueSchedules:output_type -> bank.pix.v1.RunDueSchedulesResponse
+	50,  // 122: bank.pix.v1.PixService.RequestMandate:output_type -> bank.pix.v1.RequestMandateResponse
+	52,  // 123: bank.pix.v1.PixService.DecideMandate:output_type -> bank.pix.v1.DecideMandateResponse
+	54,  // 124: bank.pix.v1.PixService.RevokeMandate:output_type -> bank.pix.v1.RevokeMandateResponse
+	56,  // 125: bank.pix.v1.PixService.ListMandates:output_type -> bank.pix.v1.ListMandatesResponse
+	58,  // 126: bank.pix.v1.PixService.ChargeMandate:output_type -> bank.pix.v1.ChargeMandateResponse
+	68,  // 127: bank.pix.v1.PixService.OpenContestation:output_type -> bank.pix.v1.OpenContestationResponse
+	70,  // 128: bank.pix.v1.PixService.GetContestation:output_type -> bank.pix.v1.GetContestationResponse
+	72,  // 129: bank.pix.v1.PixService.ListContestations:output_type -> bank.pix.v1.ListContestationsResponse
+	74,  // 130: bank.pix.v1.PixService.ListContestationQueue:output_type -> bank.pix.v1.ListContestationQueueResponse
+	76,  // 131: bank.pix.v1.PixService.DecideContestation:output_type -> bank.pix.v1.DecideContestationResponse
+	101, // [101:132] is the sub-list for method output_type
+	70,  // [70:101] is the sub-list for method input_type
+	70,  // [70:70] is the sub-list for extension type_name
+	70,  // [70:70] is the sub-list for extension extendee
+	0,   // [0:70] is the sub-list for field type_name
 }
 
 func init() { file_bank_pix_v1_pix_proto_init() }
@@ -4264,8 +5319,8 @@ func file_bank_pix_v1_pix_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_bank_pix_v1_pix_proto_rawDesc), len(file_bank_pix_v1_pix_proto_rawDesc)),
-			NumEnums:      4,
-			NumMessages:   59,
+			NumEnums:      7,
+			NumMessages:   70,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -88,3 +88,21 @@ func TestManualCreditApproval(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestPixContestationApproval(t *testing.T) {
+	now := time.Now()
+	for _, decision := range []string{"", "MAYBE", "accept"} {
+		if _, err := NewApproval(KindPixContestation, "c1", "golpe confirmado", "a1", map[string]string{"decision": decision}, now); err == nil {
+			t.Errorf("decision %q accepted", decision)
+		}
+	}
+	for _, decision := range []string{"ACCEPT", "REJECT"} {
+		a, err := NewApproval(KindPixContestation, "c1", "analisado", "a1", map[string]string{"decision": decision}, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := a.Decide("a1", true, "", now); err == nil {
+			t.Error("the requester approved their own contestation decision")
+		}
+	}
+}

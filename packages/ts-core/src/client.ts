@@ -112,8 +112,10 @@ export function createClient(opts: ClientOptions) {
       body: o.body === undefined ? undefined : JSON.stringify(o.body),
       signal: o.signal,
     })
-    if (res.status === 401 && !retried && !path.startsWith('/v1/auth/') && (await refresh())) {
-      return api<T>(method, path, o, true)
+    if (res.status === 401 && !path.startsWith('/v1/auth/')) {
+      if (!retried && (await refresh())) return api<T>(method, path, o, true)
+      // Still 401 with a fresh token: the session is not valid, so drop it and let the app show the login.
+      if (retried) setTokens(null)
     }
     if (res.status === 204) return undefined as T
     const data = await res.json().catch(() => ({}))
@@ -128,7 +130,10 @@ export function createClient(opts: ClientOptions) {
   async function text(path: string, retried = false): Promise<string> {
     if (!access && !retried && refreshToken) await refresh()
     const res = await send(url(path), { headers: access ? { Authorization: `Bearer ${access}` } : {} })
-    if (res.status === 401 && !retried && (await refresh())) return text(path, true)
+    if (res.status === 401) {
+      if (!retried && (await refresh())) return text(path, true)
+      if (retried) setTokens(null)
+    }
     if (!res.ok) {
       const e = (await res.json().catch(() => ({})))?.error ?? {}
       throw new ApiError(res.status, e.code ?? `HTTP_${res.status}`, e.message ?? res.statusText)
@@ -150,6 +155,14 @@ export function createClient(opts: ClientOptions) {
       return () => {
         listeners.delete(l)
       }
+    },
+    /** The server refused the access token (a stream 401): forget it so the next ensureAccess() refreshes. */
+    rejectAccess() {
+      access = null
+    },
+    /** The session is not valid even with a fresh token: drop it so the app shows the login. */
+    endSession() {
+      setTokens(null)
     },
     /** A valid access token, refreshing if needed (for streams). */
     async ensureAccess(): Promise<string | null> {

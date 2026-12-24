@@ -63,6 +63,16 @@ const messages: Record<string, string> = {
   LIMIT_REQUEST_IN_REVIEW: 'Você já tem um pedido de limite em análise.',
   INVOICE_NOT_PLANNABLE: 'Só faturas fechadas e não vencidas podem ser parceladas.',
   INVOICE_TOO_SMALL: 'Faturas a partir de R$ 100,00 podem ser parceladas.',
+  NOT_CONTESTABLE: 'Só um Pix enviado e concluído pode ser contestado.',
+  CONTESTATION_WINDOW_CLOSED: 'O prazo para contestar este Pix já passou.',
+  CONTESTATION_ALREADY_ACTIVE: 'Este Pix já está em contestação.',
+  CONTESTATION_LIMIT_REACHED: 'Você chegou ao limite de contestações deste mês.',
+  CONTESTATION_DECIDED: 'Esta contestação já foi decidida.',
+  CONTESTATION_EXPIRED: 'O prazo de análise desta contestação acabou.',
+  CONTESTATION_NOT_PENDING: 'Esta contestação não está esperando decisão.',
+  SECOND_ANALYST_REQUIRED: 'Acima de R$ 10.000,00 um segundo analista precisa confirmar.',
+  IDEMPOTENCY_CONFLICT: 'Esta tentativa foi enviada com outros dados. Comece de novo.',
+  REASON_REQUIRED: 'Escreva o motivo da decisão.',
   GATEWAY_DOWN: 'O servidor do banco está desligado. Rode make up no computador.',
 }
 
