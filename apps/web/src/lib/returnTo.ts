@@ -1,9 +1,12 @@
 /** Where to send a person after login: the page that asked for the session, kept in ?voltar= (survives a reload). */
 const LOGIN = '/entrar'
 
-/** Only same-site paths; never another origin, a protocol-relative link or the auth pages themselves. */
+// Control characters (tab, CR, LF, NUL, DEL...): browsers drop some of them while parsing a URL, so "/\t/evil.com" becomes "//evil.com".
+const hasControl = (text: string) => [...text].some((ch) => ch.charCodeAt(0) < 0x20 || ch.charCodeAt(0) === 0x7f)
+
+/** Only same-site paths; never another origin, a protocol-relative link, control characters or the auth pages themselves. */
 export function safeReturnPath(raw: string | null | undefined): string | null {
-  if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\')) return null
+  if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\') || hasControl(raw)) return null
   if (/^\/(entrar|criar-conta)(\/|\?|#|$)/.test(raw)) return null
   return raw
 }

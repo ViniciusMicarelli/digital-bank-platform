@@ -39,12 +39,22 @@ export class SSEParser {
   }
 }
 
+/** A stream the server refused: `status` is the HTTP code (401 means the access token is not accepted). */
+export class StreamError extends Error {
+  readonly status: number
+  constructor(status: number) {
+    super(`stream ${status}`)
+    this.name = 'StreamError'
+    this.status = status
+  }
+}
+
 /** Opens url and calls onChunk with text as it arrives, until the end. */
 export type Transport = (url: string, headers: Record<string, string>, onChunk: (text: string) => void, signal: AbortSignal) => Promise<void>
 
 export const fetchTransport: Transport = async (url, headers, onChunk, signal) => {
   const res = await fetch(url, { headers, signal })
-  if (!res.ok || !res.body) throw new Error(`stream ${res.status}`)
+  if (!res.ok || !res.body) throw new StreamError(res.status)
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader()
   for (;;) {
     const { value, done } = await reader.read()
@@ -67,7 +77,7 @@ export const xhrTransport: Transport = (url, headers, onChunk, signal) =>
         seen = text.length
       }
     }
-    xhr.onload = () => (xhr.status === 200 ? resolve() : reject(new Error(`stream ${xhr.status}`)))
+    xhr.onload = () => (xhr.status === 200 ? resolve() : reject(new StreamError(xhr.status)))
     xhr.onerror = () => reject(new Error('stream error'))
     signal.addEventListener('abort', () => {
       xhr.abort()
@@ -81,6 +91,11 @@ export interface StreamOptions {
   token: () => Promise<string | null>
   onEvent: (e: SSEEvent) => void
   onStatus?: (connected: boolean) => void
+  /**
+   * The stream answered 401. `repeated` is false the first time: drop the access token so the next attempt refreshes it.
+   * It is true when a freshly obtained token was refused too: the session is not valid, so end it. The stream stops then.
+   */
+  onUnauthorized?: (repeated: boolean) => void
   transport?: Transport
   retryMs?: number
 }
@@ -90,6 +105,7 @@ export function openStream(o: StreamOptions): () => void {
   const abort = new AbortController()
   const transport = o.transport ?? fetchTransport
   let lastId: string | undefined
+  let unauthorized = 0
   ;(async () => {
     while (!abort.signal.aborted) {
       try {
@@ -102,6 +118,7 @@ export function openStream(o: StreamOptions): () => void {
         await transport(o.url, headers, (chunk) => {
           if (!connected) {
             connected = true
+            unauthorized = 0
             o.onStatus?.(true)
           }
           for (const ev of parser.push(chunk)) {
@@ -109,8 +126,13 @@ export function openStream(o: StreamOptions): () => void {
             o.onEvent(ev)
           }
         }, abort.signal)
-      } catch {
+      } catch (e) {
         if (abort.signal.aborted) return
+        if (e instanceof StreamError && e.status === 401) {
+          unauthorized++
+          o.onUnauthorized?.(unauthorized > 1)
+          if (unauthorized > 1) return
+        }
       }
       o.onStatus?.(false)
       await new Promise((r) => setTimeout(r, o.retryMs ?? 2000))

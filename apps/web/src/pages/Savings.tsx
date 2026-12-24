@@ -45,9 +45,9 @@ function BoxForm({ base, box, onDone }: { base: string; box?: SavingsBox; onDone
 
 const days = Array.from({ length: 28 }, (_, i) => i + 1)
 
-/** The monthly deposit: set, change or remove it. */
 const movePanelId = 'savings-move-tabpanel'
 
+/** The monthly deposit: set, change or remove it. */
 export function SchedulePanel({ base, box, onChange }: { base: string; box: SavingsBox; onChange: () => void }) {
   const sc = box.schedule
   const [editing, setEditing] = useState(false)

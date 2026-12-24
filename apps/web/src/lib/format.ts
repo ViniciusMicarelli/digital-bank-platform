@@ -1,4 +1,5 @@
 // Formatting helpers shared by the pages.
+import { formatBRL, type Money } from '@bank/core'
 
 export const cx = (...c: (string | false | undefined | null)[]) => c.filter(Boolean).join(' ')
 
@@ -30,3 +31,7 @@ export const typeLabels: Record<string, string> = {
   SAVINGS_WITHDRAWAL: 'Resgate da caixinha',
   MANUAL_CREDIT: 'Crédito do banco',
 }
+
+/** The text an Amount shows ("+ R$ 1,00"), for accessible names that must start with what is on screen. */
+export const amountText = (value?: Money | string, direction?: 'DEBIT' | 'CREDIT') =>
+  `${direction === 'DEBIT' ? '− ' : direction === 'CREDIT' ? '+ ' : ''}${formatBRL(value)}`

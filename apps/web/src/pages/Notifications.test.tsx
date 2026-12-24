@@ -60,4 +60,35 @@ describe('NotificationsPage list states', () => {
     expect(panel).toHaveAccessibleName('Todas')
     expect(screen.getAllByRole('tab').filter((t) => t.getAttribute('tabindex') === '0')).toHaveLength(1)
   })
+
+  it('regression of panelId: ids are fixed, and choosing a category moves aria-labelledby without breaking aria-controls', async () => {
+    const card = { id: 'n2', category: 'CARD', title: 'Cartão bloqueado', body: 'x', occurred_at: '2026-12-01T11:00:00Z', read: true }
+    mockApi.mockImplementation(async (...args: unknown[]) =>
+      isList(args) ? { notifications: [item, card], unread_count: 1 } : prefs)
+    renderPage()
+    await screen.findByText('Pix recebido')
+    const tabs = screen.getAllByRole('tab')
+    expect(tabs.map((t) => t.textContent)).toEqual(['Todas', 'Pix', 'Cartão'])
+    expect(screen.getByRole('tabpanel').id).toBe('notifications-tabpanel')
+    expect(tabs.map((t) => t.id)).toEqual(['ALL', 'PIX', 'CARD'].map((id) => `notifications-tabpanel-tab-${id}`))
+    for (const tab of tabs) expect(tab).toHaveAttribute('aria-controls', 'notifications-tabpanel')
+    fireEvent.click(screen.getByRole('tab', { name: 'Cartão' }))
+    const panel = screen.getByRole('tabpanel')
+    expect(document.querySelectorAll('[role="tabpanel"]')).toHaveLength(1)
+    expect(panel).toHaveAccessibleName('Cartão')
+    expect(panel).toHaveTextContent('Cartão bloqueado')
+    expect(panel).not.toHaveTextContent('Pix recebido')
+    expect(panel).toHaveAttribute('aria-labelledby', screen.getByRole('tab', { name: 'Cartão', selected: true }).id)
+  })
+
+  it('a filter that leaves nothing keeps the one tabpanel (the empty message is inside it)', async () => {
+    mockApi.mockImplementation(async (...args: unknown[]) =>
+      isList(args) ? { notifications: [{ ...item, read: true }], unread_count: 0 } : prefs)
+    renderPage()
+    await screen.findByText('Pix recebido')
+    fireEvent.click(screen.getByRole('button', { name: /Só não lidas/ }))
+    const panel = await screen.findByRole('tabpanel')
+    expect(panel).toHaveTextContent('Nenhuma notificação com esses filtros')
+    for (const tab of screen.getAllByRole('tab')) expect(tab).toHaveAttribute('aria-controls', panel.id)
+  })
 })

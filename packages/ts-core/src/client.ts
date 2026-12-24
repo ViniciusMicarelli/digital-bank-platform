@@ -156,6 +156,14 @@ export function createClient(opts: ClientOptions) {
         listeners.delete(l)
       }
     },
+    /** The server refused the access token (a stream 401): forget it so the next ensureAccess() refreshes. */
+    rejectAccess() {
+      access = null
+    },
+    /** The session is not valid even with a fresh token: drop it so the app shows the login. */
+    endSession() {
+      setTokens(null)
+    },
     /** A valid access token, refreshing if needed (for streams). */
     async ensureAccess(): Promise<string | null> {
       if (access) return access

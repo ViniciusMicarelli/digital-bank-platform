@@ -10,7 +10,7 @@ import { BankCard } from '../components/BankCard'
 import { ReceiptModal } from '../components/Receipt'
 import { Amount, Button, Empty, IconTile, Loading, Panel, Skeleton, Tabs } from '../components/ui'
 import { api, apiText } from '../lib/api'
-import { cx, dateTimeBR, typeLabels } from '../lib/format'
+import { amountText, cx, dateTimeBR, typeLabels } from '../lib/format'
 import { useCountUp } from '../lib/motion'
 import { tabButtonId } from '../lib/tabs'
 
@@ -24,15 +24,19 @@ export function FeedRow({ item }: { item: FeedItem }) {
   const credit = item.direction === 'CREDIT'
   const account = useAccount()
   const [open, setOpen] = useState(false)
+  const title = item.counterparty_name || item.description || typeLabels[item.type] || item.type
+  const detail = `${typeLabels[item.type] ?? item.type} · ${dateTimeBR(item.occurred_at)}`
   return (
     <li>
-     <button onClick={() => setOpen(true)} aria-label={`Comprovante: ${item.counterparty_name || typeLabels[item.type] || item.type}`}
+     {/* The name starts with the visible text (WCAG 2.5.3 label in name) and ends with what the button does. The {' '} between the
+         blocks keep the words apart for tools that read the text of the row (axe joins block texts without a space). */}
+     <button onClick={() => setOpen(true)} aria-label={`${title} ${detail} ${amountText(item.amount, item.direction)}. Abrir comprovante`}
        className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3.5 rounded-xl px-2 py-3 text-left transition hover:bg-surface-2">
       <IconTile icon={credit ? ArrowDownLeft : (typeIcons[item.type] ?? ArrowUpRight)} tone={credit ? 'green' : 'slate'} />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold text-fg">{item.counterparty_name || item.description || typeLabels[item.type] || item.type}</p>
-        <p className="text-xs text-muted">{typeLabels[item.type] ?? item.type} · {dateTimeBR(item.occurred_at)}</p>
-      </div>
+        <p className="truncate text-sm font-semibold text-fg">{title}</p>{' '}
+        <p className="text-xs text-muted">{detail}</p>
+      </div>{' '}
       <Amount value={item.amount} direction={item.direction} className="text-sm" />
      </button>
      {open && account && <ReceiptModal accountId={account.id} itemId={item.id} onClose={() => setOpen(false)} />}

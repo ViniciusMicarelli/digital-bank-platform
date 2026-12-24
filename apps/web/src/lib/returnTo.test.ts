@@ -9,6 +9,14 @@ describe('safeReturnPath', () => {
   it.each(['', null, undefined, 'pix', 'https://evil.example/', '//evil.example', '/\\evil.example', 'javascript:alert(1)'])('rejects %s', (raw) => {
     expect(safeReturnPath(raw)).toBeNull()
   })
+  it.each(['/\t/evil.example', '/\n/evil.example', '/\r/evil.example', '/pix\u0000', '/pix\u007f', '/pi\tx', '/\u001b[31m'])('rejects control characters: %j', (raw) => {
+    expect(safeReturnPath(raw)).toBeNull()
+  })
+  it('a ?voltar= with a control character sends the person home and the login URL does not carry it', () => {
+    expect(pathAfterLogin('?voltar=%2F%09%2Fevil.example')).toBe('/')
+    expect(loginPath({ pathname: '/pix', search: '?x=%0A' })).toBe(`/entrar?voltar=${encodeURIComponent('/pix?x=%0A')}`)
+    expect(loginPath({ pathname: '/\t/evil.example' })).toBe('/entrar')
+  })
   it('never returns to the auth pages', () => {
     expect(safeReturnPath('/entrar')).toBeNull()
     expect(safeReturnPath('/entrar?voltar=/pix')).toBeNull()
