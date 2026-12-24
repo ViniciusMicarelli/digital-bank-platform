@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { onboard } from './helpers'
+import { confirmMoneyAction, fund, onboard } from './helpers'
 
 // The list of notifications has four states; the API answers are faked here (the real list is covered by app.spec.ts):
 // empty, a 503 with the retry button, and the recovery after the retry. Only the list call is faked, never money.
@@ -36,4 +36,24 @@ test('Pix: an invalid ?aba= opens the first tab with one tab stop and a labelled
   await expect(page.getByRole('tabpanel')).toHaveAccessibleName('Enviar')
   for (const tab of await page.getByRole('tab').all()) await expect(tab).toHaveAttribute('aria-controls', 'pix-tabpanel')
   await expect(page.locator('#pix-tabpanel')).toBeVisible()
+})
+
+// A fresh stream only delivers what arrives after it opens. Here the stream opens late, after the payment's
+// notification was saved: the list must still show it (the page looks at the list again when the stream connects).
+test('notifications: one saved before the stream opens still shows in the list', async ({ page }) => {
+  await onboard(page)
+  await fund(page, '300,00')
+  await page.goto('/boletos')
+  await page.getByLabel('Gerar boleto de').fill('89,90')
+  await page.getByRole('button', { name: 'Gerar e consultar' }).click()
+  await expect(page.getByText('CIA PAULISTA DE ENERGIA')).toBeVisible()
+  await confirmMoneyAction(page, 'Pagar agora')
+  await expect(page.getByText('Boleto pago').first()).toBeVisible()
+
+  await page.route('**/v1/notifications/stream*', async (route) => {
+    await new Promise((done) => setTimeout(done, 4000))
+    await route.continue()
+  })
+  await page.goto('/notificacoes')
+  await expect(page.getByRole('tab', { name: 'Boleto' })).toBeVisible()
 })

@@ -44,7 +44,16 @@ export function LiveNotifications({ children }: { children: ReactNode }) {
       token: ensureAccess,
       onUnauthorized: onStreamUnauthorized,
       transport: net.stream,
-      onStatus: setConnected,
+      onStatus: (up) => {
+        setConnected(up)
+        // A fresh stream only delivers what arrives after it opens. What was
+        // saved between the page's first fetch and this connection (or while
+        // reconnecting) never comes as an event: look at the list again.
+        if (up) {
+          qc.invalidateQueries({ queryKey: ['notifications'] })
+          setTimeout(() => qc.invalidateQueries({ queryKey: ['notifications'] }), 1500)
+        }
+      },
       onEvent: (ev) => {
         if (ev.event !== 'notification') return
         const notif = JSON.parse(ev.data) as Notification
