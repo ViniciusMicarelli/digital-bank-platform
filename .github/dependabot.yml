@@ -53,6 +53,9 @@ updates:
       # The runtime is Node 24 LTS; @types/node follows it.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # jsdom 31.3.0 breaks 2 SavingsSchedule tests (31.0.1 passes 181/181): hold 31.0.x until the cause is understood.
+      - dependency-name: jsdom
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
   - package-ecosystem: npm
     directory: /apps/mobile
     schedule:
