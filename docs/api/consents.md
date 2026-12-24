@@ -46,7 +46,7 @@ The fictitious apps that can be authorised.
 
 ### `POST /v1/consents`
 
-Grants a consent. **`Idempotency-Key` required** (8–100 chars, as everywhere).
+Grants a consent. **`X-Step-Up-Token` required**, obtained from `POST /v1/auth/step-up` for the same customer (5-minute validity); absent/invalid/another customer gives `403 STEP_UP_REQUIRED`. Revocation does not require step-up. **`Idempotency-Key` required** (8–100 chars, as everywhere).
 
 ```json
 { "app_id": "app-poupamais", "account_id": "<uuid of the customer's account>",
@@ -64,7 +64,7 @@ Grants a consent. **`Idempotency-Key` required** (8–100 chars, as everywhere).
   "token": "mbc_…" }
 ```
 
-`token` is present **only** in this answer (and in a replay of the same request).
+`token` is present **only** in this answer (and in a replay of the same request while its idempotency key remains, retained for 30 days). Replay returns current consent state, not a frozen response. Key rotation requires revoke/regrant; see ADR-0017 for the distinction between old issued tokens and rederived replay tokens.
 
 | Case | Answer |
 |---|---|
@@ -114,7 +114,7 @@ Read-only. `Authorization: Bearer mbc_…`. Answers carry `Cache-Control: no-sto
 | `GET` | `/v1/open/statement?limit=&cursor=` | `STATEMENT` | `{"items": [{"id", "type", "direction", "amount": Money, "counterparty_name", "description", "occurred_at"}], "next_cursor", "simulated": true}` (limit up to 100) |
 | `GET` | `/v1/open/cards` | `CARDS_MASKED` | `{"cards": [{"id", "kind", "status", "last4", "expiry_month", "expiry_year"}], "simulated": true}` |
 
-Never in an answer: a full card number, CVV, CPF/CNPJ or any document, e-mail, phone, or another customer's data.
+No profile document/contact fields, PAN or CVV are selected. Statement `counterparty_name` and `description` pass through `scrub()`: it masks sequences of 11+ digits with usual punctuation, but preserves names, e-mails and shorter phone numbers. It is not a general PII anonymizer. Only synthetic data is supported. Blocked/closed/unavailable accounts return `403 ACCOUNT_NOT_ACTIVE` on grant/open reads; ownership is rechecked per open read.
 
 | Case | Answer |
 |---|---|

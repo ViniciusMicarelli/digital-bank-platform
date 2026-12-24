@@ -430,3 +430,56 @@ func TestAccessSummaryNotification(t *testing.T) {
 		t.Fatalf("second summary = %v", s)
 	}
 }
+
+func TestConsentAccessSummaryIsAtomic(t *testing.T) {
+	e := newConsentEnv(t)
+	ctx := context.Background()
+	c, token := e.grant(t, "ana", "key-summary-0001", req(30, domain.ScopeBalance))
+	const readers = 20
+	var wg sync.WaitGroup
+	for range readers {
+		wg.Go(func() {
+			if _, err := e.svc.Authorize(ctx, token, domain.ScopeBalance); err != nil {
+				t.Errorf("authorize: %v", err)
+			}
+		})
+	}
+	wg.Wait()
+	got, err := e.svc.Get(ctx, "ana", c.ID)
+	if err != nil || got.AccessCount != readers || got.LastAccessAt == nil || !got.LastAccessAt.Equal(e.svc.Now()) {
+		t.Fatalf("summary: %+v %v", got, err)
+	}
+	e.advance(time.Minute)
+	if _, err := e.svc.Authorize(ctx, token, domain.ScopeStatement); reason(err) != "INSUFFICIENT_SCOPE" {
+		t.Fatalf("scope: %v", err)
+	}
+	if _, err := e.svc.Revoke(ctx, "ana", c.ID, "key-summary-revoke"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.Authorize(ctx, token, domain.ScopeBalance); reason(err) != "CONSENT_REVOKED" {
+		t.Fatalf("revoke: %v", err)
+	}
+	list, err := e.svc.List(ctx, "ana", "")
+	if err != nil || len(list) != 1 || list[0].AccessCount != readers || list[0].LastAccessAt == nil || !list[0].LastAccessAt.Equal(*got.LastAccessAt) {
+		t.Fatalf("denied reads changed summary: %+v %v", list, err)
+	}
+	e.verify(t, c.ID)
+}
+
+func TestConsentKeyRotationDoesNotRevokePersistedTokens(t *testing.T) {
+	e := newConsentEnv(t)
+	ctx := context.Background()
+	c, token := e.grant(t, "ana", "key-rotate-0001", req(30, domain.ScopeBalance))
+	rotated := application.NewConsents(e.store, bytes.Repeat([]byte{8}, 32), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	rotated.SetClock(e.svc.Now)
+	again, changed, err := rotated.Create(ctx, "ana", "key-rotate-0001", req(30, domain.ScopeBalance))
+	if err != nil || again.ID != c.ID || changed == token {
+		t.Fatalf("rotation replay: %v", err)
+	}
+	if _, err := rotated.Authorize(ctx, changed, domain.ScopeBalance); reason(err) != "INVALID_CONSENT_TOKEN" {
+		t.Fatalf("rederived token: %v", err)
+	}
+	if _, err := rotated.Authorize(ctx, token, domain.ScopeBalance); err != nil {
+		t.Fatalf("issued token remains valid: %v", err)
+	}
+}

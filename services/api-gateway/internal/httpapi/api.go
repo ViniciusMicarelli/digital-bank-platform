@@ -116,7 +116,7 @@ func (a *API) Handler() http.Handler {
 		mux.HandleFunc("POST /v1/sandbox/kyc/review", a.authenticated(a.reviewKYC))
 	}
 	mux.HandleFunc("GET /v1/consent-apps", a.authenticated(a.consentApps))
-	mux.HandleFunc("POST /v1/consents", a.authenticated(a.createConsent))
+	mux.HandleFunc("POST /v1/consents", a.authenticated(a.steppedUp(a.createConsent)))
 	mux.HandleFunc("GET /v1/consents", a.authenticated(a.listConsents))
 	mux.HandleFunc("GET /v1/consents/{id}", a.authenticated(a.getConsent))
 	mux.HandleFunc("GET /v1/consents/{id}/events", a.authenticated(a.consentEvents))

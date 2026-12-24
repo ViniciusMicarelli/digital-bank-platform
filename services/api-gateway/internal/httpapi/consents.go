@@ -1,8 +1,6 @@
 package httpapi
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"io"
 	"net/http"
 	"regexp"
@@ -94,6 +92,10 @@ func (a *API) createConsent(w http.ResponseWriter, r *http.Request) {
 		writeGRPCError(w, r.Context(), err)
 		return
 	}
+	if acc.GetAccount().GetStatus() != accountv1.AccountStatus_ACCOUNT_STATUS_ACTIVE {
+		writeError(w, r.Context(), http.StatusForbidden, "ACCOUNT_NOT_ACTIVE", "account is not available for sharing")
+		return
+	}
 	resp, err := a.c.Users.CreateConsent(r.Context(), &userv1.CreateConsentRequest{
 		CustomerId: customerID(r.Context()), IdempotencyKey: key, AppId: req.AppID, AccountId: req.AccountID,
 		Scopes: req.Scopes, ExpiresInDays: req.ExpiresInDays,
@@ -167,7 +169,8 @@ func (a *API) revokeConsent(w http.ResponseWriter, r *http.Request) {
 // token (401), status (401), scope (403), and nothing is cached: the decision
 // is made by user-service on every call, so a revoke is effective at once.
 // Requests are limited per client address before the token is looked at, and
-// per token before the database is touched.
+// per validated consent after authorization; untrusted token strings never
+// allocate token buckets.
 func (a *API) openRead(scope string, next func(w http.ResponseWriter, r *http.Request, consent *userv1.AuthorizeConsentResponse)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
@@ -182,13 +185,21 @@ func (a *API) openRead(scope string, next func(w http.ResponseWriter, r *http.Re
 			writeError(w, r.Context(), http.StatusUnauthorized, "INVALID_CONSENT_TOKEN", "send the consent token as a bearer token")
 			return
 		}
-		sum := sha256.Sum256([]byte(token))
-		if !a.limiter.Allow(r.Context(), "consent:"+hex.EncodeToString(sum[:8])) {
+		res, err := a.c.Users.AuthorizeConsent(r.Context(), &userv1.AuthorizeConsentRequest{Token: token, Scope: scope})
+		if err != nil {
+			writeGRPCError(w, r.Context(), err)
+			return
+		}
+		if !a.limiter.Allow(r.Context(), "consent:"+res.GetConsentId()) {
 			w.Header().Set("Retry-After", "1")
 			writeError(w, r.Context(), http.StatusTooManyRequests, "RATE_LIMITED", "too many requests")
 			return
 		}
-		res, err := a.c.Users.AuthorizeConsent(r.Context(), &userv1.AuthorizeConsentRequest{Token: token, Scope: scope})
+		account, err := a.c.Accounts.GetAccount(r.Context(), &accountv1.GetAccountRequest{Id: res.GetAccountId()})
+		if status.Code(err) == codes.NotFound || (err == nil && (account.GetAccount().GetCustomerId() != res.GetCustomerId() || account.GetAccount().GetStatus() != accountv1.AccountStatus_ACCOUNT_STATUS_ACTIVE)) {
+			writeError(w, r.Context(), http.StatusForbidden, "ACCOUNT_NOT_ACTIVE", "account is not available for sharing")
+			return
+		}
 		if err != nil {
 			writeGRPCError(w, r.Context(), err)
 			return

@@ -22,7 +22,8 @@ func TestConsentGrantReadRevoke(t *testing.T) {
 	if status, body := ana.call("GET", "/v1/consent-apps", nil, nil); status != 200 || body["apps"] == nil {
 		t.Fatalf("apps: %d %v", status, body)
 	}
-	grant := idem()
+	grant := ana.stepUp()
+	grant["Idempotency-Key"] = uuid.NewString()
 	req := map[string]any{"app_id": "app-poupamais", "account_id": account, "scopes": []string{"BALANCE", "STATEMENT"}, "expires_in_days": 30}
 	status, c := ana.call("POST", "/v1/consents", req, grant)
 	token, _ := c["token"].(string)
@@ -37,7 +38,9 @@ func TestConsentGrantReadRevoke(t *testing.T) {
 		t.Fatalf("same key, other body: %d %v", status, body)
 	}
 	req["expires_in_days"] = 91
-	if status, body := ana.call("POST", "/v1/consents", req, idem()); status != 422 || errorCode(body) != "CONSENT_TERM_TOO_LONG" {
+	overTerm := ana.stepUp()
+	overTerm["Idempotency-Key"] = uuid.NewString()
+	if status, body := ana.call("POST", "/v1/consents", req, overTerm); status != 422 || errorCode(body) != "CONSENT_TERM_TOO_LONG" {
 		t.Fatalf("91 days: %d %v", status, body)
 	}
 

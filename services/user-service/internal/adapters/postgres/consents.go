@@ -37,8 +37,7 @@ type queryer interface {
 
 const consentSelect = `SELECT c.id::text, c.customer_id, c.app_id, a.name, a.description, a.scopes, c.account_id, c.scopes,
 	c.status, c.created_at, c.expires_at, c.revoked_at,
-	(SELECT max(e.at) FROM consent_events e WHERE e.consent_id = c.id AND e.action = 'ACCESS'),
-	(SELECT count(*) FROM consent_events e WHERE e.consent_id = c.id AND e.action = 'ACCESS')
+	c.last_access_at, c.access_count
 	FROM consents c JOIN consent_apps a ON a.id = c.app_id`
 
 func scanConsent(row pgx.Row) (domain.Consent, error) {
@@ -178,7 +177,7 @@ func (s *ConsentStore) Create(ctx context.Context, customer, key string, req dom
 }
 
 func (s *ConsentStore) List(ctx context.Context, customer, status string, now time.Time) ([]domain.Consent, error) {
-	where := ``
+	where := ` AND $2::timestamptz IS NOT NULL`
 	switch status {
 	case domain.ConsentActive:
 		where = ` AND c.status = 'ACTIVE' AND c.expires_at > $2`
@@ -355,6 +354,9 @@ func (s *ConsentStore) Authorize(ctx context.Context, token, scope string, now t
 			return nil
 		}
 		if err := appendEvent(ctx, tx, id, domain.ActionAccess, scope, now); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE consents SET last_access_at = GREATEST(last_access_at, $2), access_count = access_count + 1 WHERE id = $1`, id, now); err != nil {
 			return err
 		}
 		out = c

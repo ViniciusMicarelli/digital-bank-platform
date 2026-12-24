@@ -150,8 +150,9 @@ func (f *fakeConsentUsers) AuthorizeConsent(_ context.Context, in *userv1.Author
 
 type openAccounts struct {
 	accountv1.AccountServiceClient
-	owners map[string]string
-	asked  []string
+	owners   map[string]string
+	statuses map[string]accountv1.AccountStatus
+	asked    []string
 }
 
 func (f *openAccounts) GetAccount(_ context.Context, in *accountv1.GetAccountRequest, _ ...grpc.CallOption) (*accountv1.GetAccountResponse, error) {
@@ -159,7 +160,11 @@ func (f *openAccounts) GetAccount(_ context.Context, in *accountv1.GetAccountReq
 	if !ok {
 		return nil, grpcserver.Error(codes.NotFound, "NOT_FOUND", "account")
 	}
-	return &accountv1.GetAccountResponse{Account: &accountv1.Account{Id: in.GetId(), CustomerId: owner, HolderName: "Ana Souza"}}, nil
+	state := accountv1.AccountStatus_ACCOUNT_STATUS_ACTIVE
+	if v, ok := f.statuses[in.GetId()]; ok {
+		state = v
+	}
+	return &accountv1.GetAccountResponse{Account: &accountv1.Account{Id: in.GetId(), CustomerId: owner, Status: state, HolderName: "Ana Souza"}}, nil
 }
 
 func (f *openAccounts) GetBalance(_ context.Context, in *accountv1.GetBalanceRequest, _ ...grpc.CallOption) (*accountv1.GetBalanceResponse, error) {
@@ -197,7 +202,7 @@ func TestConsentsGateway(t *testing.T) {
 	users, accA, accB := newFakeConsentUsers(), uuid.NewString(), uuid.NewString()
 	accounts := &openAccounts{owners: map[string]string{accA: "ana", accB: "bia"}}
 	stmt := &openStatement{}
-	srv, sign := serverWith(t, Clients{Accounts: accounts, Users: users, Statement: stmt, Cards: openCards{}}, Options{Limiter: ratelimit.NewMemory(1000, 1000)})
+	srv, sign, stepUp := serverWith(t, Clients{Accounts: accounts, Users: users, Statement: stmt, Cards: openCards{}}, Options{Limiter: ratelimit.NewMemory(1000, 1000)})
 
 	do := func(method, path, bearer, body string, headers map[string]string) (*http.Response, map[string]any) {
 		req, _ := http.NewRequest(method, srv.URL+path, strings.NewReader(body))
@@ -223,11 +228,17 @@ func TestConsentsGateway(t *testing.T) {
 	}
 	grant := func(who, acc, key string, days int, scopes string) (*http.Response, map[string]any) {
 		return do("POST", "/v1/consents", sign(who), `{"app_id":"app-poupamais","account_id":"`+acc+`","scopes":[`+scopes+`],"expires_in_days":`+itoa(days)+`}`,
-			map[string]string{"Idempotency-Key": key})
+			map[string]string{"Idempotency-Key": key, "X-Step-Up-Token": stepUp(who)})
 	}
 
+	// Grant requires fresh confirmation for the same customer; revoke does not.
+	for _, step := range []string{"", sign("ana"), stepUp("bia")} {
+		if resp, body := do("POST", "/v1/consents", sign("ana"), `{}`, map[string]string{"X-Step-Up-Token": step}); resp.StatusCode != 403 || errCode(body) != "STEP_UP_REQUIRED" {
+			t.Fatalf("step-up: %d %v", resp.StatusCode, body)
+		}
+	}
 	// Grant: key required, account must be the caller's, term at most 90 days.
-	if resp, body := do("POST", "/v1/consents", sign("ana"), `{}`, nil); resp.StatusCode != 400 || errCode(body) != "IDEMPOTENCY_KEY_REQUIRED" {
+	if resp, body := do("POST", "/v1/consents", sign("ana"), `{}`, map[string]string{"X-Step-Up-Token": stepUp("ana")}); resp.StatusCode != 400 || errCode(body) != "IDEMPOTENCY_KEY_REQUIRED" {
 		t.Fatalf("no key: %d %v", resp.StatusCode, body)
 	}
 	if resp, body := grant("ana", accB, "key-ana-0001", 30, `"BALANCE"`); resp.StatusCode != 404 {
@@ -252,6 +263,21 @@ func TestConsentsGateway(t *testing.T) {
 	if resp, other := grant("bia", accB, "key-ana-0003", 30, `"BALANCE"`); resp.StatusCode != 201 || other["id"] == id {
 		t.Fatalf("bia with ana's key: %d %v", resp.StatusCode, other)
 	}
+
+	for _, state := range []accountv1.AccountStatus{accountv1.AccountStatus_ACCOUNT_STATUS_BLOCKED, accountv1.AccountStatus_ACCOUNT_STATUS_CLOSED} {
+		accounts.statuses = map[string]accountv1.AccountStatus{accA: state}
+		for _, path := range []string{"balance", "statement", "cards"} {
+			// Cards remains scope-denied on this consent; it cannot disclose data either.
+			resp, _ := do("GET", "/v1/open/"+path, token, "", nil)
+			if resp.StatusCode != 403 {
+				t.Fatalf("inactive %s: %d", path, resp.StatusCode)
+			}
+		}
+		if resp, body := grant("ana", accA, "blocked-key-0001", 30, `"BALANCE"`); resp.StatusCode != 403 || errCode(body) != "ACCOUNT_NOT_ACTIVE" {
+			t.Fatalf("inactive grant: %d %v", resp.StatusCode, body)
+		}
+	}
+	accounts.statuses = nil
 
 	// The token never comes back on reads of the consent.
 	for _, p := range []string{"/v1/consents", "/v1/consents/" + id} {
@@ -322,10 +348,11 @@ func TestOpenReadsAreRateLimited(t *testing.T) {
 	users := newFakeConsentUsers()
 	acc := uuid.NewString()
 	accounts := &openAccounts{owners: map[string]string{acc: "ana"}}
-	srv, sign := serverWith(t, Clients{Accounts: accounts, Users: users, Statement: &openStatement{}, Cards: openCards{}}, Options{Limiter: ratelimit.NewMemory(1, 3)})
+	srv, sign, stepUp := serverWith(t, Clients{Accounts: accounts, Users: users, Statement: &openStatement{}, Cards: openCards{}}, Options{Limiter: ratelimit.NewMemory(1, 3)})
 	req, _ := http.NewRequest("POST", srv.URL+"/v1/consents", strings.NewReader(`{"app_id":"app-poupamais","account_id":"`+acc+`","scopes":["BALANCE"],"expires_in_days":5}`))
 	req.Header.Set("Authorization", "Bearer "+sign("ana"))
 	req.Header.Set("Idempotency-Key", "key-rate-0001")
+	req.Header.Set("X-Step-Up-Token", stepUp("ana"))
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -355,22 +382,57 @@ func TestOpenReadsAreRateLimited(t *testing.T) {
 }
 
 // serverWith runs the API with the given clients and returns a customer-token signer.
-func serverWith(t *testing.T, c Clients, opts Options) (*httptest.Server, func(string) string) {
+func serverWith(t *testing.T, c Clients, opts Options) (*httptest.Server, func(string) string, func(string) string) {
 	t.Helper()
 	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
 	jwk := auth.JWK{Kid: "test", Kty: "OKP", Crv: "Ed25519", X: base64.RawURLEncoding.EncodeToString(pub)}
 	verifier := auth.NewVerifier(func(context.Context) ([]auth.JWK, error) { return []auth.JWK{jwk}, nil })
-	sign := func(sub string) string {
-		tok := jwt.NewWithClaims(jwt.SigningMethodEdDSA, jwt.RegisteredClaims{
-			Subject: sub, Issuer: auth.Issuer, Audience: jwt.ClaimStrings{auth.Audience},
-			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Minute)),
-		})
-		tok.Header["kid"] = "test"
-		s, _ := tok.SignedString(priv)
-		return s
+	signFor := func(audience string) func(string) string {
+		return func(sub string) string {
+			tok := jwt.NewWithClaims(jwt.SigningMethodEdDSA, jwt.RegisteredClaims{
+				Subject: sub, Issuer: auth.Issuer, Audience: jwt.ClaimStrings{audience},
+				ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Minute)),
+			})
+			tok.Header["kid"] = "test"
+			s, _ := tok.SignedString(priv)
+			return s
+		}
 	}
 	api := New(c, verifier, slog.New(slog.NewTextHandler(io.Discard, nil)), opts)
 	srv := httptest.NewServer(api.Handler())
 	t.Cleanup(srv.Close)
-	return srv, sign
+	return srv, signFor(auth.Audience), signFor(auth.StepUpAudience)
+}
+
+// Unknown tokens share only the IP limiter; they never create consent buckets.
+type recordingConsentLimiter struct{ keys []string }
+
+func (l *recordingConsentLimiter) Allow(_ context.Context, key string) bool {
+	l.keys = append(l.keys, key)
+	return true
+}
+func TestUnknownConsentTokensDoNotAllocateBuckets(t *testing.T) {
+	users := newFakeConsentUsers()
+	lim := &recordingConsentLimiter{}
+	api := New(Clients{Users: users}, nil, slog.New(slog.NewTextHandler(io.Discard, nil)), Options{Limiter: lim})
+	h := api.openRead("BALANCE", func(http.ResponseWriter, *http.Request, *userv1.AuthorizeConsentResponse) {
+		t.Fatal("unknown token allowed")
+	})
+	for range 100 {
+		r := httptest.NewRequest("GET", "/v1/open/balance", nil)
+		r.Header.Set("Authorization", "Bearer mbc_"+uuid.NewString())
+		w := httptest.NewRecorder()
+		h(w, r)
+		if w.Code != 401 {
+			t.Fatalf("unknown token: %d", w.Code)
+		}
+	}
+	if len(lim.keys) != 100 {
+		t.Fatalf("buckets touched: %d", len(lim.keys))
+	}
+	for _, key := range lim.keys {
+		if !strings.HasPrefix(key, "openip:") {
+			t.Fatalf("untrusted bucket: %s", key)
+		}
+	}
 }
