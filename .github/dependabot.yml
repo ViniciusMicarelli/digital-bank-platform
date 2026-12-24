@@ -90,6 +90,10 @@ updates:
       - dependency-name: react-native-screens
         update-types: ["version-update:semver-minor", "version-update:semver-major"]
       - dependency-name: react-native-svg
+      # Until an Expo SDK supports it: 0.22 fails expo-doctor and breaks the reanimated web build
+      # (the SDK expects ^0.21.4). 0.x minors are 'minor' updates; 0.21 patches stay open.
+      - dependency-name: react-native-web
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
   - package-ecosystem: npm
     directory: /packages/ts-core
     schedule:
