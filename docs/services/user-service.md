@@ -16,6 +16,7 @@ Onboarding: the customer's profile and **KYC** (know your customer). An account 
 | Bureau down: the verification stays `PENDING` and a worker asks again | ✅ |
 | Manual review queue (`ListKycReviews`, oldest first) decided by an analyst in the back office (`ReviewKyc` records `reviewed_by`); the sandbox still lets the customer play the analyst | ✅ |
 | account-service asks `GetIdentity` before opening an account (`KYC_REQUIRED`, `DOCUMENT_MISMATCH`) | ✅ |
+| Simulated data-sharing consents (not Open Finance Brasil): fictitious apps, scoped (`BALANCE`, `STATEMENT`, `CARDS_MASKED`), up to 90 days, token shown once and stored as a hash, revoke effective at once, per-consent hash-chained audit of every read, lazy and periodic expiry, hourly access summary | ✅ |
 | Document photos and liveness (selfie), address proof, periodic re-verification | planned |
 
 ## KYC States
@@ -50,13 +51,17 @@ Defined in [`contracts/proto/bank/user/v1/user.proto`](../../contracts/proto/ban
 | `GetProfile` / `UpsertProfile` | Profile (CPF masked in answers) |
 | `SubmitKyc` / `ReviewKyc` | Verification |
 | `GetIdentity` | Verified identity with the full CPF (account-service) |
+| `ListConsentApps` / `CreateConsent` / `ListConsents` / `GetConsent` / `ListConsentEvents` / `RevokeConsent` | Consents of the customer (idempotent create, per-customer limit of 20 active) |
+| `AuthorizeConsent` | Decides one read by the app: row lock, lazy expiry, and the access event in the same transaction, so it is serialized with a revoke |
 
 ## Events
 
 | Publishes (`bank.user.events`) | Consumes |
 |---|---|
-| `user.kyc.approved`, `user.kyc.rejected`, `user.kyc.review` (notified to the customer) | — |
+| `user.kyc.approved`, `user.kyc.rejected`, `user.kyc.review`, `user.consent.granted`, `.revoked`, `.expired`, `.access_summary` (all notified to the customer) | — |
 
 ## Data
 
-`profiles`, `data_keys`, `outbox`.
+`profiles`, `data_keys`, `outbox`, `consent_apps`, `consents`, `consent_events`, `consent_requests`.
+
+Switches: `CONSENT_EXPIRY_INTERVAL` (default `1m`, how often due consents are expired) and `CONSENT_SUMMARY_INTERVAL` (default `1h`, the access summary). `consent_requests` (idempotency keys) is pruned after 30 days. Decision: granting has **no step-up** in this version (the simulation moves no money and exposes only masked reads); adding it is optional hardening.

@@ -130,7 +130,7 @@ Each answered read is recorded (`ACCESS`, with the scope) in the consent's audit
 
 ## Notifications
 
-At most **once per hour per consent**, if the app read anything in that hour, the customer gets one aggregated notification, for example *"PoupaMais leu seu saldo e extrato (5 consultas na última hora)"*. Nothing is sent when nothing was read. The customer is also notified when a consent expires.
+At most **once per hour per consent** (interval `CONSENT_SUMMARY_INTERVAL`), if the app read anything since the last summary, the customer gets one aggregated notification, for example *"PoupaMais leu seu saldo e extrato (5 consultas)"*. Nothing is sent when nothing was read. The customer is also notified when a consent expires.
 
 ## Audit
 

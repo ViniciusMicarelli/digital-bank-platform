@@ -64,3 +64,5 @@ Defined in [`contracts/proto/bank/notification/v1/notification.proto`](../../con
 ## Data
 
 `notifications`, `deliveries`, `preferences`, `account_owners`, `inbox`.
+
+Consent events (`user.consent.granted|revoked|expired|access_summary`) become profile notifications to the customer ("PoupaMais leu seu saldo e seu extrato (7 consultas)"). The summary with zero reads is dropped.

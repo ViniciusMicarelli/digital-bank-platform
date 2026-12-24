@@ -27,3 +27,7 @@ The only public entry point. It exposes a REST/JSON API and translates it to the
 ## Endpoints
 
 See the [REST API reference](../api/README.md).
+
+## Consent endpoints (simulated data sharing)
+
+`/v1/consent-apps` and `/v1/consents…` take the customer JWT and check that the account is the caller's (404 otherwise). `/v1/open/*` takes only the app's `mbc_…` token: a customer JWT is refused. Every open read is limited per IP and per token, answers `Cache-Control: no-store` and `X-Simulated: true`, and asks user-service to decide (no cache), so a revoke applies to the next read. Responses are whitelisted: no full card number, no document, no transaction or end-to-end ids; digit runs of 11 or more in descriptions are masked. See [consents](../api/consents.md).
