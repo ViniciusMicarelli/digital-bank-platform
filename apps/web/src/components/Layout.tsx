@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeftRight, Bell, CreditCard, FileText, Home, LogOut, Menu, PieChart, PiggyBank, ReceiptText, Settings, Wallet, type LucideIcon } from 'lucide-react'
+import { ArrowLeftRight, Bell, CreditCard, FileText, Home, LogOut, Menu, PieChart, PiggyBank, ReceiptText, Settings, Share2, Wallet, type LucideIcon } from 'lucide-react'
 import { Suspense, useRef } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import { useLiveConnected } from '../app/contexts'
@@ -22,6 +22,7 @@ const nav: Item[] = [
   { to: '/credito', label: 'Crédito', icon: Wallet, mobile: false },
   { to: '/boletos', label: 'Boletos', icon: FileText, mobile: false },
   { to: '/notificacoes', label: 'Notificações', icon: Bell, mobile: false },
+  { to: '/consentimentos', label: 'Consentimentos', icon: Share2, mobile: false },
   { to: '/ajustes', label: 'Ajustes', icon: Settings, mobile: false },
   { to: '/mais', label: 'Mais', icon: Menu, mobile: true, desktop: false },
 ]
