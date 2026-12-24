@@ -28,4 +28,4 @@ Every operation that moves money or creates something is **idempotent on a calle
 
 - ✅ Any step of any saga can be replayed; recovery workers only move forward.
 - ✅ Clients get a clear contract: retry with the same key until you get a final answer.
-- ⚠️ Keys are stored forever in this version; production needs a retention policy (e.g. 30 days) per table.
+- ⚠️ Keys need a retention policy per table. Done for `savings-service` `schedule_requests` (30 days by default, `SCHEDULE_REQUESTS_RETENTION`, see docs/database); the other tables still keep their keys.
