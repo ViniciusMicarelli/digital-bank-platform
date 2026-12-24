@@ -26,4 +26,21 @@ describe('money', () => {
     expect(compareBRL('10.00', '9.99')).toBe(1)
     expect(compareBRL('0.10', '0.10')).toBe(0)
   })
+  it('formats edge values', () => {
+    expect(formatBRL(undefined)).toBe('—')
+    expect(formatBRL('0')).toBe('R$ 0,00')
+    expect(formatBRL('999.9')).toBe('R$ 999,90')
+    expect(formatBRL('1000')).toBe('R$ 1.000,00')
+    expect(formatBRL('12.345')).toBe('R$ 12,34')
+  })
+  it('adds negatives and keeps cents exact', () => {
+    expect(addBRL('-1.50', '0.50')).toBe('-1.00')
+    expect(addBRL()).toBe('0.00')
+    expect(addBRL('0.01', '0.01', '0.01')).toBe('0.03')
+  })
+  it('rejects malformed input when parsing', () => {
+    expect(parseBRL('')).toBeNull()
+    expect(parseBRL('1,2,3')).toBeNull()
+    expect(parseBRL('-5')).toBeNull()
+  })
 })

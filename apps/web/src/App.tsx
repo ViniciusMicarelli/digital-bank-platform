@@ -1,8 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { BrowserRouter, HashRouter, Navigate, Outlet, Route, Routes } from 'react-router'
-import { LiveNotifications } from './app/live'
+import { SignedIn, SignedOut } from './app/guards'
 import { useAccounts, useMe, useProfile } from './app/queries'
-import { useSignedIn } from './app/contexts'
 import { Layout, MorePage } from './components/Layout'
 import { Loading } from './components/ui'
 import { LoginPage, RegisterPage } from './pages/Auth'
@@ -23,15 +22,6 @@ const VerifyReceiptPage = page(() => import('./pages/VerifyReceipt'), 'VerifyRec
 const NotificationsPage = page(() => import('./pages/Notifications'), 'NotificationsPage')
 const SettingsPage = page(() => import('./pages/Settings'), 'SettingsPage')
 const BackofficePage = page(() => import('./pages/Backoffice'), 'BackofficePage')
-
-function SignedOut() {
-  return useSignedIn() ? <Navigate to="/" replace /> : <Outlet />
-}
-
-function SignedIn() {
-  if (!useSignedIn()) return <Navigate to="/entrar" replace />
-  return <LiveNotifications><Outlet /></LiveNotifications>
-}
 
 /** The app needs a verified identity and an account; otherwise onboarding. */
 function useReady() {

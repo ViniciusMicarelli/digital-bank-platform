@@ -1,11 +1,12 @@
 import { ArrowRight, Bell, ShieldCheck, Zap } from 'lucide-react'
 import { lazy, Suspense, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { BankCard } from '../components/BankCard'
 import { Brand } from '../components/Brand'
 import { ThemeSwitch } from '../components/ThemeSwitch'
 import { Alert, Button, Field } from '../components/ui'
 import { ApiError, login, register } from '../lib/api'
+import { pathAfterLogin } from '../lib/returnTo'
 import { errorMessage } from '@bank/core'
 import { gsap, reducedMotion, useGSAP, reveal } from '../lib/motion'
 
@@ -70,6 +71,7 @@ function AuthShell({ title, subtitle, children }: { title: string; subtitle: str
 
 export function LoginPage() {
   const nav = useNavigate()
+  const { search } = useLocation()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [totp, setTotp] = useState('')
@@ -83,7 +85,7 @@ export function LoginPage() {
     setError('')
     try {
       await login(email, password, totp)
-      nav('/')
+      nav(pathAfterLogin(search), { replace: true })
     } catch (err) {
       if (err instanceof ApiError && err.code === 'MFA_REQUIRED') setNeedsTotp(true)
       setError(errorMessage(err))
