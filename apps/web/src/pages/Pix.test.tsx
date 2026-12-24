@@ -72,6 +72,28 @@ describe('PixPage tabs (?aba=)', () => {
     expect(panel).toHaveAccessibleName(selected.textContent!)
   })
 
+  it('regression of panelId: the tabs point at the "pix-tabpanel" id, each tab has its own id and the panel is labelled by the selected one', async () => {
+    renderAt('/pix?aba=chaves')
+    const tabs = await screen.findAllByRole('tab')
+    const panel = screen.getByRole('tabpanel')
+    expect(panel.id).toBe('pix-tabpanel')
+    for (const tab of tabs) expect(tab).toHaveAttribute('aria-controls', 'pix-tabpanel')
+    expect(tabs.map((t) => t.id)).toEqual(['enviar', 'cobrar', 'pagar', 'chaves', 'historico', 'contestacoes'].map((id) => `pix-tabpanel-tab-${id}`))
+    expect(panel).toHaveAttribute('aria-labelledby', 'pix-tabpanel-tab-chaves')
+  })
+
+  it('changing tab keeps the wiring, moves aria-labelledby and keeps the other URL parameters (mergeParams)', async () => {
+    renderAt('/pix?aba=enviar&ref=campanha')
+    fireEvent.click(await screen.findByRole('tab', { name: 'Histórico' }))
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Histórico', selected: true })).toBeInTheDocument())
+    expect(screen.getByTestId('where').textContent).toContain('aba=historico')
+    expect(screen.getByTestId('where').textContent).toContain('ref=campanha')
+    const panel = screen.getByRole('tabpanel')
+    expect(document.querySelectorAll('[role="tabpanel"]')).toHaveLength(1)
+    expect(panel).toHaveAttribute('aria-labelledby', 'pix-tabpanel-tab-historico')
+    for (const tab of screen.getAllByRole('tab')) expect(tab).toHaveAttribute('aria-controls', panel.id)
+  })
+
   it('clicking and the arrow keys change the tab and keep one tabIndex 0 (keyboard of #37)', async () => {
     renderAt('/pix?aba=invalida')
     const first = await screen.findByRole('tab', { name: 'Enviar' })

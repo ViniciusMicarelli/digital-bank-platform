@@ -97,4 +97,93 @@ describe('client', () => {
     expect(seen).toEqual(['POST /v1/a', 'GET /v1/b'])
     expect(global).not.toHaveBeenCalled()
   })
+
+  describe('401 clears the session', () => {
+    const unauthorized = () => json(401, { error: { code: 'UNAUTHENTICATED' } })
+
+    it('when the retry after a refresh is still 401', async () => {
+      const saved: (string | null)[] = []
+      const states: boolean[] = []
+      const c = createClient({ baseURL: '', save: (t) => { saved.push(t) } })
+      c.onSessionChange((s) => states.push(s))
+      c.restore('r1')
+      vi.stubGlobal('fetch', vi.fn(async (u: string) => (u.endsWith('/v1/auth/refresh') ? json(200, { access_token: 'a2', refresh_token: 'r2' }) : unauthorized())))
+      await expect(c.api('GET', '/v1/accounts')).rejects.toMatchObject({ status: 401 })
+      expect(c.hasSession()).toBe(false)
+      expect(saved.at(-1)).toBeNull()
+      expect(states.at(-1)).toBe(false)
+    })
+
+    it('when the refresh token itself is rejected', async () => {
+      const saved: (string | null)[] = []
+      const c = createClient({ baseURL: '', save: (t) => { saved.push(t) } })
+      c.restore('r1')
+      vi.stubGlobal('fetch', vi.fn(async (u: string) => (u.endsWith('/v1/auth/refresh') ? json(401, {}) : unauthorized())))
+      await expect(c.api('GET', '/v1/accounts')).rejects.toBeInstanceOf(ApiError)
+      expect(c.hasSession()).toBe(false)
+      expect(saved).toEqual([null])
+    })
+
+    it('also for text responses such as a CSV export', async () => {
+      const c = createClient({ baseURL: '', save: () => {} })
+      c.restore('r1')
+      vi.stubGlobal('fetch', vi.fn(async (u: string) => (u.endsWith('/v1/auth/refresh') ? json(200, { access_token: 'a2', refresh_token: 'r2' }) : unauthorized())))
+      await expect(c.text('/v1/export.csv')).rejects.toMatchObject({ status: 401 })
+      expect(c.hasSession()).toBe(false)
+    })
+
+    it('not for a wrong password on an auth route (the login screen keeps its session state)', async () => {
+      const saved: (string | null)[] = []
+      const c = createClient({ baseURL: '', save: (t) => { saved.push(t) } })
+      c.restore('r1')
+      vi.stubGlobal('fetch', vi.fn(async (u: string) => (u.endsWith('/v1/auth/refresh') ? json(200, { access_token: 'a2', refresh_token: 'r2' }) : unauthorized())))
+      await expect(c.stepUp('wrong')).rejects.toMatchObject({ status: 401 })
+      expect(saved).toEqual(['r2'])
+      expect(c.hasSession()).toBe(true)
+    })
+
+    it('not when the gateway is down during the refresh (a 5xx is not a rejection)', async () => {
+      const c = createClient({ baseURL: '', save: () => {} })
+      c.restore('r1')
+      vi.stubGlobal('fetch', vi.fn(async (u: string) => (u.endsWith('/v1/auth/refresh') ? json(503, {}) : unauthorized())))
+      await expect(c.api('GET', '/v1/accounts')).rejects.toMatchObject({ status: 401 })
+      expect(c.hasSession()).toBe(true)
+    })
+
+    it('a signed-out client that gets a 401 has nothing to clear and saves nothing', async () => {
+      const saved: (string | null)[] = []
+      const c = createClient({ baseURL: '', save: (t) => { saved.push(t) } })
+      vi.stubGlobal('fetch', vi.fn(async () => unauthorized()))
+      await expect(c.api('GET', '/v1/accounts')).rejects.toMatchObject({ status: 401 })
+      expect(saved).toEqual([])
+    })
+  })
+
+  it('a retry after a refresh sends the same Idempotency-Key and the new token', async () => {
+    const c = createClient({ baseURL: '', save: () => {} })
+    c.restore('r1')
+    const seen: { key?: string; auth?: string }[] = []
+    vi.stubGlobal('fetch', vi.fn(async (u: string, init: RequestInit) => {
+      if (u.endsWith('/v1/auth/refresh')) return json(200, { access_token: 'a2', refresh_token: 'r2' })
+      const h = init.headers as Record<string, string>
+      seen.push({ key: h['Idempotency-Key'], auth: h.Authorization })
+      return seen.length === 1 ? json(401, {}) : json(200, { ok: true })
+    }))
+    await c.api('POST', '/v1/pix', { idempotent: 'k-1' })
+    expect(seen.map((s) => s.key)).toEqual(['k-1', 'k-1'])
+    expect(seen[1].auth).toBe('Bearer a2')
+  })
+
+  it('a request without a fixed key gets a fresh one (idempotent: true)', async () => {
+    const c = createClient({ baseURL: '', save: () => {}, fetch: async (_u, init) => json(200, { key: (init?.headers as Record<string, string>)['Idempotency-Key'] }) })
+    const a = await c.api<{ key: string }>('POST', '/x', { idempotent: true })
+    const b = await c.api<{ key: string }>('POST', '/x', { idempotent: true })
+    expect(a.key).toMatch(/^[0-9a-f-]{36}$/)
+    expect(a.key).not.toBe(b.key)
+  })
+
+  it('no Idempotency-Key header unless asked', async () => {
+    const c = createClient({ baseURL: '', save: () => {}, fetch: async (_u, init) => json(200, { has: 'Idempotency-Key' in (init?.headers as object) }) })
+    expect(await c.api('GET', '/x')).toEqual({ has: false })
+  })
 })

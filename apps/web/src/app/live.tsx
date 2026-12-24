@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { ArrowLeftRight, Bell, CreditCard, FileText, ShieldCheck, Wallet, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { gsap, reducedMotion, useGSAP } from '../lib/motion'
-import { ensureAccess, net } from '../lib/api'
+import { ensureAccess, net, onStreamUnauthorized } from '../lib/api'
 import { openStream, type Notification } from '@bank/core'
 import { LiveContext } from './contexts'
 
@@ -42,6 +42,7 @@ export function LiveNotifications({ children }: { children: ReactNode }) {
     return openStream({
       url: '/v1/notifications/stream',
       token: ensureAccess,
+      onUnauthorized: onStreamUnauthorized,
       transport: net.stream,
       onStatus: setConnected,
       onEvent: (ev) => {

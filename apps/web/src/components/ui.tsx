@@ -1,7 +1,7 @@
 import { AlertCircle, CheckCircle2, FlaskConical, Info, TriangleAlert, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useId, useLayoutEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type KeyboardEventHandler, type ReactNode, type Ref, type SelectHTMLAttributes, type SyntheticEvent } from 'react'
-import { formatBRL, type Money } from '@bank/core'
-import { cx } from '../lib/format'
+import type { Money } from '@bank/core'
+import { amountText, cx } from '../lib/format'
 import { gsap, reducedMotion } from '../lib/motion'
 import { nextTabIndex, tabButtonId } from '../lib/tabs'
 
@@ -144,8 +144,7 @@ export function Alert({ tone = 'red', children }: { tone?: 'red' | 'green' | 'am
 export function Amount({ value, direction, className }: { value?: Money | string; direction?: 'DEBIT' | 'CREDIT'; className?: string }) {
   return (
     <span className={cx('tabular font-semibold whitespace-nowrap', direction === 'CREDIT' ? 'text-positive' : 'text-fg', className)}>
-      {direction === 'DEBIT' ? '− ' : direction === 'CREDIT' ? '+ ' : ''}
-      {formatBRL(value)}
+      {amountText(value, direction)}
     </span>
   )
 }
@@ -244,7 +243,7 @@ export function Tabs<T extends string>({ value, onChange, tabs, inline, panelId 
         <button key={id} role="tab" id={panelId ? tabButtonId(panelId, id) : undefined} aria-controls={panelId} aria-selected={current === id}
           tabIndex={current === id ? 0 : -1} onClick={() => onChange(id)}
           className={cx('relative z-10 flex-1 rounded-full px-4 py-2 text-[13px] font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
-            current === id ? 'text-fg' : 'text-muted hover:text-fg-2')}>
+            current === id ? 'text-fg' : 'text-fg-2 hover:text-fg')}>
           {label}
         </button>
       ))}

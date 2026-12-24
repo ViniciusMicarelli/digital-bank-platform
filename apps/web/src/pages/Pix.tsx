@@ -13,7 +13,7 @@ import { dateTimeBR } from '../lib/format'
 import { api, newIdempotencyKey } from '../lib/api'
 import { createSubmissionKey } from '../lib/idempotency'
 import { withMinDuration } from '../lib/actionTiming'
-import { contestationReasons, contestationStep, contestationTextMax, contestationTone, contestationStatusLabels, errorMessage, formatBRL, type Money, type Party, type PixContact, type PixContestation, type PixKey, type PixTransfer } from '@bank/core'
+import { contestationReasons, contestationStep, contestationTextMax, contestationTone, contestationStatusLabels, errorMessage, formatBRL, mergeParams, type Money, type Party, type PixContact, type PixContestation, type PixKey, type PixTransfer } from '@bank/core'
 
 type Tab = 'enviar' | 'cobrar' | 'pagar' | 'chaves' | 'historico' | 'contestacoes'
 const pixTabs: [Tab, string][] = [['enviar', 'Enviar'], ['cobrar', 'Cobrar'], ['pagar', 'Pagar QR Code'], ['chaves', 'Minhas chaves'], ['historico', 'Histórico'], ['contestacoes', 'Contestações']]
@@ -57,7 +57,7 @@ function ContestPix({ accountId, transfer, onClose }: { accountId: string; trans
       submissionKey.reset()
       qc.invalidateQueries({ queryKey: ['pix'] })
       onClose()
-      setParams({ aba: 'contestacoes' })
+      setParams((p) => mergeParams(p, { aba: 'contestacoes' }))
     },
     onError: (e) => setError(errorMessage(e)),
   })
@@ -551,13 +551,13 @@ export function PixPage() {
   const tab = resolveTab(params.get('aba'), pixTabs.map(([id]) => id))
   const keys = usePixKeys(account?.id)
   // A missing or invalid ?aba= is rewritten to the first tab.
-  useEffect(() => { if (params.get('aba') !== tab) setParams({ aba: tab }, { replace: true }) }, [params, setParams, tab])
+  useEffect(() => { if (params.get('aba') !== tab) setParams((p) => mergeParams(p, { aba: tab }), { replace: true }) }, [params, setParams, tab])
   if (!account || keys.isLoading) return <Loading />
   const k = keys.data ?? []
   return (
     <div className="space-y-6">
       <PageTitle subtitle="Transferências instantâneas, 24 horas por dia.">Pix</PageTitle>
-      <Tabs<Tab> value={tab} onChange={(t) => setParams({ aba: t })} panelId={pixPanelId} tabs={pixTabs} />
+      <Tabs<Tab> value={tab} onChange={(t) => setParams((p) => mergeParams(p, { aba: t }))} panelId={pixPanelId} tabs={pixTabs} />
       <div role="tabpanel" id={pixPanelId} aria-labelledby={tabButtonId(pixPanelId, tab)} className="space-y-6">
         {tab === 'enviar' && <SendPix accountId={account.id} />}
         {tab === 'cobrar' && <ChargePix accountId={account.id} keys={k} />}

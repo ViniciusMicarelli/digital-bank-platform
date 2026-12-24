@@ -47,3 +47,6 @@ yarn-error.*
 # Playwright
 test-results/
 playwright-report/
+
+# Tests
+coverage/

@@ -39,5 +39,6 @@ export const register = client.register
 export const logout = client.logout
 export const stepUp = client.stepUp
 export const ensureAccess = client.ensureAccess
+export const onStreamUnauthorized = (repeated: boolean) => (repeated ? client.endSession() : client.rejectAccess())
 export const hasSession = client.hasSession
 export const onSessionChange = client.onSessionChange

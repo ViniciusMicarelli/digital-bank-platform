@@ -22,6 +22,7 @@ export function Live({ children }: { children: ReactNode }) {
     const stop = openStream({
       url: client.url('/v1/notifications/stream'),
       token: client.ensureAccess,
+      onUnauthorized: (repeated) => (repeated ? client.endSession() : client.rejectAccess()),
       transport: streamTransport,
       onEvent: (ev) => {
         if (ev.event !== 'notification') return
