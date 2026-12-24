@@ -12,6 +12,7 @@ import { Amount, Button, Empty, IconTile, Loading, Panel, Skeleton, Tabs } from 
 import { api, apiText } from '../lib/api'
 import { cx, dateTimeBR, typeLabels } from '../lib/format'
 import { useCountUp } from '../lib/motion'
+import { tabButtonId } from '../lib/tabs'
 
 const typeIcons: Record<string, LucideIcon> = {
   PIX: ArrowLeftRight, PIX_OUT: ArrowUpRight, PIX_IN: ArrowDownLeft, PIX_REFUND: Undo2, INTERNAL_TRANSFER: ArrowLeftRight,
@@ -39,6 +40,7 @@ export function FeedRow({ item }: { item: FeedItem }) {
   )
 }
 
+const statementPanelId = 'statement-tabpanel'
 const cents = (amount?: string) => (amount ? Number(amount) : 0)
 
 function Initials({ name }: { name?: string }) {
@@ -340,7 +342,7 @@ export function StatementPage() {
         </div>
       </div>
       <div data-reveal className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
-        <Tabs inline value={direction} onChange={setDirection} tabs={[['ALL', 'Tudo'], ['CREDIT', 'Entradas'], ['DEBIT', 'Saídas']]} />
+        <Tabs inline value={direction} onChange={setDirection} panelId={statementPanelId} tabs={[['ALL', 'Tudo'], ['CREDIT', 'Entradas'], ['DEBIT', 'Saídas']]} />
         <label className="relative flex-1">
           <span className="sr-only">Buscar no extrato</span>
           <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted" aria-hidden />
@@ -349,6 +351,7 @@ export function StatementPage() {
             className="w-full rounded-full bg-surface-2 py-2.5 pr-4 pl-10 text-sm text-fg placeholder:text-subtle focus:ring-2 focus:ring-brand focus:outline-none" />
         </label>
       </div>
+      <div role="tabpanel" id={statementPanelId} aria-labelledby={tabButtonId(statementPanelId, direction)}>
       <Panel>
         {feed.isLoading ? <Loading rows={6} /> : items.length === 0 ? (
           <Empty icon={filtered ? Search : ArrowLeftRight}>{filtered ? 'Nada encontrado com esses filtros.' : 'Nenhuma movimentação ainda.'}</Empty>
@@ -368,6 +371,7 @@ export function StatementPage() {
           </>
         )}
       </Panel>
+      </div>
     </div>
   )
 }
