@@ -75,6 +75,8 @@ jobs:
         run: |
           npm ci
           EXPO_PUBLIC_API_URL=http://localhost:8000 npx expo export --platform web
+          # The mobile app has its own @playwright/test version: install the browser it expects.
+          npx playwright install --with-deps chromium
           npx playwright test
       - if: failure()
         run: docker compose logs
