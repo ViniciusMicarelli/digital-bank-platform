@@ -69,13 +69,21 @@ func TestFromEvent(t *testing.T) {
 			"Sua fatura fechou", "Fatura de R$ 250,00 com vencimento em 20/12/2026."},
 		{"user.kyc.approved", map[string]any{"customer_id": "c-1"}, "Cadastro aprovado",
 			"Sua identidade foi verificada. Você já pode abrir sua conta."},
+		{"user.consent.granted", map[string]any{"customer_id": "c-1", "app_name": "PoupaMais", "scopes": []string{"BALANCE", "STATEMENT"}},
+			"Compartilhamento autorizado", "PoupaMais pode ver seu saldo e seu extrato (simulado). Você revoga quando quiser."},
+		{"user.consent.revoked", map[string]any{"customer_id": "c-1", "app_name": "PoupaMais"},
+			"Compartilhamento revogado", "PoupaMais não acessa mais seus dados."},
+		{"user.consent.expired", map[string]any{"customer_id": "c-1", "app_name": "PoupaMais"},
+			"Compartilhamento expirou", "O acesso de PoupaMais terminou. Autorize de novo se quiser continuar."},
+		{"user.consent.access_summary", map[string]any{"customer_id": "c-1", "app_name": "PoupaMais", "scopes": []string{"BALANCE", "STATEMENT"}, "count": 7},
+			"Seus dados foram consultados", "PoupaMais leu seu saldo e seu extrato (7 consultas)."},
 		{"transaction.completed", map[string]any{"type": "INTERNAL_TRANSFER", "to_account_id": acc, "amount_minor": 1000, "metadata": map[string]string{}},
 			"Transferência recebida", "Você recebeu uma transferência de R$ 10,00."},
 	}
 	for _, c := range cases {
 		ds, err := FromEvent(ev(t, c.typ, c.payload), time.Now())
 		wantAccount := acc
-		if c.typ == "user.kyc.approved" || c.typ == "identity.session.new_device" {
+		if strings.HasPrefix(c.typ, "user.consent.") || c.typ == "user.kyc.approved" || c.typ == "identity.session.new_device" {
 			wantAccount = uuid.Nil.String()
 		}
 		if err != nil || len(ds) != 1 || ds[0].Title != c.title || ds[0].Body != c.body || ds[0].AccountID.String() != wantAccount {
@@ -89,6 +97,8 @@ func TestFromEvent(t *testing.T) {
 		ev(t, "credit.invoice.closed", map[string]any{"account_id": acc, "remaining": 0}),
 		ev(t, "ledger.entry.posted", map[string]any{}),
 		ev(t, "card.authorization.approved", map[string]any{"amount_minor": 100}), // no account in old events
+		ev(t, "user.consent.access_summary", map[string]any{"customer_id": "c-1", "app_name": "X", "count": 0}),
+		ev(t, "user.consent.revoked", map[string]any{"app_name": "X"}), // no customer
 		stale(ev(t, "pix.transfer.received", map[string]any{"account_id": acc})),
 	} {
 		if ds, err := FromEvent(skip, time.Now()); err != nil || len(ds) != 0 {

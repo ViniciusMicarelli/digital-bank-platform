@@ -148,6 +148,9 @@ type payload struct {
 	Spent           int64             `json:"spent"`
 	Device          string            `json:"device"`
 	Description     string            `json:"description"`
+	AppName         string            `json:"app_name"`
+	Scopes          []string          `json:"scopes"`
+	Count           int               `json:"count"`
 
 	// Pix contestation (simulated MED).
 	PayerAccountID     string `json:"payer_account_id"`
@@ -360,6 +363,31 @@ func FromEvent(ev Event, now time.Time) ([]Draft, error) {
 			return nil, nil
 		}
 		return []Draft{d}, nil
+	case "user.consent.granted", "user.consent.revoked", "user.consent.expired", "user.consent.access_summary":
+		// Simulated data sharing (not Open Finance Brasil): the customer is
+		// told about every grant, end and (in summary) every read.
+		d.Category, d.CustomerID = CategoryProfile, p.CustomerID
+		app := p.AppName
+		if app == "" {
+			app = "Um app"
+		}
+		switch ev.Type {
+		case "user.consent.granted":
+			d.Title, d.Body = "Compartilhamento autorizado", fmt.Sprintf("%s pode ver %s (simulado). Você revoga quando quiser.", app, consentScopes(p.Scopes))
+		case "user.consent.revoked":
+			d.Title, d.Body = "Compartilhamento revogado", fmt.Sprintf("%s não acessa mais seus dados.", app)
+		case "user.consent.expired":
+			d.Title, d.Body = "Compartilhamento expirou", fmt.Sprintf("O acesso de %s terminou. Autorize de novo se quiser continuar.", app)
+		default:
+			if p.Count <= 0 {
+				return nil, nil
+			}
+			d.Title, d.Body = "Seus dados foram consultados", fmt.Sprintf("%s leu %s (%d %s).", app, consentScopes(p.Scopes), p.Count, plural(p.Count, "consulta", "consultas"))
+		}
+		if d.CustomerID == "" {
+			return nil, nil
+		}
+		return []Draft{d}, nil
 	case "account.blocked":
 		d.Category, d.Title, d.Important = CategoryAccount, "Conta bloqueada", true
 		d.Body = "Sua conta foi bloqueada. Fale com a gente se não reconhece isso."
@@ -452,4 +480,29 @@ func brLocation() *time.Location {
 		return loc
 	}
 	return time.UTC
+}
+
+// consentScopes names the granted scopes in plain Portuguese.
+func consentScopes(scopes []string) string {
+	names := map[string]string{"BALANCE": "seu saldo", "STATEMENT": "seu extrato", "CARDS_MASKED": "seus cartões (mascarados)"}
+	var out []string
+	for _, s := range scopes {
+		if n, ok := names[s]; ok {
+			out = append(out, n)
+		}
+	}
+	switch len(out) {
+	case 0:
+		return "seus dados"
+	case 1:
+		return out[0]
+	}
+	return strings.Join(out[:len(out)-1], ", ") + " e " + out[len(out)-1]
+}
+
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
 }

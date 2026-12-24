@@ -844,6 +844,991 @@ func (x *GetIdentityResponse) GetCpf() string {
 	return ""
 }
 
+type ConsentApp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Description   string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	Scopes        []string               `protobuf:"bytes,4,rep,name=scopes,proto3" json:"scopes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConsentApp) Reset() {
+	*x = ConsentApp{}
+	mi := &file_bank_user_v1_user_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConsentApp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConsentApp) ProtoMessage() {}
+
+func (x *ConsentApp) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_user_v1_user_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConsentApp.ProtoReflect.Descriptor instead.
+func (*ConsentApp) Descriptor() ([]byte, []int) {
+	return file_bank_user_v1_user_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *ConsentApp) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ConsentApp) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ConsentApp) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *ConsentApp) GetScopes() []string {
+	if x != nil {
+		return x.Scopes
+	}
+	return nil
+}
+
+type ListConsentAppsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListConsentAppsRequest) Reset() {
+	*x = ListConsentAppsRequest{}
+	mi := &file_bank_user_v1_user_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListConsentAppsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListConsentAppsRequest) ProtoMessage() {}
+
+func (x *ListConsentAppsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_user_v1_user_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListConsentAppsRequest.ProtoReflect.Descriptor instead.
+func (*ListConsentAppsRequest) Descriptor() ([]byte, []int) {
+	return file_bank_user_v1_user_proto_rawDescGZIP(), []int{15}
+}
+
+type ListConsentAppsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Apps          []*ConsentApp          `protobuf:"bytes,1,rep,name=apps,proto3" json:"apps,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListConsentAppsResponse) Reset() {
+	*x = ListConsentAppsResponse{}
+	mi := &file_bank_user_v1_user_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListConsentAppsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListConsentAppsResponse) ProtoMessage() {}
+
+func (x *ListConsentAppsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_user_v1_user_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListConsentAppsResponse.ProtoReflect.Descriptor instead.
+func (*ListConsentAppsResponse) Descriptor() ([]byte, []int) {
+	return file_bank_user_v1_user_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *ListConsentAppsResponse) GetApps() []*ConsentApp {
+	if x != nil {
+		return x.Apps
+	}
+	return nil
+}
+
+type Consent struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Id         string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	CustomerId string                 `protobuf:"bytes,2,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
+	App        *ConsentApp            `protobuf:"bytes,3,opt,name=app,proto3" json:"app,omitempty"`
+	AccountId  string                 `protobuf:"bytes,4,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	Scopes     []string               `protobuf:"bytes,5,rep,name=scopes,proto3" json:"scopes,omitempty"`
+	// ACTIVE, REVOKED, EXPIRED (an ACTIVE one past its term is reported EXPIRED).
+	Status    string                 `protobuf:"bytes,6,opt,name=status,proto3" json:"status,omitempty"`
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	ExpiresAt *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	// Unset while not revoked.
+	RevokedAt    *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=revoked_at,json=revokedAt,proto3" json:"revoked_at,omitempty"`
+	LastAccessAt *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=last_access_at,json=lastAccessAt,proto3" json:"last_access_at,omitempty"`
+	AccessCount  int64                  `protobuf:"varint,11,opt,name=access_count,json=accessCount,proto3" json:"access_count,omitempty"`
+	// Only on CreateConsent; derived, never stored.
+	Token         string `protobuf:"bytes,12,opt,name=token,proto3" json:"token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Consent) Reset() {
+	*x = Consent{}
+	mi := &file_bank_user_v1_user_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Consent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Consent) ProtoMessage() {}
+
+func (x *Consent) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_user_v1_user_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Consent.ProtoReflect.Descriptor instead.
+func (*Consent) Descriptor() ([]byte, []int) {
+	return file_bank_user_v1_user_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *Consent) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Consent) GetCustomerId() string {
+	if x != nil {
+		return x.CustomerId
+	}
+	return ""
+}
+
+func (x *Consent) GetApp() *ConsentApp {
+	if x != nil {
+		return x.App
+	}
+	return nil
+}
+
+func (x *Consent) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *Consent) GetScopes() []string {
+	if x != nil {
+		return x.Scopes
+	}
+	return nil
+}
+
+func (x *Consent) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *Consent) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *Consent) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
+func (x *Consent) GetRevokedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.RevokedAt
+	}
+	return nil
+}
+
+func (x *Consent) GetLastAccessAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastAccessAt
+	}
+	return nil
+}
+
+func (x *Consent) GetAccessCount() int64 {
+	if x != nil {
+		return x.AccessCount
+	}
+	return 0
+}
+
+func (x *Consent) GetToken() string {
+	if x != nil {
+		return x.Token
+	}
+	return ""
+}
+
+type CreateConsentRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	CustomerId     string                 `protobuf:"bytes,1,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
+	IdempotencyKey string                 `protobuf:"bytes,2,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	AppId          string                 `protobuf:"bytes,3,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
+	AccountId      string                 `protobuf:"bytes,4,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	Scopes         []string               `protobuf:"bytes,5,rep,name=scopes,proto3" json:"scopes,omitempty"`
+	ExpiresInDays  int32                  `protobuf:"varint,6,opt,name=expires_in_days,json=expiresInDays,proto3" json:"expires_in_days,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *CreateConsentRequest) Reset() {
+	*x = CreateConsentRequest{}
+	mi := &file_bank_user_v1_user_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateConsentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateConsentRequest) ProtoMessage() {}
+
+func (x *CreateConsentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_user_v1_user_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateConsentRequest.ProtoReflect.Descriptor instead.
+func (*CreateConsentRequest) Descriptor() ([]byte, []int) {
+	return file_bank_user_v1_user_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *CreateConsentRequest) GetCustomerId() string {
+	if x != nil {
+		return x.CustomerId
+	}
+	return ""
+}
+
+func (x *CreateConsentRequest) GetIdempotencyKey() string {
+	if x != nil {
+		return x.IdempotencyKey
+	}
+	return ""
+}
+
+func (x *CreateConsentRequest) GetAppId() string {
+	if x != nil {
+		return x.AppId
+	}
+	return ""
+}
+
+func (x *CreateConsentRequest) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *CreateConsentRequest) GetScopes() []string {
+	if x != nil {
+		return x.Scopes
+	}
+	return nil
+}
+
+func (x *CreateConsentRequest) GetExpiresInDays() int32 {
+	if x != nil {
+		return x.ExpiresInDays
+	}
+	return 0
+}
+
+type CreateConsentResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Consent       *Consent               `protobuf:"bytes,1,opt,name=consent,proto3" json:"consent,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateConsentResponse) Reset() {
+	*x = CreateConsentResponse{}
+	mi := &file_bank_user_v1_user_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateConsentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateConsentResponse) ProtoMessage() {}
+
+func (x *CreateConsentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_user_v1_user_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateConsentResponse.ProtoReflect.Descriptor instead.
+func (*CreateConsentResponse) Descriptor() ([]byte, []int) {
+	return file_bank_user_v1_user_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *CreateConsentResponse) GetConsent() *Consent {
+	if x != nil {
+		return x.Consent
+	}
+	return nil
+}
+
+type ListConsentsRequest struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	CustomerId string                 `protobuf:"bytes,1,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
+	// Optional: ACTIVE, REVOKED or EXPIRED.
+	Status        string `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListConsentsRequest) Reset() {
+	*x = ListConsentsRequest{}
+	mi := &file_bank_user_v1_user_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListConsentsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListConsentsRequest) ProtoMessage() {}
+
+func (x *ListConsentsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_user_v1_user_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListConsentsRequest.ProtoReflect.Descriptor instead.
+func (*ListConsentsRequest) Descriptor() ([]byte, []int) {
+	return file_bank_user_v1_user_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *ListConsentsRequest) GetCustomerId() string {
+	if x != nil {
+		return x.CustomerId
+	}
+	return ""
+}
+
+func (x *ListConsentsRequest) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+type ListConsentsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Consents      []*Consent             `protobuf:"bytes,1,rep,name=consents,proto3" json:"consents,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListConsentsResponse) Reset() {
+	*x = ListConsentsResponse{}
+	mi := &file_bank_user_v1_user_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListConsentsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListConsentsResponse) ProtoMessage() {}
+
+func (x *ListConsentsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_user_v1_user_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListConsentsResponse.ProtoReflect.Descriptor instead.
+func (*ListConsentsResponse) Descriptor() ([]byte, []int) {
+	return file_bank_user_v1_user_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *ListConsentsResponse) GetConsents() []*Consent {
+	if x != nil {
+		return x.Consents
+	}
+	return nil
+}
+
+type GetConsentRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CustomerId    string                 `protobuf:"bytes,1,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
+	ConsentId     string                 `protobuf:"bytes,2,opt,name=consent_id,json=consentId,proto3" json:"consent_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetConsentRequest) Reset() {
+	*x = GetConsentRequest{}
+	mi := &file_bank_user_v1_user_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetConsentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetConsentRequest) ProtoMessage() {}
+
+func (x *GetConsentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_user_v1_user_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetConsentRequest.ProtoReflect.Descriptor instead.
+func (*GetConsentRequest) Descriptor() ([]byte, []int) {
+	return file_bank_user_v1_user_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *GetConsentRequest) GetCustomerId() string {
+	if x != nil {
+		return x.CustomerId
+	}
+	return ""
+}
+
+func (x *GetConsentRequest) GetConsentId() string {
+	if x != nil {
+		return x.ConsentId
+	}
+	return ""
+}
+
+type GetConsentResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Consent       *Consent               `protobuf:"bytes,1,opt,name=consent,proto3" json:"consent,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetConsentResponse) Reset() {
+	*x = GetConsentResponse{}
+	mi := &file_bank_user_v1_user_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetConsentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetConsentResponse) ProtoMessage() {}
+
+func (x *GetConsentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_user_v1_user_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetConsentResponse.ProtoReflect.Descriptor instead.
+func (*GetConsentResponse) Descriptor() ([]byte, []int) {
+	return file_bank_user_v1_user_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *GetConsentResponse) GetConsent() *Consent {
+	if x != nil {
+		return x.Consent
+	}
+	return nil
+}
+
+type ConsentEvent struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Seq           int64                  `protobuf:"varint,1,opt,name=seq,proto3" json:"seq,omitempty"`
+	Action        string                 `protobuf:"bytes,2,opt,name=action,proto3" json:"action,omitempty"`
+	Scope         string                 `protobuf:"bytes,3,opt,name=scope,proto3" json:"scope,omitempty"`
+	At            *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=at,proto3" json:"at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConsentEvent) Reset() {
+	*x = ConsentEvent{}
+	mi := &file_bank_user_v1_user_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConsentEvent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConsentEvent) ProtoMessage() {}
+
+func (x *ConsentEvent) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_user_v1_user_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConsentEvent.ProtoReflect.Descriptor instead.
+func (*ConsentEvent) Descriptor() ([]byte, []int) {
+	return file_bank_user_v1_user_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *ConsentEvent) GetSeq() int64 {
+	if x != nil {
+		return x.Seq
+	}
+	return 0
+}
+
+func (x *ConsentEvent) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+func (x *ConsentEvent) GetScope() string {
+	if x != nil {
+		return x.Scope
+	}
+	return ""
+}
+
+func (x *ConsentEvent) GetAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.At
+	}
+	return nil
+}
+
+type ListConsentEventsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CustomerId    string                 `protobuf:"bytes,1,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
+	ConsentId     string                 `protobuf:"bytes,2,opt,name=consent_id,json=consentId,proto3" json:"consent_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListConsentEventsRequest) Reset() {
+	*x = ListConsentEventsRequest{}
+	mi := &file_bank_user_v1_user_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListConsentEventsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListConsentEventsRequest) ProtoMessage() {}
+
+func (x *ListConsentEventsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_user_v1_user_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListConsentEventsRequest.ProtoReflect.Descriptor instead.
+func (*ListConsentEventsRequest) Descriptor() ([]byte, []int) {
+	return file_bank_user_v1_user_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *ListConsentEventsRequest) GetCustomerId() string {
+	if x != nil {
+		return x.CustomerId
+	}
+	return ""
+}
+
+func (x *ListConsentEventsRequest) GetConsentId() string {
+	if x != nil {
+		return x.ConsentId
+	}
+	return ""
+}
+
+type ListConsentEventsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Events        []*ConsentEvent        `protobuf:"bytes,1,rep,name=events,proto3" json:"events,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListConsentEventsResponse) Reset() {
+	*x = ListConsentEventsResponse{}
+	mi := &file_bank_user_v1_user_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListConsentEventsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListConsentEventsResponse) ProtoMessage() {}
+
+func (x *ListConsentEventsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_user_v1_user_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListConsentEventsResponse.ProtoReflect.Descriptor instead.
+func (*ListConsentEventsResponse) Descriptor() ([]byte, []int) {
+	return file_bank_user_v1_user_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *ListConsentEventsResponse) GetEvents() []*ConsentEvent {
+	if x != nil {
+		return x.Events
+	}
+	return nil
+}
+
+type RevokeConsentRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	CustomerId     string                 `protobuf:"bytes,1,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
+	ConsentId      string                 `protobuf:"bytes,2,opt,name=consent_id,json=consentId,proto3" json:"consent_id,omitempty"`
+	IdempotencyKey string                 `protobuf:"bytes,3,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *RevokeConsentRequest) Reset() {
+	*x = RevokeConsentRequest{}
+	mi := &file_bank_user_v1_user_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevokeConsentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevokeConsentRequest) ProtoMessage() {}
+
+func (x *RevokeConsentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_user_v1_user_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevokeConsentRequest.ProtoReflect.Descriptor instead.
+func (*RevokeConsentRequest) Descriptor() ([]byte, []int) {
+	return file_bank_user_v1_user_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *RevokeConsentRequest) GetCustomerId() string {
+	if x != nil {
+		return x.CustomerId
+	}
+	return ""
+}
+
+func (x *RevokeConsentRequest) GetConsentId() string {
+	if x != nil {
+		return x.ConsentId
+	}
+	return ""
+}
+
+func (x *RevokeConsentRequest) GetIdempotencyKey() string {
+	if x != nil {
+		return x.IdempotencyKey
+	}
+	return ""
+}
+
+type RevokeConsentResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Consent       *Consent               `protobuf:"bytes,1,opt,name=consent,proto3" json:"consent,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RevokeConsentResponse) Reset() {
+	*x = RevokeConsentResponse{}
+	mi := &file_bank_user_v1_user_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevokeConsentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevokeConsentResponse) ProtoMessage() {}
+
+func (x *RevokeConsentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_user_v1_user_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevokeConsentResponse.ProtoReflect.Descriptor instead.
+func (*RevokeConsentResponse) Descriptor() ([]byte, []int) {
+	return file_bank_user_v1_user_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *RevokeConsentResponse) GetConsent() *Consent {
+	if x != nil {
+		return x.Consent
+	}
+	return nil
+}
+
+type AuthorizeConsentRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Token string                 `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
+	// BALANCE, STATEMENT or CARDS_MASKED.
+	Scope         string `protobuf:"bytes,2,opt,name=scope,proto3" json:"scope,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AuthorizeConsentRequest) Reset() {
+	*x = AuthorizeConsentRequest{}
+	mi := &file_bank_user_v1_user_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AuthorizeConsentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AuthorizeConsentRequest) ProtoMessage() {}
+
+func (x *AuthorizeConsentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_user_v1_user_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AuthorizeConsentRequest.ProtoReflect.Descriptor instead.
+func (*AuthorizeConsentRequest) Descriptor() ([]byte, []int) {
+	return file_bank_user_v1_user_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *AuthorizeConsentRequest) GetToken() string {
+	if x != nil {
+		return x.Token
+	}
+	return ""
+}
+
+func (x *AuthorizeConsentRequest) GetScope() string {
+	if x != nil {
+		return x.Scope
+	}
+	return ""
+}
+
+type AuthorizeConsentResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ConsentId     string                 `protobuf:"bytes,1,opt,name=consent_id,json=consentId,proto3" json:"consent_id,omitempty"`
+	CustomerId    string                 `protobuf:"bytes,2,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
+	AccountId     string                 `protobuf:"bytes,3,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AuthorizeConsentResponse) Reset() {
+	*x = AuthorizeConsentResponse{}
+	mi := &file_bank_user_v1_user_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AuthorizeConsentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AuthorizeConsentResponse) ProtoMessage() {}
+
+func (x *AuthorizeConsentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_user_v1_user_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AuthorizeConsentResponse.ProtoReflect.Descriptor instead.
+func (*AuthorizeConsentResponse) Descriptor() ([]byte, []int) {
+	return file_bank_user_v1_user_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *AuthorizeConsentResponse) GetConsentId() string {
+	if x != nil {
+		return x.ConsentId
+	}
+	return ""
+}
+
+func (x *AuthorizeConsentResponse) GetCustomerId() string {
+	if x != nil {
+		return x.CustomerId
+	}
+	return ""
+}
+
+func (x *AuthorizeConsentResponse) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
 var File_bank_user_v1_user_proto protoreflect.FileDescriptor
 
 const file_bank_user_v1_user_proto_rawDesc = "" +
@@ -920,7 +1905,89 @@ const file_bank_user_v1_user_proto_rawDesc = "" +
 	"\n" +
 	"kyc_status\x18\x01 \x01(\tR\tkycStatus\x12\x1b\n" +
 	"\tfull_name\x18\x02 \x01(\tR\bfullName\x12\x10\n" +
-	"\x03cpf\x18\x03 \x01(\tR\x03cpf2\x85\x04\n" +
+	"\x03cpf\x18\x03 \x01(\tR\x03cpf\"j\n" +
+	"\n" +
+	"ConsentApp\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
+	"\vdescription\x18\x03 \x01(\tR\vdescription\x12\x16\n" +
+	"\x06scopes\x18\x04 \x03(\tR\x06scopes\"\x18\n" +
+	"\x16ListConsentAppsRequest\"G\n" +
+	"\x17ListConsentAppsResponse\x12,\n" +
+	"\x04apps\x18\x01 \x03(\v2\x18.bank.user.v1.ConsentAppR\x04apps\"\xe1\x03\n" +
+	"\aConsent\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
+	"\vcustomer_id\x18\x02 \x01(\tR\n" +
+	"customerId\x12*\n" +
+	"\x03app\x18\x03 \x01(\v2\x18.bank.user.v1.ConsentAppR\x03app\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x04 \x01(\tR\taccountId\x12\x16\n" +
+	"\x06scopes\x18\x05 \x03(\tR\x06scopes\x12\x16\n" +
+	"\x06status\x18\x06 \x01(\tR\x06status\x129\n" +
+	"\n" +
+	"created_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
+	"\n" +
+	"expires_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x129\n" +
+	"\n" +
+	"revoked_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\trevokedAt\x12@\n" +
+	"\x0elast_access_at\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\flastAccessAt\x12!\n" +
+	"\faccess_count\x18\v \x01(\x03R\vaccessCount\x12\x14\n" +
+	"\x05token\x18\f \x01(\tR\x05token\"\xd6\x01\n" +
+	"\x14CreateConsentRequest\x12\x1f\n" +
+	"\vcustomer_id\x18\x01 \x01(\tR\n" +
+	"customerId\x12'\n" +
+	"\x0fidempotency_key\x18\x02 \x01(\tR\x0eidempotencyKey\x12\x15\n" +
+	"\x06app_id\x18\x03 \x01(\tR\x05appId\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x04 \x01(\tR\taccountId\x12\x16\n" +
+	"\x06scopes\x18\x05 \x03(\tR\x06scopes\x12&\n" +
+	"\x0fexpires_in_days\x18\x06 \x01(\x05R\rexpiresInDays\"H\n" +
+	"\x15CreateConsentResponse\x12/\n" +
+	"\aconsent\x18\x01 \x01(\v2\x15.bank.user.v1.ConsentR\aconsent\"N\n" +
+	"\x13ListConsentsRequest\x12\x1f\n" +
+	"\vcustomer_id\x18\x01 \x01(\tR\n" +
+	"customerId\x12\x16\n" +
+	"\x06status\x18\x02 \x01(\tR\x06status\"I\n" +
+	"\x14ListConsentsResponse\x121\n" +
+	"\bconsents\x18\x01 \x03(\v2\x15.bank.user.v1.ConsentR\bconsents\"S\n" +
+	"\x11GetConsentRequest\x12\x1f\n" +
+	"\vcustomer_id\x18\x01 \x01(\tR\n" +
+	"customerId\x12\x1d\n" +
+	"\n" +
+	"consent_id\x18\x02 \x01(\tR\tconsentId\"E\n" +
+	"\x12GetConsentResponse\x12/\n" +
+	"\aconsent\x18\x01 \x01(\v2\x15.bank.user.v1.ConsentR\aconsent\"z\n" +
+	"\fConsentEvent\x12\x10\n" +
+	"\x03seq\x18\x01 \x01(\x03R\x03seq\x12\x16\n" +
+	"\x06action\x18\x02 \x01(\tR\x06action\x12\x14\n" +
+	"\x05scope\x18\x03 \x01(\tR\x05scope\x12*\n" +
+	"\x02at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\"Z\n" +
+	"\x18ListConsentEventsRequest\x12\x1f\n" +
+	"\vcustomer_id\x18\x01 \x01(\tR\n" +
+	"customerId\x12\x1d\n" +
+	"\n" +
+	"consent_id\x18\x02 \x01(\tR\tconsentId\"O\n" +
+	"\x19ListConsentEventsResponse\x122\n" +
+	"\x06events\x18\x01 \x03(\v2\x1a.bank.user.v1.ConsentEventR\x06events\"\x7f\n" +
+	"\x14RevokeConsentRequest\x12\x1f\n" +
+	"\vcustomer_id\x18\x01 \x01(\tR\n" +
+	"customerId\x12\x1d\n" +
+	"\n" +
+	"consent_id\x18\x02 \x01(\tR\tconsentId\x12'\n" +
+	"\x0fidempotency_key\x18\x03 \x01(\tR\x0eidempotencyKey\"H\n" +
+	"\x15RevokeConsentResponse\x12/\n" +
+	"\aconsent\x18\x01 \x01(\v2\x15.bank.user.v1.ConsentR\aconsent\"E\n" +
+	"\x17AuthorizeConsentRequest\x12\x14\n" +
+	"\x05token\x18\x01 \x01(\tR\x05token\x12\x14\n" +
+	"\x05scope\x18\x02 \x01(\tR\x05scope\"y\n" +
+	"\x18AuthorizeConsentResponse\x12\x1d\n" +
+	"\n" +
+	"consent_id\x18\x01 \x01(\tR\tconsentId\x12\x1f\n" +
+	"\vcustomer_id\x18\x02 \x01(\tR\n" +
+	"customerId\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x03 \x01(\tR\taccountId2\x8a\t\n" +
 	"\vUserService\x12O\n" +
 	"\n" +
 	"GetProfile\x12\x1f.bank.user.v1.GetProfileRequest\x1a .bank.user.v1.GetProfileResponse\x12X\n" +
@@ -928,7 +1995,15 @@ const file_bank_user_v1_user_proto_rawDesc = "" +
 	"\tSubmitKyc\x12\x1e.bank.user.v1.SubmitKycRequest\x1a\x1f.bank.user.v1.SubmitKycResponse\x12L\n" +
 	"\tReviewKyc\x12\x1e.bank.user.v1.ReviewKycRequest\x1a\x1f.bank.user.v1.ReviewKycResponse\x12[\n" +
 	"\x0eListKycReviews\x12#.bank.user.v1.ListKycReviewsRequest\x1a$.bank.user.v1.ListKycReviewsResponse\x12R\n" +
-	"\vGetIdentity\x12 .bank.user.v1.GetIdentityRequest\x1a!.bank.user.v1.GetIdentityResponseB\xc8\x01\n" +
+	"\vGetIdentity\x12 .bank.user.v1.GetIdentityRequest\x1a!.bank.user.v1.GetIdentityResponse\x12^\n" +
+	"\x0fListConsentApps\x12$.bank.user.v1.ListConsentAppsRequest\x1a%.bank.user.v1.ListConsentAppsResponse\x12X\n" +
+	"\rCreateConsent\x12\".bank.user.v1.CreateConsentRequest\x1a#.bank.user.v1.CreateConsentResponse\x12U\n" +
+	"\fListConsents\x12!.bank.user.v1.ListConsentsRequest\x1a\".bank.user.v1.ListConsentsResponse\x12O\n" +
+	"\n" +
+	"GetConsent\x12\x1f.bank.user.v1.GetConsentRequest\x1a .bank.user.v1.GetConsentResponse\x12d\n" +
+	"\x11ListConsentEvents\x12&.bank.user.v1.ListConsentEventsRequest\x1a'.bank.user.v1.ListConsentEventsResponse\x12X\n" +
+	"\rRevokeConsent\x12\".bank.user.v1.RevokeConsentRequest\x1a#.bank.user.v1.RevokeConsentResponse\x12a\n" +
+	"\x10AuthorizeConsent\x12%.bank.user.v1.AuthorizeConsentRequest\x1a&.bank.user.v1.AuthorizeConsentResponseB\xc8\x01\n" +
 	"\x10com.bank.user.v1B\tUserProtoP\x01ZWgithub.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/user/v1;userv1\xa2\x02\x03BUX\xaa\x02\fBank.User.V1\xca\x02\fBank\\User\\V1\xe2\x02\x18Bank\\User\\V1\\GPBMetadata\xea\x02\x0eBank::User::V1b\x06proto3"
 
 var (
@@ -943,50 +2018,93 @@ func file_bank_user_v1_user_proto_rawDescGZIP() []byte {
 	return file_bank_user_v1_user_proto_rawDescData
 }
 
-var file_bank_user_v1_user_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_bank_user_v1_user_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
 var file_bank_user_v1_user_proto_goTypes = []any{
-	(*Address)(nil),                // 0: bank.user.v1.Address
-	(*Profile)(nil),                // 1: bank.user.v1.Profile
-	(*GetProfileRequest)(nil),      // 2: bank.user.v1.GetProfileRequest
-	(*GetProfileResponse)(nil),     // 3: bank.user.v1.GetProfileResponse
-	(*UpsertProfileRequest)(nil),   // 4: bank.user.v1.UpsertProfileRequest
-	(*UpsertProfileResponse)(nil),  // 5: bank.user.v1.UpsertProfileResponse
-	(*SubmitKycRequest)(nil),       // 6: bank.user.v1.SubmitKycRequest
-	(*SubmitKycResponse)(nil),      // 7: bank.user.v1.SubmitKycResponse
-	(*ReviewKycRequest)(nil),       // 8: bank.user.v1.ReviewKycRequest
-	(*ListKycReviewsRequest)(nil),  // 9: bank.user.v1.ListKycReviewsRequest
-	(*ListKycReviewsResponse)(nil), // 10: bank.user.v1.ListKycReviewsResponse
-	(*ReviewKycResponse)(nil),      // 11: bank.user.v1.ReviewKycResponse
-	(*GetIdentityRequest)(nil),     // 12: bank.user.v1.GetIdentityRequest
-	(*GetIdentityResponse)(nil),    // 13: bank.user.v1.GetIdentityResponse
-	(*timestamppb.Timestamp)(nil),  // 14: google.protobuf.Timestamp
+	(*Address)(nil),                   // 0: bank.user.v1.Address
+	(*Profile)(nil),                   // 1: bank.user.v1.Profile
+	(*GetProfileRequest)(nil),         // 2: bank.user.v1.GetProfileRequest
+	(*GetProfileResponse)(nil),        // 3: bank.user.v1.GetProfileResponse
+	(*UpsertProfileRequest)(nil),      // 4: bank.user.v1.UpsertProfileRequest
+	(*UpsertProfileResponse)(nil),     // 5: bank.user.v1.UpsertProfileResponse
+	(*SubmitKycRequest)(nil),          // 6: bank.user.v1.SubmitKycRequest
+	(*SubmitKycResponse)(nil),         // 7: bank.user.v1.SubmitKycResponse
+	(*ReviewKycRequest)(nil),          // 8: bank.user.v1.ReviewKycRequest
+	(*ListKycReviewsRequest)(nil),     // 9: bank.user.v1.ListKycReviewsRequest
+	(*ListKycReviewsResponse)(nil),    // 10: bank.user.v1.ListKycReviewsResponse
+	(*ReviewKycResponse)(nil),         // 11: bank.user.v1.ReviewKycResponse
+	(*GetIdentityRequest)(nil),        // 12: bank.user.v1.GetIdentityRequest
+	(*GetIdentityResponse)(nil),       // 13: bank.user.v1.GetIdentityResponse
+	(*ConsentApp)(nil),                // 14: bank.user.v1.ConsentApp
+	(*ListConsentAppsRequest)(nil),    // 15: bank.user.v1.ListConsentAppsRequest
+	(*ListConsentAppsResponse)(nil),   // 16: bank.user.v1.ListConsentAppsResponse
+	(*Consent)(nil),                   // 17: bank.user.v1.Consent
+	(*CreateConsentRequest)(nil),      // 18: bank.user.v1.CreateConsentRequest
+	(*CreateConsentResponse)(nil),     // 19: bank.user.v1.CreateConsentResponse
+	(*ListConsentsRequest)(nil),       // 20: bank.user.v1.ListConsentsRequest
+	(*ListConsentsResponse)(nil),      // 21: bank.user.v1.ListConsentsResponse
+	(*GetConsentRequest)(nil),         // 22: bank.user.v1.GetConsentRequest
+	(*GetConsentResponse)(nil),        // 23: bank.user.v1.GetConsentResponse
+	(*ConsentEvent)(nil),              // 24: bank.user.v1.ConsentEvent
+	(*ListConsentEventsRequest)(nil),  // 25: bank.user.v1.ListConsentEventsRequest
+	(*ListConsentEventsResponse)(nil), // 26: bank.user.v1.ListConsentEventsResponse
+	(*RevokeConsentRequest)(nil),      // 27: bank.user.v1.RevokeConsentRequest
+	(*RevokeConsentResponse)(nil),     // 28: bank.user.v1.RevokeConsentResponse
+	(*AuthorizeConsentRequest)(nil),   // 29: bank.user.v1.AuthorizeConsentRequest
+	(*AuthorizeConsentResponse)(nil),  // 30: bank.user.v1.AuthorizeConsentResponse
+	(*timestamppb.Timestamp)(nil),     // 31: google.protobuf.Timestamp
 }
 var file_bank_user_v1_user_proto_depIdxs = []int32{
 	0,  // 0: bank.user.v1.Profile.address:type_name -> bank.user.v1.Address
-	14, // 1: bank.user.v1.Profile.updated_at:type_name -> google.protobuf.Timestamp
+	31, // 1: bank.user.v1.Profile.updated_at:type_name -> google.protobuf.Timestamp
 	1,  // 2: bank.user.v1.GetProfileResponse.profile:type_name -> bank.user.v1.Profile
 	0,  // 3: bank.user.v1.UpsertProfileRequest.address:type_name -> bank.user.v1.Address
 	1,  // 4: bank.user.v1.UpsertProfileResponse.profile:type_name -> bank.user.v1.Profile
 	1,  // 5: bank.user.v1.SubmitKycResponse.profile:type_name -> bank.user.v1.Profile
 	1,  // 6: bank.user.v1.ListKycReviewsResponse.profiles:type_name -> bank.user.v1.Profile
 	1,  // 7: bank.user.v1.ReviewKycResponse.profile:type_name -> bank.user.v1.Profile
-	2,  // 8: bank.user.v1.UserService.GetProfile:input_type -> bank.user.v1.GetProfileRequest
-	4,  // 9: bank.user.v1.UserService.UpsertProfile:input_type -> bank.user.v1.UpsertProfileRequest
-	6,  // 10: bank.user.v1.UserService.SubmitKyc:input_type -> bank.user.v1.SubmitKycRequest
-	8,  // 11: bank.user.v1.UserService.ReviewKyc:input_type -> bank.user.v1.ReviewKycRequest
-	9,  // 12: bank.user.v1.UserService.ListKycReviews:input_type -> bank.user.v1.ListKycReviewsRequest
-	12, // 13: bank.user.v1.UserService.GetIdentity:input_type -> bank.user.v1.GetIdentityRequest
-	3,  // 14: bank.user.v1.UserService.GetProfile:output_type -> bank.user.v1.GetProfileResponse
-	5,  // 15: bank.user.v1.UserService.UpsertProfile:output_type -> bank.user.v1.UpsertProfileResponse
-	7,  // 16: bank.user.v1.UserService.SubmitKyc:output_type -> bank.user.v1.SubmitKycResponse
-	11, // 17: bank.user.v1.UserService.ReviewKyc:output_type -> bank.user.v1.ReviewKycResponse
-	10, // 18: bank.user.v1.UserService.ListKycReviews:output_type -> bank.user.v1.ListKycReviewsResponse
-	13, // 19: bank.user.v1.UserService.GetIdentity:output_type -> bank.user.v1.GetIdentityResponse
-	14, // [14:20] is the sub-list for method output_type
-	8,  // [8:14] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	14, // 8: bank.user.v1.ListConsentAppsResponse.apps:type_name -> bank.user.v1.ConsentApp
+	14, // 9: bank.user.v1.Consent.app:type_name -> bank.user.v1.ConsentApp
+	31, // 10: bank.user.v1.Consent.created_at:type_name -> google.protobuf.Timestamp
+	31, // 11: bank.user.v1.Consent.expires_at:type_name -> google.protobuf.Timestamp
+	31, // 12: bank.user.v1.Consent.revoked_at:type_name -> google.protobuf.Timestamp
+	31, // 13: bank.user.v1.Consent.last_access_at:type_name -> google.protobuf.Timestamp
+	17, // 14: bank.user.v1.CreateConsentResponse.consent:type_name -> bank.user.v1.Consent
+	17, // 15: bank.user.v1.ListConsentsResponse.consents:type_name -> bank.user.v1.Consent
+	17, // 16: bank.user.v1.GetConsentResponse.consent:type_name -> bank.user.v1.Consent
+	31, // 17: bank.user.v1.ConsentEvent.at:type_name -> google.protobuf.Timestamp
+	24, // 18: bank.user.v1.ListConsentEventsResponse.events:type_name -> bank.user.v1.ConsentEvent
+	17, // 19: bank.user.v1.RevokeConsentResponse.consent:type_name -> bank.user.v1.Consent
+	2,  // 20: bank.user.v1.UserService.GetProfile:input_type -> bank.user.v1.GetProfileRequest
+	4,  // 21: bank.user.v1.UserService.UpsertProfile:input_type -> bank.user.v1.UpsertProfileRequest
+	6,  // 22: bank.user.v1.UserService.SubmitKyc:input_type -> bank.user.v1.SubmitKycRequest
+	8,  // 23: bank.user.v1.UserService.ReviewKyc:input_type -> bank.user.v1.ReviewKycRequest
+	9,  // 24: bank.user.v1.UserService.ListKycReviews:input_type -> bank.user.v1.ListKycReviewsRequest
+	12, // 25: bank.user.v1.UserService.GetIdentity:input_type -> bank.user.v1.GetIdentityRequest
+	15, // 26: bank.user.v1.UserService.ListConsentApps:input_type -> bank.user.v1.ListConsentAppsRequest
+	18, // 27: bank.user.v1.UserService.CreateConsent:input_type -> bank.user.v1.CreateConsentRequest
+	20, // 28: bank.user.v1.UserService.ListConsents:input_type -> bank.user.v1.ListConsentsRequest
+	22, // 29: bank.user.v1.UserService.GetConsent:input_type -> bank.user.v1.GetConsentRequest
+	25, // 30: bank.user.v1.UserService.ListConsentEvents:input_type -> bank.user.v1.ListConsentEventsRequest
+	27, // 31: bank.user.v1.UserService.RevokeConsent:input_type -> bank.user.v1.RevokeConsentRequest
+	29, // 32: bank.user.v1.UserService.AuthorizeConsent:input_type -> bank.user.v1.AuthorizeConsentRequest
+	3,  // 33: bank.user.v1.UserService.GetProfile:output_type -> bank.user.v1.GetProfileResponse
+	5,  // 34: bank.user.v1.UserService.UpsertProfile:output_type -> bank.user.v1.UpsertProfileResponse
+	7,  // 35: bank.user.v1.UserService.SubmitKyc:output_type -> bank.user.v1.SubmitKycResponse
+	11, // 36: bank.user.v1.UserService.ReviewKyc:output_type -> bank.user.v1.ReviewKycResponse
+	10, // 37: bank.user.v1.UserService.ListKycReviews:output_type -> bank.user.v1.ListKycReviewsResponse
+	13, // 38: bank.user.v1.UserService.GetIdentity:output_type -> bank.user.v1.GetIdentityResponse
+	16, // 39: bank.user.v1.UserService.ListConsentApps:output_type -> bank.user.v1.ListConsentAppsResponse
+	19, // 40: bank.user.v1.UserService.CreateConsent:output_type -> bank.user.v1.CreateConsentResponse
+	21, // 41: bank.user.v1.UserService.ListConsents:output_type -> bank.user.v1.ListConsentsResponse
+	23, // 42: bank.user.v1.UserService.GetConsent:output_type -> bank.user.v1.GetConsentResponse
+	26, // 43: bank.user.v1.UserService.ListConsentEvents:output_type -> bank.user.v1.ListConsentEventsResponse
+	28, // 44: bank.user.v1.UserService.RevokeConsent:output_type -> bank.user.v1.RevokeConsentResponse
+	30, // 45: bank.user.v1.UserService.AuthorizeConsent:output_type -> bank.user.v1.AuthorizeConsentResponse
+	33, // [33:46] is the sub-list for method output_type
+	20, // [20:33] is the sub-list for method input_type
+	20, // [20:20] is the sub-list for extension type_name
+	20, // [20:20] is the sub-list for extension extendee
+	0,  // [0:20] is the sub-list for field type_name
 }
 
 func init() { file_bank_user_v1_user_proto_init() }
@@ -1000,7 +2118,7 @@ func file_bank_user_v1_user_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_bank_user_v1_user_proto_rawDesc), len(file_bank_user_v1_user_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   14,
+			NumMessages:   31,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

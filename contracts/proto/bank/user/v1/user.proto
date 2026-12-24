@@ -20,6 +20,20 @@ service UserService {
   rpc ListKycReviews(ListKycReviewsRequest) returns (ListKycReviewsResponse);
   // The verified identity, for account-service (includes the full CPF).
   rpc GetIdentity(GetIdentityRequest) returns (GetIdentityResponse);
+
+  // Simulated data-sharing consents (DB-48; not Open Finance Brasil).
+  rpc ListConsentApps(ListConsentAppsRequest) returns (ListConsentAppsResponse);
+  // Grants a consent (idempotent by key; same key + other body is ALREADY_EXISTS).
+  rpc CreateConsent(CreateConsentRequest) returns (CreateConsentResponse);
+  rpc ListConsents(ListConsentsRequest) returns (ListConsentsResponse);
+  rpc GetConsent(GetConsentRequest) returns (GetConsentResponse);
+  rpc ListConsentEvents(ListConsentEventsRequest) returns (ListConsentEventsResponse);
+  // Revokes at once (idempotent by key).
+  rpc RevokeConsent(RevokeConsentRequest) returns (RevokeConsentResponse);
+  // Decides whether the token may read scope, and records the access in the
+  // same transaction that holds the consent row, so a revoke can never be
+  // followed by an allowed read.
+  rpc AuthorizeConsent(AuthorizeConsentRequest) returns (AuthorizeConsentResponse);
 }
 
 message Address {
@@ -107,4 +121,105 @@ message GetIdentityResponse {
   string kyc_status = 1;
   string full_name = 2;
   string cpf = 3;
+}
+
+message ConsentApp {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  repeated string scopes = 4;
+}
+
+message ListConsentAppsRequest {}
+
+message ListConsentAppsResponse {
+  repeated ConsentApp apps = 1;
+}
+
+message Consent {
+  string id = 1;
+  string customer_id = 2;
+  ConsentApp app = 3;
+  string account_id = 4;
+  repeated string scopes = 5;
+  // ACTIVE, REVOKED, EXPIRED (an ACTIVE one past its term is reported EXPIRED).
+  string status = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp expires_at = 8;
+  // Unset while not revoked.
+  google.protobuf.Timestamp revoked_at = 9;
+  google.protobuf.Timestamp last_access_at = 10;
+  int64 access_count = 11;
+  // Only on CreateConsent; derived, never stored.
+  string token = 12;
+}
+
+message CreateConsentRequest {
+  string customer_id = 1;
+  string idempotency_key = 2;
+  string app_id = 3;
+  string account_id = 4;
+  repeated string scopes = 5;
+  int32 expires_in_days = 6;
+}
+
+message CreateConsentResponse {
+  Consent consent = 1;
+}
+
+message ListConsentsRequest {
+  string customer_id = 1;
+  // Optional: ACTIVE, REVOKED or EXPIRED.
+  string status = 2;
+}
+
+message ListConsentsResponse {
+  repeated Consent consents = 1;
+}
+
+message GetConsentRequest {
+  string customer_id = 1;
+  string consent_id = 2;
+}
+
+message GetConsentResponse {
+  Consent consent = 1;
+}
+
+message ConsentEvent {
+  int64 seq = 1;
+  string action = 2;
+  string scope = 3;
+  google.protobuf.Timestamp at = 4;
+}
+
+message ListConsentEventsRequest {
+  string customer_id = 1;
+  string consent_id = 2;
+}
+
+message ListConsentEventsResponse {
+  repeated ConsentEvent events = 1;
+}
+
+message RevokeConsentRequest {
+  string customer_id = 1;
+  string consent_id = 2;
+  string idempotency_key = 3;
+}
+
+message RevokeConsentResponse {
+  Consent consent = 1;
+}
+
+message AuthorizeConsentRequest {
+  string token = 1;
+  // BALANCE, STATEMENT or CARDS_MASKED.
+  string scope = 2;
+}
+
+message AuthorizeConsentResponse {
+  string consent_id = 1;
+  string customer_id = 2;
+  string account_id = 3;
 }

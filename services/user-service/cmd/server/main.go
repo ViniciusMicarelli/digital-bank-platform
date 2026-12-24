@@ -54,10 +54,16 @@ func main() {
 		os.Exit(1)
 	}
 	app := application.New(store, bureau.Simulator{}, log)
+	consents := application.NewConsents(pgstore.NewConsentStore(pool), key, log)
 
 	go kafka.RunOutboxRelay(ctx, pool, log, kafka.Brokers(config.String("KAFKA_BROKERS", "")))
 	go app.RunRetries(ctx, config.Duration("RETRY_INTERVAL", 10*time.Second), 10*time.Second)
-	go postgres.RunRetention(ctx, pool, log, []postgres.RetentionRule{postgres.OutboxRetention(7 * 24 * time.Hour)}, time.Hour)
+	go consents.Run(ctx, config.Duration("CONSENT_EXPIRY_INTERVAL", time.Minute), config.Duration("CONSENT_SUMMARY_INTERVAL", time.Hour))
+	go postgres.RunRetention(ctx, pool, log, []postgres.RetentionRule{
+		postgres.OutboxRetention(7 * 24 * time.Hour),
+		// An idempotency key only has to outlive any client retry (ADR-0016).
+		{Name: "consent_requests", Table: "consent_requests", Where: "created_at < $1", Keep: 30 * 24 * time.Hour},
+	}, time.Hour)
 
 	srvOpts, err := grpcserver.OptionsFromEnv()
 	if err != nil {
@@ -65,7 +71,7 @@ func main() {
 		os.Exit(1)
 	}
 	srv := grpcserver.New(log, srvOpts)
-	userv1.RegisterUserServiceServer(srv, grpcapi.NewServer(app))
+	userv1.RegisterUserServiceServer(srv, grpcapi.NewServer(app).WithConsents(consents))
 	if err := grpcserver.Serve(ctx, log, srv, config.String("GRPC_ADDR", ":9012")); err != nil {
 		log.Error("serve", "error", err)
 		os.Exit(1)

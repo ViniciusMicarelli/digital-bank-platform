@@ -19,12 +19,19 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	UserService_GetProfile_FullMethodName     = "/bank.user.v1.UserService/GetProfile"
-	UserService_UpsertProfile_FullMethodName  = "/bank.user.v1.UserService/UpsertProfile"
-	UserService_SubmitKyc_FullMethodName      = "/bank.user.v1.UserService/SubmitKyc"
-	UserService_ReviewKyc_FullMethodName      = "/bank.user.v1.UserService/ReviewKyc"
-	UserService_ListKycReviews_FullMethodName = "/bank.user.v1.UserService/ListKycReviews"
-	UserService_GetIdentity_FullMethodName    = "/bank.user.v1.UserService/GetIdentity"
+	UserService_GetProfile_FullMethodName        = "/bank.user.v1.UserService/GetProfile"
+	UserService_UpsertProfile_FullMethodName     = "/bank.user.v1.UserService/UpsertProfile"
+	UserService_SubmitKyc_FullMethodName         = "/bank.user.v1.UserService/SubmitKyc"
+	UserService_ReviewKyc_FullMethodName         = "/bank.user.v1.UserService/ReviewKyc"
+	UserService_ListKycReviews_FullMethodName    = "/bank.user.v1.UserService/ListKycReviews"
+	UserService_GetIdentity_FullMethodName       = "/bank.user.v1.UserService/GetIdentity"
+	UserService_ListConsentApps_FullMethodName   = "/bank.user.v1.UserService/ListConsentApps"
+	UserService_CreateConsent_FullMethodName     = "/bank.user.v1.UserService/CreateConsent"
+	UserService_ListConsents_FullMethodName      = "/bank.user.v1.UserService/ListConsents"
+	UserService_GetConsent_FullMethodName        = "/bank.user.v1.UserService/GetConsent"
+	UserService_ListConsentEvents_FullMethodName = "/bank.user.v1.UserService/ListConsentEvents"
+	UserService_RevokeConsent_FullMethodName     = "/bank.user.v1.UserService/RevokeConsent"
+	UserService_AuthorizeConsent_FullMethodName  = "/bank.user.v1.UserService/AuthorizeConsent"
 )
 
 // UserServiceClient is the client API for UserService service.
@@ -47,6 +54,19 @@ type UserServiceClient interface {
 	ListKycReviews(ctx context.Context, in *ListKycReviewsRequest, opts ...grpc.CallOption) (*ListKycReviewsResponse, error)
 	// The verified identity, for account-service (includes the full CPF).
 	GetIdentity(ctx context.Context, in *GetIdentityRequest, opts ...grpc.CallOption) (*GetIdentityResponse, error)
+	// Simulated data-sharing consents (DB-48; not Open Finance Brasil).
+	ListConsentApps(ctx context.Context, in *ListConsentAppsRequest, opts ...grpc.CallOption) (*ListConsentAppsResponse, error)
+	// Grants a consent (idempotent by key; same key + other body is ALREADY_EXISTS).
+	CreateConsent(ctx context.Context, in *CreateConsentRequest, opts ...grpc.CallOption) (*CreateConsentResponse, error)
+	ListConsents(ctx context.Context, in *ListConsentsRequest, opts ...grpc.CallOption) (*ListConsentsResponse, error)
+	GetConsent(ctx context.Context, in *GetConsentRequest, opts ...grpc.CallOption) (*GetConsentResponse, error)
+	ListConsentEvents(ctx context.Context, in *ListConsentEventsRequest, opts ...grpc.CallOption) (*ListConsentEventsResponse, error)
+	// Revokes at once (idempotent by key).
+	RevokeConsent(ctx context.Context, in *RevokeConsentRequest, opts ...grpc.CallOption) (*RevokeConsentResponse, error)
+	// Decides whether the token may read scope, and records the access in the
+	// same transaction that holds the consent row, so a revoke can never be
+	// followed by an allowed read.
+	AuthorizeConsent(ctx context.Context, in *AuthorizeConsentRequest, opts ...grpc.CallOption) (*AuthorizeConsentResponse, error)
 }
 
 type userServiceClient struct {
@@ -117,6 +137,76 @@ func (c *userServiceClient) GetIdentity(ctx context.Context, in *GetIdentityRequ
 	return out, nil
 }
 
+func (c *userServiceClient) ListConsentApps(ctx context.Context, in *ListConsentAppsRequest, opts ...grpc.CallOption) (*ListConsentAppsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListConsentAppsResponse)
+	err := c.cc.Invoke(ctx, UserService_ListConsentApps_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *userServiceClient) CreateConsent(ctx context.Context, in *CreateConsentRequest, opts ...grpc.CallOption) (*CreateConsentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateConsentResponse)
+	err := c.cc.Invoke(ctx, UserService_CreateConsent_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *userServiceClient) ListConsents(ctx context.Context, in *ListConsentsRequest, opts ...grpc.CallOption) (*ListConsentsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListConsentsResponse)
+	err := c.cc.Invoke(ctx, UserService_ListConsents_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *userServiceClient) GetConsent(ctx context.Context, in *GetConsentRequest, opts ...grpc.CallOption) (*GetConsentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetConsentResponse)
+	err := c.cc.Invoke(ctx, UserService_GetConsent_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *userServiceClient) ListConsentEvents(ctx context.Context, in *ListConsentEventsRequest, opts ...grpc.CallOption) (*ListConsentEventsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListConsentEventsResponse)
+	err := c.cc.Invoke(ctx, UserService_ListConsentEvents_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *userServiceClient) RevokeConsent(ctx context.Context, in *RevokeConsentRequest, opts ...grpc.CallOption) (*RevokeConsentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RevokeConsentResponse)
+	err := c.cc.Invoke(ctx, UserService_RevokeConsent_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *userServiceClient) AuthorizeConsent(ctx context.Context, in *AuthorizeConsentRequest, opts ...grpc.CallOption) (*AuthorizeConsentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AuthorizeConsentResponse)
+	err := c.cc.Invoke(ctx, UserService_AuthorizeConsent_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // UserServiceServer is the server API for UserService service.
 // All implementations must embed UnimplementedUserServiceServer
 // for forward compatibility.
@@ -137,6 +227,19 @@ type UserServiceServer interface {
 	ListKycReviews(context.Context, *ListKycReviewsRequest) (*ListKycReviewsResponse, error)
 	// The verified identity, for account-service (includes the full CPF).
 	GetIdentity(context.Context, *GetIdentityRequest) (*GetIdentityResponse, error)
+	// Simulated data-sharing consents (DB-48; not Open Finance Brasil).
+	ListConsentApps(context.Context, *ListConsentAppsRequest) (*ListConsentAppsResponse, error)
+	// Grants a consent (idempotent by key; same key + other body is ALREADY_EXISTS).
+	CreateConsent(context.Context, *CreateConsentRequest) (*CreateConsentResponse, error)
+	ListConsents(context.Context, *ListConsentsRequest) (*ListConsentsResponse, error)
+	GetConsent(context.Context, *GetConsentRequest) (*GetConsentResponse, error)
+	ListConsentEvents(context.Context, *ListConsentEventsRequest) (*ListConsentEventsResponse, error)
+	// Revokes at once (idempotent by key).
+	RevokeConsent(context.Context, *RevokeConsentRequest) (*RevokeConsentResponse, error)
+	// Decides whether the token may read scope, and records the access in the
+	// same transaction that holds the consent row, so a revoke can never be
+	// followed by an allowed read.
+	AuthorizeConsent(context.Context, *AuthorizeConsentRequest) (*AuthorizeConsentResponse, error)
 	mustEmbedUnimplementedUserServiceServer()
 }
 
@@ -164,6 +267,27 @@ func (UnimplementedUserServiceServer) ListKycReviews(context.Context, *ListKycRe
 }
 func (UnimplementedUserServiceServer) GetIdentity(context.Context, *GetIdentityRequest) (*GetIdentityResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetIdentity not implemented")
+}
+func (UnimplementedUserServiceServer) ListConsentApps(context.Context, *ListConsentAppsRequest) (*ListConsentAppsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListConsentApps not implemented")
+}
+func (UnimplementedUserServiceServer) CreateConsent(context.Context, *CreateConsentRequest) (*CreateConsentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateConsent not implemented")
+}
+func (UnimplementedUserServiceServer) ListConsents(context.Context, *ListConsentsRequest) (*ListConsentsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListConsents not implemented")
+}
+func (UnimplementedUserServiceServer) GetConsent(context.Context, *GetConsentRequest) (*GetConsentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetConsent not implemented")
+}
+func (UnimplementedUserServiceServer) ListConsentEvents(context.Context, *ListConsentEventsRequest) (*ListConsentEventsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListConsentEvents not implemented")
+}
+func (UnimplementedUserServiceServer) RevokeConsent(context.Context, *RevokeConsentRequest) (*RevokeConsentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RevokeConsent not implemented")
+}
+func (UnimplementedUserServiceServer) AuthorizeConsent(context.Context, *AuthorizeConsentRequest) (*AuthorizeConsentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AuthorizeConsent not implemented")
 }
 func (UnimplementedUserServiceServer) mustEmbedUnimplementedUserServiceServer() {}
 func (UnimplementedUserServiceServer) testEmbeddedByValue()                     {}
@@ -294,6 +418,132 @@ func _UserService_GetIdentity_Handler(srv interface{}, ctx context.Context, dec 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _UserService_ListConsentApps_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListConsentAppsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).ListConsentApps(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_ListConsentApps_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).ListConsentApps(ctx, req.(*ListConsentAppsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _UserService_CreateConsent_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateConsentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).CreateConsent(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_CreateConsent_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).CreateConsent(ctx, req.(*CreateConsentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _UserService_ListConsents_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListConsentsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).ListConsents(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_ListConsents_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).ListConsents(ctx, req.(*ListConsentsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _UserService_GetConsent_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetConsentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).GetConsent(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_GetConsent_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).GetConsent(ctx, req.(*GetConsentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _UserService_ListConsentEvents_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListConsentEventsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).ListConsentEvents(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_ListConsentEvents_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).ListConsentEvents(ctx, req.(*ListConsentEventsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _UserService_RevokeConsent_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RevokeConsentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).RevokeConsent(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_RevokeConsent_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).RevokeConsent(ctx, req.(*RevokeConsentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _UserService_AuthorizeConsent_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AuthorizeConsentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).AuthorizeConsent(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_AuthorizeConsent_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).AuthorizeConsent(ctx, req.(*AuthorizeConsentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // UserService_ServiceDesc is the grpc.ServiceDesc for UserService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -324,6 +574,34 @@ var UserService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetIdentity",
 			Handler:    _UserService_GetIdentity_Handler,
+		},
+		{
+			MethodName: "ListConsentApps",
+			Handler:    _UserService_ListConsentApps_Handler,
+		},
+		{
+			MethodName: "CreateConsent",
+			Handler:    _UserService_CreateConsent_Handler,
+		},
+		{
+			MethodName: "ListConsents",
+			Handler:    _UserService_ListConsents_Handler,
+		},
+		{
+			MethodName: "GetConsent",
+			Handler:    _UserService_GetConsent_Handler,
+		},
+		{
+			MethodName: "ListConsentEvents",
+			Handler:    _UserService_ListConsentEvents_Handler,
+		},
+		{
+			MethodName: "RevokeConsent",
+			Handler:    _UserService_RevokeConsent_Handler,
+		},
+		{
+			MethodName: "AuthorizeConsent",
+			Handler:    _UserService_AuthorizeConsent_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

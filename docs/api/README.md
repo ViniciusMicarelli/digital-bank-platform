@@ -46,6 +46,11 @@
 | `GET` | `/v1/me/sessions` | Where the customer is signed in: `[{id, device, ip, created_at, last_used_at, current}]`, most recently used first |
 | `DELETE` | `/v1/me/sessions/{id}` | End one session → 204 (404 for someone else's or one already ended) |
 | `POST` | `/v1/me/sessions/end-others` | End every session but the one asking → `{ended}` (409 `SESSION_UNKNOWN` for a token from before sessions existed) |
+| `GET` | `/v1/consent-apps` | Fictitious apps that may ask for data sharing, with the scopes each may request (simulated, not Open Finance Brasil). See [consents](consents.md) |
+| `POST` · `GET` | `/v1/consents` | 🔑 Grant a consent (`app_id`, `account_id`, `scopes`, `expires_in_days` ≤ 90; the `mbc_…` token is shown once; 409 `IDEMPOTENCY_CONFLICT`, 422 `CONSENT_TERM_TOO_LONG`) · list the caller's consents |
+| `GET` | `/v1/consents/{id}` · `/v1/consents/{id}/events` | One consent · its audit trail (grant, reads, end). 404 for someone else's |
+| `POST` | `/v1/consents/{id}/revoke` | 🔑 Revoke, effective at once → the consent (`REVOKED`) |
+| `GET` | `/v1/open/balance` · `/statement` · `/cards` | For the **app**: `Authorization: Bearer mbc_…` (a customer token is refused). Scoped, whitelisted, masked, `Cache-Control: no-store`, `X-Simulated: true`, rate limited; every read is audited and decided by user-service. 401 `INVALID_CONSENT_TOKEN`/`CONSENT_REVOKED`/`CONSENT_EXPIRED`, 403 `INSUFFICIENT_SCOPE` |
 | `GET` · `PUT` | `/v1/me/profile` | Profile `{full_name, cpf, birth_date, phone, address{postal_code, street, number, complement, district, city, state}}` (CPF masked in answers) |
 | `POST` | `/v1/me/kyc` | Start identity verification → `kyc_status` (`APPROVED`, `REJECTED`, `MANUAL_REVIEW`, `PENDING`) |
 | `POST` | `/v1/sandbox/kyc/review` | *(sandbox)* `{approve, reason?}` decide a manual review |
