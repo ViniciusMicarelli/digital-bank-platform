@@ -1,9 +1,10 @@
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SessionProvider } from './session'
 import { SignedIn, SignedOut } from './guards'
-import { client, net } from '../lib/api'
+import { client, net, onStreamUnauthorized } from '../lib/api'
 
 vi.mock('./live', () => ({ LiveNotifications: ({ children }: { children: React.ReactNode }) => <>{children}</> }))
 
@@ -55,5 +56,38 @@ describe('session guards', () => {
     client.restore('r1')
     renderAt(`/entrar?voltar=${encodeURIComponent('/pix')}`)
     expect(screen.getByTestId('where').textContent).toBe('/pix')
+  })
+
+  it('a 401 from an active query updates the screen to login immediately without locking the UI', async () => {
+    client.restore('r1')
+    net.fetch = async () => json(401, { error: { code: 'UNAUTHENTICATED' } })
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    function ActivePage() {
+      const q = useQuery({ queryKey: ['accounts-test'], queryFn: () => client.api('GET', '/v1/accounts') })
+      return <p>{q.isLoading ? 'Carregando' : 'Pronto'}</p>
+    }
+    render(
+      <SessionProvider>
+        <QueryClientProvider client={qc}>
+          <MemoryRouter initialEntries={['/pix?aba=chaves']}>
+            <Routes>
+              <Route element={<SignedOut />}><Route path="/entrar" element={<Where />} /></Route>
+              <Route element={<SignedIn />}><Route path="/pix" element={<ActivePage />} /></Route>
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>
+      </SessionProvider>,
+    )
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe(`/entrar?voltar=${encodeURIComponent('/pix?aba=chaves')}`), { timeout: 1000 })
+    expect(client.hasSession()).toBe(false)
+  })
+
+  it('a repeated stream 401 clears the session and redirects to login immediately', async () => {
+    client.restore('r1')
+    renderAt('/pix?aba=historico')
+    expect(screen.getByRole('heading', { name: 'Pix' })).toBeInTheDocument()
+    onStreamUnauthorized(true)
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe(`/entrar?voltar=${encodeURIComponent('/pix?aba=historico')}`), { timeout: 1000 })
+    expect(client.hasSession()).toBe(false)
   })
 })
