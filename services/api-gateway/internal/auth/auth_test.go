@@ -108,3 +108,24 @@ func TestKeyRotationAndCaching(t *testing.T) {
 		t.Fatalf("unknown kids refetched %d times", fetches-before)
 	}
 }
+
+func TestPasskeyAuthenticationMethod(t *testing.T) {
+	k := newKey("passkey")
+	v := NewVerifier(func(context.Context) ([]JWK, error) { return []JWK{k.jwk}, nil })
+	for _, tc := range []struct {
+		amr []string
+		mfa bool
+	}{{[]string{"webauthn"}, true}, {[]string{"pwd", "otp"}, true}, {[]string{"pwd"}, false}, {[]string{"anything"}, false}} {
+		claims := accessClaims{RegisteredClaims: valid("staff"), Role: RoleAnalyst, AMR: tc.amr, SID: "session"}
+		token := jwt.NewWithClaims(jwt.SigningMethodEdDSA, claims)
+		token.Header["kid"] = k.kid
+		signed, err := token.SignedString(k.priv)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, err := v.VerifyAccess(context.Background(), signed)
+		if err != nil || p.MFA != tc.mfa || p.Role != RoleAnalyst {
+			t.Fatalf("amr=%v: %+v %v", tc.amr, p, err)
+		}
+	}
+}

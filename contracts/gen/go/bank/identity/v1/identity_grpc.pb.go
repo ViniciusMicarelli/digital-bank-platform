@@ -19,6 +19,7 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
+	IdentityService_LoginPasskey_FullMethodName        = "/bank.identity.v1.IdentityService/LoginPasskey"
 	IdentityService_Register_FullMethodName            = "/bank.identity.v1.IdentityService/Register"
 	IdentityService_Login_FullMethodName               = "/bank.identity.v1.IdentityService/Login"
 	IdentityService_Refresh_FullMethodName             = "/bank.identity.v1.IdentityService/Refresh"
@@ -40,6 +41,8 @@ const (
 // IdentityService authenticates customers. It issues short-lived Ed25519
 // access tokens (verified by anyone through GetJWKS) and rotating refresh tokens.
 type IdentityServiceClient interface {
+	// Verifies a discoverable UV-required passkey through user-service and issues a staff session.
+	LoginPasskey(ctx context.Context, in *LoginPasskeyRequest, opts ...grpc.CallOption) (*LoginPasskeyResponse, error)
 	Register(ctx context.Context, in *RegisterRequest, opts ...grpc.CallOption) (*RegisterResponse, error)
 	// Fails with UNAUTHENTICATED and reason INVALID_CREDENTIALS, MFA_REQUIRED,
 	// INVALID_MFA_CODE or ACCOUNT_LOCKED.
@@ -76,6 +79,16 @@ type identityServiceClient struct {
 
 func NewIdentityServiceClient(cc grpc.ClientConnInterface) IdentityServiceClient {
 	return &identityServiceClient{cc}
+}
+
+func (c *identityServiceClient) LoginPasskey(ctx context.Context, in *LoginPasskeyRequest, opts ...grpc.CallOption) (*LoginPasskeyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(LoginPasskeyResponse)
+	err := c.cc.Invoke(ctx, IdentityService_LoginPasskey_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (c *identityServiceClient) Register(ctx context.Context, in *RegisterRequest, opts ...grpc.CallOption) (*RegisterResponse, error) {
@@ -205,6 +218,8 @@ func (c *identityServiceClient) RevokeOtherSessions(ctx context.Context, in *Rev
 // IdentityService authenticates customers. It issues short-lived Ed25519
 // access tokens (verified by anyone through GetJWKS) and rotating refresh tokens.
 type IdentityServiceServer interface {
+	// Verifies a discoverable UV-required passkey through user-service and issues a staff session.
+	LoginPasskey(context.Context, *LoginPasskeyRequest) (*LoginPasskeyResponse, error)
 	Register(context.Context, *RegisterRequest) (*RegisterResponse, error)
 	// Fails with UNAUTHENTICATED and reason INVALID_CREDENTIALS, MFA_REQUIRED,
 	// INVALID_MFA_CODE or ACCOUNT_LOCKED.
@@ -243,6 +258,9 @@ type IdentityServiceServer interface {
 // pointer dereference when methods are called.
 type UnimplementedIdentityServiceServer struct{}
 
+func (UnimplementedIdentityServiceServer) LoginPasskey(context.Context, *LoginPasskeyRequest) (*LoginPasskeyResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method LoginPasskey not implemented")
+}
 func (UnimplementedIdentityServiceServer) Register(context.Context, *RegisterRequest) (*RegisterResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Register not implemented")
 }
@@ -298,6 +316,24 @@ func RegisterIdentityServiceServer(s grpc.ServiceRegistrar, srv IdentityServiceS
 		t.testEmbeddedByValue()
 	}
 	s.RegisterService(&IdentityService_ServiceDesc, srv)
+}
+
+func _IdentityService_LoginPasskey_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(LoginPasskeyRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).LoginPasskey(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_LoginPasskey_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).LoginPasskey(ctx, req.(*LoginPasskeyRequest))
+	}
+	return interceptor(ctx, in, info, handler)
 }
 
 func _IdentityService_Register_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
@@ -523,6 +559,10 @@ var IdentityService_ServiceDesc = grpc.ServiceDesc{
 	ServiceName: "bank.identity.v1.IdentityService",
 	HandlerType: (*IdentityServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "LoginPasskey",
+			Handler:    _IdentityService_LoginPasskey_Handler,
+		},
 		{
 			MethodName: "Register",
 			Handler:    _IdentityService_Register_Handler,

@@ -21,6 +21,7 @@ Each ADR records one significant decision: the context, the decision, the altern
 | [0015](0015-encryption.md) | Encryption strategy | Accepted (secrets and CPFs encrypted at rest; KMS pending) |
 | [0016](0016-idempotency.md) | Idempotency keys with request fingerprints | Accepted |
 | [0017](0017-simulated-consents.md) | Simulated data-sharing consents | Accepted |
+| [0018](0018-backoffice-passkeys.md) | Back Office passkeys and authenticated session issuance | Proposed (CTO approved scope; independent review pending) |
 
 ## Lifecycle
 

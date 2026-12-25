@@ -20,6 +20,7 @@ type Server struct {
 	userv1.UnimplementedUserServiceServer
 	app      *application.Service
 	consents *application.Consents
+	passkeys *application.Passkeys
 }
 
 func NewServer(app *application.Service) *Server { return &Server{app: app} }

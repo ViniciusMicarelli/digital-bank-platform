@@ -124,16 +124,16 @@ func (t *txStore) SaveCredentials(ctx context.Context, c domain.Credentials) err
 }
 
 func (t *txStore) InsertRefreshToken(ctx context.Context, r ports.RefreshToken) error {
-	_, err := t.tx.Exec(ctx, `INSERT INTO refresh_tokens (id, family_id, customer_id, token_hash, expires_at)
-		VALUES ($1, $2, $3, $4, $5)`, r.ID, r.FamilyID, r.CustomerID, r.Hash, r.ExpiresAt)
+	_, err := t.tx.Exec(ctx, `INSERT INTO refresh_tokens (id, family_id, customer_id, token_hash, expires_at, amr)
+		VALUES ($1, $2, $3, $4, $5, $6)`, r.ID, r.FamilyID, r.CustomerID, r.Hash, r.ExpiresAt, r.AMR)
 	return err
 }
 
 func (t *txStore) RefreshTokenForUpdate(ctx context.Context, hash []byte) (ports.RefreshToken, error) {
 	var r ports.RefreshToken
-	err := t.tx.QueryRow(ctx, `SELECT id, family_id, customer_id, token_hash, expires_at, revoked_at
+	err := t.tx.QueryRow(ctx, `SELECT id, family_id, customer_id, token_hash, expires_at, revoked_at, amr
 		FROM refresh_tokens WHERE token_hash = $1 FOR UPDATE`, hash).
-		Scan(&r.ID, &r.FamilyID, &r.CustomerID, &r.Hash, &r.ExpiresAt, &r.RevokedAt)
+		Scan(&r.ID, &r.FamilyID, &r.CustomerID, &r.Hash, &r.ExpiresAt, &r.RevokedAt, &r.AMR)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return r, fmt.Errorf("%w: refresh token", domain.ErrNotFound)
 	}

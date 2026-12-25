@@ -19,6 +19,7 @@ type RefreshToken struct {
 	Hash       []byte
 	ExpiresAt  time.Time
 	RevokedAt  *time.Time
+	AMR        []string
 }
 
 // StoredKey is a signing key as persisted: the private key is encrypted.

@@ -31,10 +31,11 @@ type TokenPair struct {
 }
 
 type Service struct {
-	store ports.Store
-	box   *secretbox.Box
-	log   *slog.Logger
-	now   func() time.Time
+	store         ports.Store
+	box           *secretbox.Box
+	log           *slog.Logger
+	now           func() time.Time
+	verifyPasskey func(context.Context, string, []byte) (string, error)
 
 	mu       sync.Mutex
 	active   *domain.SigningKey
@@ -268,7 +269,7 @@ func (s *Service) Refresh(ctx context.Context, token, ip string) (TokenPair, err
 			return err
 		}
 		var nextID uuid.UUID
-		if pair, nextID, err = s.issue(ctx, tx, rt.CustomerID, rt.FamilyID, c, now); err != nil {
+		if pair, nextID, err = s.issue(ctx, tx, rt.CustomerID, rt.FamilyID, c, now, rt.AMR...); err != nil {
 			return err
 		}
 		if err := tx.TouchSession(ctx, rt.FamilyID, ip, now); err != nil {
@@ -362,19 +363,22 @@ func (s *Service) RevokeOtherSessions(ctx context.Context, customer, keep uuid.U
 }
 
 // issue signs an access token and stores a new refresh token in family.
-func (s *Service) issue(ctx context.Context, tx ports.Tx, customer, family uuid.UUID, c domain.Credentials, now time.Time) (TokenPair, uuid.UUID, error) {
+func (s *Service) issue(ctx context.Context, tx ports.Tx, customer, family uuid.UUID, c domain.Credentials, now time.Time, amr ...string) (TokenPair, uuid.UUID, error) {
 	key, err := s.signingKey(ctx)
 	if err != nil {
 		return TokenPair{}, uuid.Nil, err
 	}
-	access, accessExp, err := domain.SignAccessToken(key, customer, c.Role, c.SessionAMR(), family, now)
+	if len(amr) == 0 {
+		amr = c.SessionAMR()
+	}
+	access, accessExp, err := domain.SignAccessToken(key, customer, c.Role, amr, family, now)
 	if err != nil {
 		return TokenPair{}, uuid.Nil, err
 	}
 	refresh, hash := domain.NewRefreshToken()
 	rt := ports.RefreshToken{
 		ID: uuid.Must(uuid.NewV7()), FamilyID: family, CustomerID: customer,
-		Hash: hash, ExpiresAt: now.Add(domain.RefreshTokenTTL),
+		Hash: hash, ExpiresAt: now.Add(domain.RefreshTokenTTL), AMR: amr,
 	}
 	if err := tx.InsertRefreshToken(ctx, rt); err != nil {
 		return TokenPair{}, uuid.Nil, err
