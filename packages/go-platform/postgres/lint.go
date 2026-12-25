@@ -15,10 +15,11 @@ var (
 	createIndexAny    = regexp.MustCompile(`(?i)\bCREATE\s+(?:UNIQUE\s+)?INDEX\b`)
 	concurrently      = regexp.MustCompile(`(?i)\bCONCURRENTLY\b`)
 	createIndexConc   = regexp.MustCompile(`(?i)\bCREATE\s+(?:UNIQUE\s+)?INDEX\s+CONCURRENTLY\b`)
+	createIndexConcIf = regexp.MustCompile(`(?i)\bCREATE\s+(?:UNIQUE\s+)?INDEX\s+CONCURRENTLY\s+IF\s+NOT\s+EXISTS\b`)
 	createIndexName   = regexp.MustCompile(`(?i)CREATE\s+(?:UNIQUE\s+)?INDEX\s+CONCURRENTLY\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:"([^"]+)"|([a-z_][a-z0-9_]*))`)
 	createIndexTable  = regexp.MustCompile(`(?is)\bCREATE\s+(?:UNIQUE\s+)?INDEX\s+(?:IF\s+NOT\s+EXISTS\s+)?[^\s]+\s+ON\s+(?:ONLY\s+)?("?[a-z_][a-z0-9_.]*"?)`)
-	createConcNoIfNot = regexp.MustCompile(`(?i)\bCREATE\s+(?:UNIQUE\s+)?INDEX\s+CONCURRENTLY\s+(?:[^I\s]|I[^F])`)
-	dropConcNoIf      = regexp.MustCompile(`(?i)\bDROP\s+INDEX\s+CONCURRENTLY\s+(?:[^I\s]|I[^F])`)
+	dropIndexConc     = regexp.MustCompile(`(?i)\bDROP\s+INDEX\s+CONCURRENTLY\b`)
+	dropIndexConcIf   = regexp.MustCompile(`(?i)\bDROP\s+INDEX\s+CONCURRENTLY\s+IF\s+EXISTS\b`)
 	createTable       = regexp.MustCompile(`(?i)\bCREATE\s+(?:UNLOGGED\s+|TEMP(?:ORARY)?\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?("?[a-z_][a-z0-9_.]*"?)`)
 )
 
@@ -50,10 +51,10 @@ func LintMigration(name, sql string) []string {
 	if concurrently.MatchString(code) && !noTx {
 		out = append(out, "uses CONCURRENTLY, so the first line must be \""+NoTransactionMarker+"\"")
 	}
-	if createConcNoIfNot.MatchString(code) {
+	if createIndexConc.MatchString(code) && !createIndexConcIf.MatchString(code) {
 		out = append(out, "CREATE INDEX CONCURRENTLY must use IF NOT EXISTS (a retry after a failure must not fail)")
 	}
-	if dropConcNoIf.MatchString(code) {
+	if dropIndexConc.MatchString(code) && !dropIndexConcIf.MatchString(code) {
 		out = append(out, "DROP INDEX CONCURRENTLY must use IF EXISTS")
 	}
 	if noTx {
