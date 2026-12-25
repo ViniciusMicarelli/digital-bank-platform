@@ -119,7 +119,7 @@ func (a *API) staff(next http.HandlerFunc) http.HandlerFunc {
 		}
 		if !principal(r.Context()).MFA {
 			writeError(w, r.Context(), http.StatusForbidden, "MFA_REQUIRED",
-				"the back office requires MFA: enroll TOTP at POST /v1/auth/mfa/totp, then sign in again")
+				"the back office requires MFA: sign in with TOTP or a registered passkey")
 			return
 		}
 		a.log.InfoContext(r.Context(), "back-office request", "analyst_id", customerID(r.Context()), "method", r.Method, "path", r.URL.Path)

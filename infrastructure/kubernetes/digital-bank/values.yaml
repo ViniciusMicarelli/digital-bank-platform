@@ -86,6 +86,7 @@ services:
     metricsPort: 9106
     callers: [api-gateway]
     env:
+      USER_ADDR: user-service:9012
       KMS_ADDR: kms-service:9008
   card-service:
     port: 9007
@@ -120,7 +121,7 @@ services:
   user-service:
     port: 9012
     metricsPort: 9112
-    callers: [api-gateway, account-service]
+    callers: [api-gateway, account-service, identity-service]
     env:
       KMS_ADDR: kms-service:9008
   savings-service:

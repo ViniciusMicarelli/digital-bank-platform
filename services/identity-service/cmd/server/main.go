@@ -10,6 +10,7 @@ import (
 	"time"
 
 	identityv1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/identity/v1"
+	userv1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/user/v1"
 	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/config"
 	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/grpcserver"
 	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/kafka"
@@ -55,6 +56,20 @@ func main() {
 		os.Exit(1)
 	}
 	app := application.New(pgstore.NewStore(pool), box, log)
+	usersConn, err := grpcserver.Dial(config.String("USER_ADDR", "127.0.0.1:9012"))
+	if err != nil {
+		log.Error("dial user-service", "error", err)
+		os.Exit(1)
+	}
+	defer usersConn.Close()
+	users := userv1.NewUserServiceClient(usersConn)
+	app.WithPasskeyVerifier(func(ctx context.Context, ceremony string, body []byte) (string, error) {
+		result, err := users.FinishPasskeyLogin(ctx, &userv1.FinishPasskeyLoginRequest{CeremonyId: ceremony, CredentialJson: body})
+		if err != nil {
+			return "", err
+		}
+		return result.GetAnalystId(), nil
+	})
 	// Development / demo: back-office analysts from the environment, as
 	// "email:TOTPSECRET" pairs (the back office requires MFA, and four-eyes
 	// approvals need two analysts).

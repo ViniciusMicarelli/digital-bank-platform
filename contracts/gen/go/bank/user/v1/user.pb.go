@@ -1829,6 +1829,626 @@ func (x *AuthorizeConsentResponse) GetAccountId() string {
 	return ""
 }
 
+type BeginPasskeyRegistrationRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AnalystId     string                 `protobuf:"bytes,1,opt,name=analyst_id,json=analystId,proto3" json:"analyst_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BeginPasskeyRegistrationRequest) Reset() {
+	*x = BeginPasskeyRegistrationRequest{}
+	mi := &file_bank_user_v1_user_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BeginPasskeyRegistrationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BeginPasskeyRegistrationRequest) ProtoMessage() {}
+
+func (x *BeginPasskeyRegistrationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_user_v1_user_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BeginPasskeyRegistrationRequest.ProtoReflect.Descriptor instead.
+func (*BeginPasskeyRegistrationRequest) Descriptor() ([]byte, []int) {
+	return file_bank_user_v1_user_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *BeginPasskeyRegistrationRequest) GetAnalystId() string {
+	if x != nil {
+		return x.AnalystId
+	}
+	return ""
+}
+
+type BeginPasskeyRegistrationResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CeremonyId    string                 `protobuf:"bytes,1,opt,name=ceremony_id,json=ceremonyId,proto3" json:"ceremony_id,omitempty"`
+	OptionsJson   []byte                 `protobuf:"bytes,2,opt,name=options_json,json=optionsJson,proto3" json:"options_json,omitempty"`
+	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BeginPasskeyRegistrationResponse) Reset() {
+	*x = BeginPasskeyRegistrationResponse{}
+	mi := &file_bank_user_v1_user_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BeginPasskeyRegistrationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BeginPasskeyRegistrationResponse) ProtoMessage() {}
+
+func (x *BeginPasskeyRegistrationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_user_v1_user_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BeginPasskeyRegistrationResponse.ProtoReflect.Descriptor instead.
+func (*BeginPasskeyRegistrationResponse) Descriptor() ([]byte, []int) {
+	return file_bank_user_v1_user_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *BeginPasskeyRegistrationResponse) GetCeremonyId() string {
+	if x != nil {
+		return x.CeremonyId
+	}
+	return ""
+}
+
+func (x *BeginPasskeyRegistrationResponse) GetOptionsJson() []byte {
+	if x != nil {
+		return x.OptionsJson
+	}
+	return nil
+}
+
+func (x *BeginPasskeyRegistrationResponse) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
+type FinishPasskeyRegistrationRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	AnalystId      string                 `protobuf:"bytes,1,opt,name=analyst_id,json=analystId,proto3" json:"analyst_id,omitempty"`
+	CeremonyId     string                 `protobuf:"bytes,2,opt,name=ceremony_id,json=ceremonyId,proto3" json:"ceremony_id,omitempty"`
+	CredentialJson []byte                 `protobuf:"bytes,3,opt,name=credential_json,json=credentialJson,proto3" json:"credential_json,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *FinishPasskeyRegistrationRequest) Reset() {
+	*x = FinishPasskeyRegistrationRequest{}
+	mi := &file_bank_user_v1_user_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FinishPasskeyRegistrationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FinishPasskeyRegistrationRequest) ProtoMessage() {}
+
+func (x *FinishPasskeyRegistrationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_user_v1_user_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FinishPasskeyRegistrationRequest.ProtoReflect.Descriptor instead.
+func (*FinishPasskeyRegistrationRequest) Descriptor() ([]byte, []int) {
+	return file_bank_user_v1_user_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *FinishPasskeyRegistrationRequest) GetAnalystId() string {
+	if x != nil {
+		return x.AnalystId
+	}
+	return ""
+}
+
+func (x *FinishPasskeyRegistrationRequest) GetCeremonyId() string {
+	if x != nil {
+		return x.CeremonyId
+	}
+	return ""
+}
+
+func (x *FinishPasskeyRegistrationRequest) GetCredentialJson() []byte {
+	if x != nil {
+		return x.CredentialJson
+	}
+	return nil
+}
+
+type FinishPasskeyRegistrationResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FinishPasskeyRegistrationResponse) Reset() {
+	*x = FinishPasskeyRegistrationResponse{}
+	mi := &file_bank_user_v1_user_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FinishPasskeyRegistrationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FinishPasskeyRegistrationResponse) ProtoMessage() {}
+
+func (x *FinishPasskeyRegistrationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_user_v1_user_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FinishPasskeyRegistrationResponse.ProtoReflect.Descriptor instead.
+func (*FinishPasskeyRegistrationResponse) Descriptor() ([]byte, []int) {
+	return file_bank_user_v1_user_proto_rawDescGZIP(), []int{34}
+}
+
+type BeginPasskeyLoginRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BeginPasskeyLoginRequest) Reset() {
+	*x = BeginPasskeyLoginRequest{}
+	mi := &file_bank_user_v1_user_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BeginPasskeyLoginRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BeginPasskeyLoginRequest) ProtoMessage() {}
+
+func (x *BeginPasskeyLoginRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_user_v1_user_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BeginPasskeyLoginRequest.ProtoReflect.Descriptor instead.
+func (*BeginPasskeyLoginRequest) Descriptor() ([]byte, []int) {
+	return file_bank_user_v1_user_proto_rawDescGZIP(), []int{35}
+}
+
+type BeginPasskeyLoginResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CeremonyId    string                 `protobuf:"bytes,1,opt,name=ceremony_id,json=ceremonyId,proto3" json:"ceremony_id,omitempty"`
+	OptionsJson   []byte                 `protobuf:"bytes,2,opt,name=options_json,json=optionsJson,proto3" json:"options_json,omitempty"`
+	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BeginPasskeyLoginResponse) Reset() {
+	*x = BeginPasskeyLoginResponse{}
+	mi := &file_bank_user_v1_user_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BeginPasskeyLoginResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BeginPasskeyLoginResponse) ProtoMessage() {}
+
+func (x *BeginPasskeyLoginResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_user_v1_user_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BeginPasskeyLoginResponse.ProtoReflect.Descriptor instead.
+func (*BeginPasskeyLoginResponse) Descriptor() ([]byte, []int) {
+	return file_bank_user_v1_user_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *BeginPasskeyLoginResponse) GetCeremonyId() string {
+	if x != nil {
+		return x.CeremonyId
+	}
+	return ""
+}
+
+func (x *BeginPasskeyLoginResponse) GetOptionsJson() []byte {
+	if x != nil {
+		return x.OptionsJson
+	}
+	return nil
+}
+
+func (x *BeginPasskeyLoginResponse) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
+type FinishPasskeyLoginRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	CeremonyId     string                 `protobuf:"bytes,1,opt,name=ceremony_id,json=ceremonyId,proto3" json:"ceremony_id,omitempty"`
+	CredentialJson []byte                 `protobuf:"bytes,2,opt,name=credential_json,json=credentialJson,proto3" json:"credential_json,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *FinishPasskeyLoginRequest) Reset() {
+	*x = FinishPasskeyLoginRequest{}
+	mi := &file_bank_user_v1_user_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FinishPasskeyLoginRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FinishPasskeyLoginRequest) ProtoMessage() {}
+
+func (x *FinishPasskeyLoginRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_user_v1_user_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FinishPasskeyLoginRequest.ProtoReflect.Descriptor instead.
+func (*FinishPasskeyLoginRequest) Descriptor() ([]byte, []int) {
+	return file_bank_user_v1_user_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *FinishPasskeyLoginRequest) GetCeremonyId() string {
+	if x != nil {
+		return x.CeremonyId
+	}
+	return ""
+}
+
+func (x *FinishPasskeyLoginRequest) GetCredentialJson() []byte {
+	if x != nil {
+		return x.CredentialJson
+	}
+	return nil
+}
+
+type FinishPasskeyLoginResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AnalystId     string                 `protobuf:"bytes,1,opt,name=analyst_id,json=analystId,proto3" json:"analyst_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FinishPasskeyLoginResponse) Reset() {
+	*x = FinishPasskeyLoginResponse{}
+	mi := &file_bank_user_v1_user_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FinishPasskeyLoginResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FinishPasskeyLoginResponse) ProtoMessage() {}
+
+func (x *FinishPasskeyLoginResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_user_v1_user_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FinishPasskeyLoginResponse.ProtoReflect.Descriptor instead.
+func (*FinishPasskeyLoginResponse) Descriptor() ([]byte, []int) {
+	return file_bank_user_v1_user_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *FinishPasskeyLoginResponse) GetAnalystId() string {
+	if x != nil {
+		return x.AnalystId
+	}
+	return ""
+}
+
+type ListPasskeysRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AnalystId     string                 `protobuf:"bytes,1,opt,name=analyst_id,json=analystId,proto3" json:"analyst_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPasskeysRequest) Reset() {
+	*x = ListPasskeysRequest{}
+	mi := &file_bank_user_v1_user_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPasskeysRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPasskeysRequest) ProtoMessage() {}
+
+func (x *ListPasskeysRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_user_v1_user_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPasskeysRequest.ProtoReflect.Descriptor instead.
+func (*ListPasskeysRequest) Descriptor() ([]byte, []int) {
+	return file_bank_user_v1_user_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *ListPasskeysRequest) GetAnalystId() string {
+	if x != nil {
+		return x.AnalystId
+	}
+	return ""
+}
+
+type ListPasskeysResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Credentials   []*PasskeySummary      `protobuf:"bytes,1,rep,name=credentials,proto3" json:"credentials,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPasskeysResponse) Reset() {
+	*x = ListPasskeysResponse{}
+	mi := &file_bank_user_v1_user_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPasskeysResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPasskeysResponse) ProtoMessage() {}
+
+func (x *ListPasskeysResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_user_v1_user_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPasskeysResponse.ProtoReflect.Descriptor instead.
+func (*ListPasskeysResponse) Descriptor() ([]byte, []int) {
+	return file_bank_user_v1_user_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *ListPasskeysResponse) GetCredentials() []*PasskeySummary {
+	if x != nil {
+		return x.Credentials
+	}
+	return nil
+}
+
+type DeletePasskeyRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AnalystId     string                 `protobuf:"bytes,1,opt,name=analyst_id,json=analystId,proto3" json:"analyst_id,omitempty"`
+	CredentialId  string                 `protobuf:"bytes,2,opt,name=credential_id,json=credentialId,proto3" json:"credential_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeletePasskeyRequest) Reset() {
+	*x = DeletePasskeyRequest{}
+	mi := &file_bank_user_v1_user_proto_msgTypes[41]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeletePasskeyRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeletePasskeyRequest) ProtoMessage() {}
+
+func (x *DeletePasskeyRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_user_v1_user_proto_msgTypes[41]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeletePasskeyRequest.ProtoReflect.Descriptor instead.
+func (*DeletePasskeyRequest) Descriptor() ([]byte, []int) {
+	return file_bank_user_v1_user_proto_rawDescGZIP(), []int{41}
+}
+
+func (x *DeletePasskeyRequest) GetAnalystId() string {
+	if x != nil {
+		return x.AnalystId
+	}
+	return ""
+}
+
+func (x *DeletePasskeyRequest) GetCredentialId() string {
+	if x != nil {
+		return x.CredentialId
+	}
+	return ""
+}
+
+type DeletePasskeyResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeletePasskeyResponse) Reset() {
+	*x = DeletePasskeyResponse{}
+	mi := &file_bank_user_v1_user_proto_msgTypes[42]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeletePasskeyResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeletePasskeyResponse) ProtoMessage() {}
+
+func (x *DeletePasskeyResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_user_v1_user_proto_msgTypes[42]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeletePasskeyResponse.ProtoReflect.Descriptor instead.
+func (*DeletePasskeyResponse) Descriptor() ([]byte, []int) {
+	return file_bank_user_v1_user_proto_rawDescGZIP(), []int{42}
+}
+
+type PasskeySummary struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PasskeySummary) Reset() {
+	*x = PasskeySummary{}
+	mi := &file_bank_user_v1_user_proto_msgTypes[43]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PasskeySummary) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PasskeySummary) ProtoMessage() {}
+
+func (x *PasskeySummary) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_user_v1_user_proto_msgTypes[43]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PasskeySummary.ProtoReflect.Descriptor instead.
+func (*PasskeySummary) Descriptor() ([]byte, []int) {
+	return file_bank_user_v1_user_proto_rawDescGZIP(), []int{43}
+}
+
+func (x *PasskeySummary) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *PasskeySummary) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
 var File_bank_user_v1_user_proto protoreflect.FileDescriptor
 
 const file_bank_user_v1_user_proto_rawDesc = "" +
@@ -1987,8 +2607,58 @@ const file_bank_user_v1_user_proto_rawDesc = "" +
 	"\vcustomer_id\x18\x02 \x01(\tR\n" +
 	"customerId\x12\x1d\n" +
 	"\n" +
-	"account_id\x18\x03 \x01(\tR\taccountId2\x8a\t\n" +
-	"\vUserService\x12O\n" +
+	"account_id\x18\x03 \x01(\tR\taccountId\"@\n" +
+	"\x1fBeginPasskeyRegistrationRequest\x12\x1d\n" +
+	"\n" +
+	"analyst_id\x18\x01 \x01(\tR\tanalystId\"\xa1\x01\n" +
+	" BeginPasskeyRegistrationResponse\x12\x1f\n" +
+	"\vceremony_id\x18\x01 \x01(\tR\n" +
+	"ceremonyId\x12!\n" +
+	"\foptions_json\x18\x02 \x01(\fR\voptionsJson\x129\n" +
+	"\n" +
+	"expires_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\x8b\x01\n" +
+	" FinishPasskeyRegistrationRequest\x12\x1d\n" +
+	"\n" +
+	"analyst_id\x18\x01 \x01(\tR\tanalystId\x12\x1f\n" +
+	"\vceremony_id\x18\x02 \x01(\tR\n" +
+	"ceremonyId\x12'\n" +
+	"\x0fcredential_json\x18\x03 \x01(\fR\x0ecredentialJson\"#\n" +
+	"!FinishPasskeyRegistrationResponse\"\x1a\n" +
+	"\x18BeginPasskeyLoginRequest\"\x9a\x01\n" +
+	"\x19BeginPasskeyLoginResponse\x12\x1f\n" +
+	"\vceremony_id\x18\x01 \x01(\tR\n" +
+	"ceremonyId\x12!\n" +
+	"\foptions_json\x18\x02 \x01(\fR\voptionsJson\x129\n" +
+	"\n" +
+	"expires_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"e\n" +
+	"\x19FinishPasskeyLoginRequest\x12\x1f\n" +
+	"\vceremony_id\x18\x01 \x01(\tR\n" +
+	"ceremonyId\x12'\n" +
+	"\x0fcredential_json\x18\x02 \x01(\fR\x0ecredentialJson\";\n" +
+	"\x1aFinishPasskeyLoginResponse\x12\x1d\n" +
+	"\n" +
+	"analyst_id\x18\x01 \x01(\tR\tanalystId\"4\n" +
+	"\x13ListPasskeysRequest\x12\x1d\n" +
+	"\n" +
+	"analyst_id\x18\x01 \x01(\tR\tanalystId\"V\n" +
+	"\x14ListPasskeysResponse\x12>\n" +
+	"\vcredentials\x18\x01 \x03(\v2\x1c.bank.user.v1.PasskeySummaryR\vcredentials\"Z\n" +
+	"\x14DeletePasskeyRequest\x12\x1d\n" +
+	"\n" +
+	"analyst_id\x18\x01 \x01(\tR\tanalystId\x12#\n" +
+	"\rcredential_id\x18\x02 \x01(\tR\fcredentialId\"\x17\n" +
+	"\x15DeletePasskeyResponse\"[\n" +
+	"\x0ePasskeySummary\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x129\n" +
+	"\n" +
+	"created_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt2\x83\x0e\n" +
+	"\vUserService\x12y\n" +
+	"\x18BeginPasskeyRegistration\x12-.bank.user.v1.BeginPasskeyRegistrationRequest\x1a..bank.user.v1.BeginPasskeyRegistrationResponse\x12|\n" +
+	"\x19FinishPasskeyRegistration\x12..bank.user.v1.FinishPasskeyRegistrationRequest\x1a/.bank.user.v1.FinishPasskeyRegistrationResponse\x12d\n" +
+	"\x11BeginPasskeyLogin\x12&.bank.user.v1.BeginPasskeyLoginRequest\x1a'.bank.user.v1.BeginPasskeyLoginResponse\x12g\n" +
+	"\x12FinishPasskeyLogin\x12'.bank.user.v1.FinishPasskeyLoginRequest\x1a(.bank.user.v1.FinishPasskeyLoginResponse\x12U\n" +
+	"\fListPasskeys\x12!.bank.user.v1.ListPasskeysRequest\x1a\".bank.user.v1.ListPasskeysResponse\x12X\n" +
+	"\rDeletePasskey\x12\".bank.user.v1.DeletePasskeyRequest\x1a#.bank.user.v1.DeletePasskeyResponse\x12O\n" +
 	"\n" +
 	"GetProfile\x12\x1f.bank.user.v1.GetProfileRequest\x1a .bank.user.v1.GetProfileResponse\x12X\n" +
 	"\rUpsertProfile\x12\".bank.user.v1.UpsertProfileRequest\x1a#.bank.user.v1.UpsertProfileResponse\x12L\n" +
@@ -2018,44 +2688,57 @@ func file_bank_user_v1_user_proto_rawDescGZIP() []byte {
 	return file_bank_user_v1_user_proto_rawDescData
 }
 
-var file_bank_user_v1_user_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
+var file_bank_user_v1_user_proto_msgTypes = make([]protoimpl.MessageInfo, 44)
 var file_bank_user_v1_user_proto_goTypes = []any{
-	(*Address)(nil),                   // 0: bank.user.v1.Address
-	(*Profile)(nil),                   // 1: bank.user.v1.Profile
-	(*GetProfileRequest)(nil),         // 2: bank.user.v1.GetProfileRequest
-	(*GetProfileResponse)(nil),        // 3: bank.user.v1.GetProfileResponse
-	(*UpsertProfileRequest)(nil),      // 4: bank.user.v1.UpsertProfileRequest
-	(*UpsertProfileResponse)(nil),     // 5: bank.user.v1.UpsertProfileResponse
-	(*SubmitKycRequest)(nil),          // 6: bank.user.v1.SubmitKycRequest
-	(*SubmitKycResponse)(nil),         // 7: bank.user.v1.SubmitKycResponse
-	(*ReviewKycRequest)(nil),          // 8: bank.user.v1.ReviewKycRequest
-	(*ListKycReviewsRequest)(nil),     // 9: bank.user.v1.ListKycReviewsRequest
-	(*ListKycReviewsResponse)(nil),    // 10: bank.user.v1.ListKycReviewsResponse
-	(*ReviewKycResponse)(nil),         // 11: bank.user.v1.ReviewKycResponse
-	(*GetIdentityRequest)(nil),        // 12: bank.user.v1.GetIdentityRequest
-	(*GetIdentityResponse)(nil),       // 13: bank.user.v1.GetIdentityResponse
-	(*ConsentApp)(nil),                // 14: bank.user.v1.ConsentApp
-	(*ListConsentAppsRequest)(nil),    // 15: bank.user.v1.ListConsentAppsRequest
-	(*ListConsentAppsResponse)(nil),   // 16: bank.user.v1.ListConsentAppsResponse
-	(*Consent)(nil),                   // 17: bank.user.v1.Consent
-	(*CreateConsentRequest)(nil),      // 18: bank.user.v1.CreateConsentRequest
-	(*CreateConsentResponse)(nil),     // 19: bank.user.v1.CreateConsentResponse
-	(*ListConsentsRequest)(nil),       // 20: bank.user.v1.ListConsentsRequest
-	(*ListConsentsResponse)(nil),      // 21: bank.user.v1.ListConsentsResponse
-	(*GetConsentRequest)(nil),         // 22: bank.user.v1.GetConsentRequest
-	(*GetConsentResponse)(nil),        // 23: bank.user.v1.GetConsentResponse
-	(*ConsentEvent)(nil),              // 24: bank.user.v1.ConsentEvent
-	(*ListConsentEventsRequest)(nil),  // 25: bank.user.v1.ListConsentEventsRequest
-	(*ListConsentEventsResponse)(nil), // 26: bank.user.v1.ListConsentEventsResponse
-	(*RevokeConsentRequest)(nil),      // 27: bank.user.v1.RevokeConsentRequest
-	(*RevokeConsentResponse)(nil),     // 28: bank.user.v1.RevokeConsentResponse
-	(*AuthorizeConsentRequest)(nil),   // 29: bank.user.v1.AuthorizeConsentRequest
-	(*AuthorizeConsentResponse)(nil),  // 30: bank.user.v1.AuthorizeConsentResponse
-	(*timestamppb.Timestamp)(nil),     // 31: google.protobuf.Timestamp
+	(*Address)(nil),                           // 0: bank.user.v1.Address
+	(*Profile)(nil),                           // 1: bank.user.v1.Profile
+	(*GetProfileRequest)(nil),                 // 2: bank.user.v1.GetProfileRequest
+	(*GetProfileResponse)(nil),                // 3: bank.user.v1.GetProfileResponse
+	(*UpsertProfileRequest)(nil),              // 4: bank.user.v1.UpsertProfileRequest
+	(*UpsertProfileResponse)(nil),             // 5: bank.user.v1.UpsertProfileResponse
+	(*SubmitKycRequest)(nil),                  // 6: bank.user.v1.SubmitKycRequest
+	(*SubmitKycResponse)(nil),                 // 7: bank.user.v1.SubmitKycResponse
+	(*ReviewKycRequest)(nil),                  // 8: bank.user.v1.ReviewKycRequest
+	(*ListKycReviewsRequest)(nil),             // 9: bank.user.v1.ListKycReviewsRequest
+	(*ListKycReviewsResponse)(nil),            // 10: bank.user.v1.ListKycReviewsResponse
+	(*ReviewKycResponse)(nil),                 // 11: bank.user.v1.ReviewKycResponse
+	(*GetIdentityRequest)(nil),                // 12: bank.user.v1.GetIdentityRequest
+	(*GetIdentityResponse)(nil),               // 13: bank.user.v1.GetIdentityResponse
+	(*ConsentApp)(nil),                        // 14: bank.user.v1.ConsentApp
+	(*ListConsentAppsRequest)(nil),            // 15: bank.user.v1.ListConsentAppsRequest
+	(*ListConsentAppsResponse)(nil),           // 16: bank.user.v1.ListConsentAppsResponse
+	(*Consent)(nil),                           // 17: bank.user.v1.Consent
+	(*CreateConsentRequest)(nil),              // 18: bank.user.v1.CreateConsentRequest
+	(*CreateConsentResponse)(nil),             // 19: bank.user.v1.CreateConsentResponse
+	(*ListConsentsRequest)(nil),               // 20: bank.user.v1.ListConsentsRequest
+	(*ListConsentsResponse)(nil),              // 21: bank.user.v1.ListConsentsResponse
+	(*GetConsentRequest)(nil),                 // 22: bank.user.v1.GetConsentRequest
+	(*GetConsentResponse)(nil),                // 23: bank.user.v1.GetConsentResponse
+	(*ConsentEvent)(nil),                      // 24: bank.user.v1.ConsentEvent
+	(*ListConsentEventsRequest)(nil),          // 25: bank.user.v1.ListConsentEventsRequest
+	(*ListConsentEventsResponse)(nil),         // 26: bank.user.v1.ListConsentEventsResponse
+	(*RevokeConsentRequest)(nil),              // 27: bank.user.v1.RevokeConsentRequest
+	(*RevokeConsentResponse)(nil),             // 28: bank.user.v1.RevokeConsentResponse
+	(*AuthorizeConsentRequest)(nil),           // 29: bank.user.v1.AuthorizeConsentRequest
+	(*AuthorizeConsentResponse)(nil),          // 30: bank.user.v1.AuthorizeConsentResponse
+	(*BeginPasskeyRegistrationRequest)(nil),   // 31: bank.user.v1.BeginPasskeyRegistrationRequest
+	(*BeginPasskeyRegistrationResponse)(nil),  // 32: bank.user.v1.BeginPasskeyRegistrationResponse
+	(*FinishPasskeyRegistrationRequest)(nil),  // 33: bank.user.v1.FinishPasskeyRegistrationRequest
+	(*FinishPasskeyRegistrationResponse)(nil), // 34: bank.user.v1.FinishPasskeyRegistrationResponse
+	(*BeginPasskeyLoginRequest)(nil),          // 35: bank.user.v1.BeginPasskeyLoginRequest
+	(*BeginPasskeyLoginResponse)(nil),         // 36: bank.user.v1.BeginPasskeyLoginResponse
+	(*FinishPasskeyLoginRequest)(nil),         // 37: bank.user.v1.FinishPasskeyLoginRequest
+	(*FinishPasskeyLoginResponse)(nil),        // 38: bank.user.v1.FinishPasskeyLoginResponse
+	(*ListPasskeysRequest)(nil),               // 39: bank.user.v1.ListPasskeysRequest
+	(*ListPasskeysResponse)(nil),              // 40: bank.user.v1.ListPasskeysResponse
+	(*DeletePasskeyRequest)(nil),              // 41: bank.user.v1.DeletePasskeyRequest
+	(*DeletePasskeyResponse)(nil),             // 42: bank.user.v1.DeletePasskeyResponse
+	(*PasskeySummary)(nil),                    // 43: bank.user.v1.PasskeySummary
+	(*timestamppb.Timestamp)(nil),             // 44: google.protobuf.Timestamp
 }
 var file_bank_user_v1_user_proto_depIdxs = []int32{
 	0,  // 0: bank.user.v1.Profile.address:type_name -> bank.user.v1.Address
-	31, // 1: bank.user.v1.Profile.updated_at:type_name -> google.protobuf.Timestamp
+	44, // 1: bank.user.v1.Profile.updated_at:type_name -> google.protobuf.Timestamp
 	1,  // 2: bank.user.v1.GetProfileResponse.profile:type_name -> bank.user.v1.Profile
 	0,  // 3: bank.user.v1.UpsertProfileRequest.address:type_name -> bank.user.v1.Address
 	1,  // 4: bank.user.v1.UpsertProfileResponse.profile:type_name -> bank.user.v1.Profile
@@ -2064,47 +2747,63 @@ var file_bank_user_v1_user_proto_depIdxs = []int32{
 	1,  // 7: bank.user.v1.ReviewKycResponse.profile:type_name -> bank.user.v1.Profile
 	14, // 8: bank.user.v1.ListConsentAppsResponse.apps:type_name -> bank.user.v1.ConsentApp
 	14, // 9: bank.user.v1.Consent.app:type_name -> bank.user.v1.ConsentApp
-	31, // 10: bank.user.v1.Consent.created_at:type_name -> google.protobuf.Timestamp
-	31, // 11: bank.user.v1.Consent.expires_at:type_name -> google.protobuf.Timestamp
-	31, // 12: bank.user.v1.Consent.revoked_at:type_name -> google.protobuf.Timestamp
-	31, // 13: bank.user.v1.Consent.last_access_at:type_name -> google.protobuf.Timestamp
+	44, // 10: bank.user.v1.Consent.created_at:type_name -> google.protobuf.Timestamp
+	44, // 11: bank.user.v1.Consent.expires_at:type_name -> google.protobuf.Timestamp
+	44, // 12: bank.user.v1.Consent.revoked_at:type_name -> google.protobuf.Timestamp
+	44, // 13: bank.user.v1.Consent.last_access_at:type_name -> google.protobuf.Timestamp
 	17, // 14: bank.user.v1.CreateConsentResponse.consent:type_name -> bank.user.v1.Consent
 	17, // 15: bank.user.v1.ListConsentsResponse.consents:type_name -> bank.user.v1.Consent
 	17, // 16: bank.user.v1.GetConsentResponse.consent:type_name -> bank.user.v1.Consent
-	31, // 17: bank.user.v1.ConsentEvent.at:type_name -> google.protobuf.Timestamp
+	44, // 17: bank.user.v1.ConsentEvent.at:type_name -> google.protobuf.Timestamp
 	24, // 18: bank.user.v1.ListConsentEventsResponse.events:type_name -> bank.user.v1.ConsentEvent
 	17, // 19: bank.user.v1.RevokeConsentResponse.consent:type_name -> bank.user.v1.Consent
-	2,  // 20: bank.user.v1.UserService.GetProfile:input_type -> bank.user.v1.GetProfileRequest
-	4,  // 21: bank.user.v1.UserService.UpsertProfile:input_type -> bank.user.v1.UpsertProfileRequest
-	6,  // 22: bank.user.v1.UserService.SubmitKyc:input_type -> bank.user.v1.SubmitKycRequest
-	8,  // 23: bank.user.v1.UserService.ReviewKyc:input_type -> bank.user.v1.ReviewKycRequest
-	9,  // 24: bank.user.v1.UserService.ListKycReviews:input_type -> bank.user.v1.ListKycReviewsRequest
-	12, // 25: bank.user.v1.UserService.GetIdentity:input_type -> bank.user.v1.GetIdentityRequest
-	15, // 26: bank.user.v1.UserService.ListConsentApps:input_type -> bank.user.v1.ListConsentAppsRequest
-	18, // 27: bank.user.v1.UserService.CreateConsent:input_type -> bank.user.v1.CreateConsentRequest
-	20, // 28: bank.user.v1.UserService.ListConsents:input_type -> bank.user.v1.ListConsentsRequest
-	22, // 29: bank.user.v1.UserService.GetConsent:input_type -> bank.user.v1.GetConsentRequest
-	25, // 30: bank.user.v1.UserService.ListConsentEvents:input_type -> bank.user.v1.ListConsentEventsRequest
-	27, // 31: bank.user.v1.UserService.RevokeConsent:input_type -> bank.user.v1.RevokeConsentRequest
-	29, // 32: bank.user.v1.UserService.AuthorizeConsent:input_type -> bank.user.v1.AuthorizeConsentRequest
-	3,  // 33: bank.user.v1.UserService.GetProfile:output_type -> bank.user.v1.GetProfileResponse
-	5,  // 34: bank.user.v1.UserService.UpsertProfile:output_type -> bank.user.v1.UpsertProfileResponse
-	7,  // 35: bank.user.v1.UserService.SubmitKyc:output_type -> bank.user.v1.SubmitKycResponse
-	11, // 36: bank.user.v1.UserService.ReviewKyc:output_type -> bank.user.v1.ReviewKycResponse
-	10, // 37: bank.user.v1.UserService.ListKycReviews:output_type -> bank.user.v1.ListKycReviewsResponse
-	13, // 38: bank.user.v1.UserService.GetIdentity:output_type -> bank.user.v1.GetIdentityResponse
-	16, // 39: bank.user.v1.UserService.ListConsentApps:output_type -> bank.user.v1.ListConsentAppsResponse
-	19, // 40: bank.user.v1.UserService.CreateConsent:output_type -> bank.user.v1.CreateConsentResponse
-	21, // 41: bank.user.v1.UserService.ListConsents:output_type -> bank.user.v1.ListConsentsResponse
-	23, // 42: bank.user.v1.UserService.GetConsent:output_type -> bank.user.v1.GetConsentResponse
-	26, // 43: bank.user.v1.UserService.ListConsentEvents:output_type -> bank.user.v1.ListConsentEventsResponse
-	28, // 44: bank.user.v1.UserService.RevokeConsent:output_type -> bank.user.v1.RevokeConsentResponse
-	30, // 45: bank.user.v1.UserService.AuthorizeConsent:output_type -> bank.user.v1.AuthorizeConsentResponse
-	33, // [33:46] is the sub-list for method output_type
-	20, // [20:33] is the sub-list for method input_type
-	20, // [20:20] is the sub-list for extension type_name
-	20, // [20:20] is the sub-list for extension extendee
-	0,  // [0:20] is the sub-list for field type_name
+	44, // 20: bank.user.v1.BeginPasskeyRegistrationResponse.expires_at:type_name -> google.protobuf.Timestamp
+	44, // 21: bank.user.v1.BeginPasskeyLoginResponse.expires_at:type_name -> google.protobuf.Timestamp
+	43, // 22: bank.user.v1.ListPasskeysResponse.credentials:type_name -> bank.user.v1.PasskeySummary
+	44, // 23: bank.user.v1.PasskeySummary.created_at:type_name -> google.protobuf.Timestamp
+	31, // 24: bank.user.v1.UserService.BeginPasskeyRegistration:input_type -> bank.user.v1.BeginPasskeyRegistrationRequest
+	33, // 25: bank.user.v1.UserService.FinishPasskeyRegistration:input_type -> bank.user.v1.FinishPasskeyRegistrationRequest
+	35, // 26: bank.user.v1.UserService.BeginPasskeyLogin:input_type -> bank.user.v1.BeginPasskeyLoginRequest
+	37, // 27: bank.user.v1.UserService.FinishPasskeyLogin:input_type -> bank.user.v1.FinishPasskeyLoginRequest
+	39, // 28: bank.user.v1.UserService.ListPasskeys:input_type -> bank.user.v1.ListPasskeysRequest
+	41, // 29: bank.user.v1.UserService.DeletePasskey:input_type -> bank.user.v1.DeletePasskeyRequest
+	2,  // 30: bank.user.v1.UserService.GetProfile:input_type -> bank.user.v1.GetProfileRequest
+	4,  // 31: bank.user.v1.UserService.UpsertProfile:input_type -> bank.user.v1.UpsertProfileRequest
+	6,  // 32: bank.user.v1.UserService.SubmitKyc:input_type -> bank.user.v1.SubmitKycRequest
+	8,  // 33: bank.user.v1.UserService.ReviewKyc:input_type -> bank.user.v1.ReviewKycRequest
+	9,  // 34: bank.user.v1.UserService.ListKycReviews:input_type -> bank.user.v1.ListKycReviewsRequest
+	12, // 35: bank.user.v1.UserService.GetIdentity:input_type -> bank.user.v1.GetIdentityRequest
+	15, // 36: bank.user.v1.UserService.ListConsentApps:input_type -> bank.user.v1.ListConsentAppsRequest
+	18, // 37: bank.user.v1.UserService.CreateConsent:input_type -> bank.user.v1.CreateConsentRequest
+	20, // 38: bank.user.v1.UserService.ListConsents:input_type -> bank.user.v1.ListConsentsRequest
+	22, // 39: bank.user.v1.UserService.GetConsent:input_type -> bank.user.v1.GetConsentRequest
+	25, // 40: bank.user.v1.UserService.ListConsentEvents:input_type -> bank.user.v1.ListConsentEventsRequest
+	27, // 41: bank.user.v1.UserService.RevokeConsent:input_type -> bank.user.v1.RevokeConsentRequest
+	29, // 42: bank.user.v1.UserService.AuthorizeConsent:input_type -> bank.user.v1.AuthorizeConsentRequest
+	32, // 43: bank.user.v1.UserService.BeginPasskeyRegistration:output_type -> bank.user.v1.BeginPasskeyRegistrationResponse
+	34, // 44: bank.user.v1.UserService.FinishPasskeyRegistration:output_type -> bank.user.v1.FinishPasskeyRegistrationResponse
+	36, // 45: bank.user.v1.UserService.BeginPasskeyLogin:output_type -> bank.user.v1.BeginPasskeyLoginResponse
+	38, // 46: bank.user.v1.UserService.FinishPasskeyLogin:output_type -> bank.user.v1.FinishPasskeyLoginResponse
+	40, // 47: bank.user.v1.UserService.ListPasskeys:output_type -> bank.user.v1.ListPasskeysResponse
+	42, // 48: bank.user.v1.UserService.DeletePasskey:output_type -> bank.user.v1.DeletePasskeyResponse
+	3,  // 49: bank.user.v1.UserService.GetProfile:output_type -> bank.user.v1.GetProfileResponse
+	5,  // 50: bank.user.v1.UserService.UpsertProfile:output_type -> bank.user.v1.UpsertProfileResponse
+	7,  // 51: bank.user.v1.UserService.SubmitKyc:output_type -> bank.user.v1.SubmitKycResponse
+	11, // 52: bank.user.v1.UserService.ReviewKyc:output_type -> bank.user.v1.ReviewKycResponse
+	10, // 53: bank.user.v1.UserService.ListKycReviews:output_type -> bank.user.v1.ListKycReviewsResponse
+	13, // 54: bank.user.v1.UserService.GetIdentity:output_type -> bank.user.v1.GetIdentityResponse
+	16, // 55: bank.user.v1.UserService.ListConsentApps:output_type -> bank.user.v1.ListConsentAppsResponse
+	19, // 56: bank.user.v1.UserService.CreateConsent:output_type -> bank.user.v1.CreateConsentResponse
+	21, // 57: bank.user.v1.UserService.ListConsents:output_type -> bank.user.v1.ListConsentsResponse
+	23, // 58: bank.user.v1.UserService.GetConsent:output_type -> bank.user.v1.GetConsentResponse
+	26, // 59: bank.user.v1.UserService.ListConsentEvents:output_type -> bank.user.v1.ListConsentEventsResponse
+	28, // 60: bank.user.v1.UserService.RevokeConsent:output_type -> bank.user.v1.RevokeConsentResponse
+	30, // 61: bank.user.v1.UserService.AuthorizeConsent:output_type -> bank.user.v1.AuthorizeConsentResponse
+	43, // [43:62] is the sub-list for method output_type
+	24, // [24:43] is the sub-list for method input_type
+	24, // [24:24] is the sub-list for extension type_name
+	24, // [24:24] is the sub-list for extension extendee
+	0,  // [0:24] is the sub-list for field type_name
 }
 
 func init() { file_bank_user_v1_user_proto_init() }
@@ -2118,7 +2817,7 @@ func file_bank_user_v1_user_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_bank_user_v1_user_proto_rawDesc), len(file_bank_user_v1_user_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   31,
+			NumMessages:   44,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

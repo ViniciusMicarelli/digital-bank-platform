@@ -7,6 +7,8 @@ import "google/protobuf/timestamp.proto";
 // IdentityService authenticates customers. It issues short-lived Ed25519
 // access tokens (verified by anyone through GetJWKS) and rotating refresh tokens.
 service IdentityService {
+  // Verifies a discoverable UV-required passkey through user-service and issues a staff session.
+  rpc LoginPasskey(LoginPasskeyRequest) returns (LoginPasskeyResponse);
   rpc Register(RegisterRequest) returns (RegisterResponse);
   // Fails with UNAUTHENTICATED and reason INVALID_CREDENTIALS, MFA_REQUIRED,
   // INVALID_MFA_CODE or ACCOUNT_LOCKED.
@@ -171,4 +173,16 @@ message RevokeOtherSessionsRequest {
 
 message RevokeOtherSessionsResponse {
   int32 revoked = 1;
+}
+
+message LoginPasskeyRequest {
+  string ceremony_id = 1;
+  bytes credential_json = 2;
+  string user_agent = 3;
+  string ip = 4;
+}
+
+message LoginPasskeyResponse {
+  string customer_id = 1;
+  TokenPair tokens = 2;
 }

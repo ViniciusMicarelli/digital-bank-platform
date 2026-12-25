@@ -6,6 +6,7 @@ import (
 	"context"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/grpcserver"
 	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/kafka"
 	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/kms"
+	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/mtls"
 	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/postgres"
 	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/telemetry"
 	"github.com/ViniciusMicarelli/digital-bank-platform/services/user-service/internal/adapters/bureau"
@@ -56,11 +58,20 @@ func main() {
 	app := application.New(store, bureau.Simulator{}, log)
 	consents := application.NewConsents(pgstore.NewConsentStore(pool), key, log)
 
+	var passkeys *application.Passkeys
+	if rp := config.String("WEBAUTHN_RP_ID", ""); rp != "" || config.String("WEBAUTHN_ORIGINS", "") != "" {
+		passkeys, err = application.NewPasskeys(pgstore.NewPasskeyStore(pool), rp, strings.Split(config.String("WEBAUTHN_ORIGINS", ""), ","))
+		if err != nil {
+			log.Error("passkey config", "error", err)
+			os.Exit(1)
+		}
+	}
 	go kafka.RunOutboxRelay(ctx, pool, log, kafka.Brokers(config.String("KAFKA_BROKERS", "")))
 	go app.RunRetries(ctx, config.Duration("RETRY_INTERVAL", 10*time.Second), 10*time.Second)
 	go consents.Run(ctx, config.Duration("CONSENT_EXPIRY_INTERVAL", time.Minute), config.Duration("CONSENT_SUMMARY_INTERVAL", time.Hour))
 	go postgres.RunRetention(ctx, pool, log, []postgres.RetentionRule{
 		postgres.OutboxRetention(7 * 24 * time.Hour),
+		{Name: "staff_passkey_challenges", Table: "staff_passkey_challenges", Where: "expires_at < $1", Keep: time.Hour},
 		// An idempotency key only has to outlive any client retry (ADR-0016).
 		{Name: "consent_requests", Table: "consent_requests", Where: "created_at < $1", Keep: 30 * 24 * time.Hour},
 	}, time.Hour)
@@ -70,8 +81,11 @@ func main() {
 		log.Error("tls", "error", err)
 		os.Exit(1)
 	}
+	if mtls.FromEnv().Enabled() {
+		srvOpts.UnaryInterceptors = append(srvOpts.UnaryInterceptors, grpcapi.AuthorizePasskeys())
+	}
 	srv := grpcserver.New(log, srvOpts)
-	userv1.RegisterUserServiceServer(srv, grpcapi.NewServer(app).WithConsents(consents))
+	userv1.RegisterUserServiceServer(srv, grpcapi.NewServer(app).WithConsents(consents).WithPasskeys(passkeys))
 	if err := grpcserver.Serve(ctx, log, srv, config.String("GRPC_ADDR", ":9012")); err != nil {
 		log.Error("serve", "error", err)
 		os.Exit(1)

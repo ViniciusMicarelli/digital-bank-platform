@@ -136,11 +136,13 @@ services:
     volumes:
       - ./infrastructure/certs:/certs:ro
     environment:
+      WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID:-}
+      WEBAUTHN_ORIGINS: ${WEBAUTHN_ORIGINS:-}
       KMS_ADDR: kms-service:9008
       TLS_CA: /certs/ca.pem
       TLS_CERT: /certs/user-service.pem
       TLS_KEY: /certs/user-service-key.pem
-      ALLOWED_CALLERS: api-gateway,account-service,dev-client
+      ALLOWED_CALLERS: api-gateway,account-service,identity-service,dev-client
       DATABASE_URL: postgres://bank:bank@postgres:5432/users?sslmode=disable
       KAFKA_BROKERS: kafka:9092
       OTEL_EXPORTER_OTLP_ENDPOINT: jaeger:4317
@@ -308,6 +310,7 @@ services:
       # MFA; four-eyes approvals need two). Never in production.
       BOOTSTRAP_ANALYSTS: analista@digitalbank.dev:JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP,revisora@digitalbank.dev:KRSXG5CTMVRXEZLUKRSXG5CTMVRXEZLU
       BOOTSTRAP_ANALYST_PASSWORD: correct horse battery staple
+      USER_ADDR: user-service:9012
       KMS_ADDR: kms-service:9008
       TLS_CA: /certs/ca.pem
       TLS_CERT: /certs/identity-service.pem

@@ -99,7 +99,7 @@ type Principal struct {
 	// "CUSTOMER" or "ANALYST".
 	Role string
 	// MFA is true when the session was opened with a second factor
-	// (the token's amr has "otp").
+	// (the token's amr has "otp" or a user-verified "webauthn").
 	MFA bool
 	// Session is the login the token belongs to ("sid"); empty for tokens
 	// issued before sessions were tracked.
@@ -112,7 +112,7 @@ func (v *Verifier) VerifyAccess(ctx context.Context, token string) (Principal, e
 	if err := v.parse(ctx, token, Audience, claims); err != nil || claims.Subject == "" {
 		return Principal{}, ErrInvalidToken
 	}
-	p := Principal{Subject: claims.Subject, Role: claims.Role, MFA: slices.Contains(claims.AMR, "otp"), Session: claims.SID}
+	p := Principal{Subject: claims.Subject, Role: claims.Role, MFA: (slices.Contains(claims.AMR, "otp") || slices.Contains(claims.AMR, "webauthn")), Session: claims.SID}
 	if p.Role == "" {
 		p.Role = "CUSTOMER"
 	}
