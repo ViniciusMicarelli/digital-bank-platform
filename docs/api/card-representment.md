@@ -1,10 +1,33 @@
-# DB-49: card representment and arbitration (contract proposal)
+# DB-49: card representment and arbitration
 
-Status: **DRAFT, pending CTO financial policy decision**. No endpoint, protobuf
-addition, database migration or runtime behaviour described below is implemented
-by this document. This is an early review artifact, not a released API contract.
+Status: **Implemented (CTO Policy 2 — Bank Absorbs Loss)**.
 Only synthetic data and simulated network events are in scope. No UI, merge,
 production deployment or real money movement is authorized.
+
+## Adopted financial policy (CTO decision)
+
+**Policy 2 (Bank Absorbs Loss)** was selected as the safest, backwards-compatible
+policy with the existing `OPEN -> WON` behavior:
+
+- `DecideDispute(won=true)` (`OPEN -> WON`) continues to credit the customer
+  immediately (`card-clearing -> customer account` for debit, `card-clearing ->
+  credit-receivables` for credit) and transitions `case_stage` to
+  `CHARGEBACK_DECIDED`.
+- `SubmitRepresentment` requires the initial `DISPUTE` refund to be settled
+  (`status != 'PENDING'`, refusing with `REFUND_PENDING` otherwise) so an
+  in-flight refund can never race final arbitration.
+- On `DecideArbitration(won=true)` (`FINAL` / `WON`), the customer keeps the
+  initial refund and no second refund is issued.
+- On `DecideArbitration(won=false)` (`FINAL` / `LOST`), the customer's initial
+  refund remains final and untouched. If the initial refund `COMPLETED`,
+  `card-service` persists a durable `dispute_settlements` intent (`PENDING`)
+  and posts a balanced ledger entry via `LedgerService.PostEntry` with
+  idempotency key `card-dispute-loss:<settlement-id>`:
+  - Debit `card-dispute-loss` (`00000000-0000-0000-0000-000000000009`): `-amount`
+  - Credit `card-clearing` (`00000000-0000-0000-0000-000000000003`): `+amount`
+  If the ledger is temporarily unavailable, `RecoverOnce` retries the exact
+  same settlement key until acknowledged. If the initial refund `FAILED`, no
+  bank-loss posting is needed and the unrefunded dispute reservation is released.
 
 ## Verified baseline
 

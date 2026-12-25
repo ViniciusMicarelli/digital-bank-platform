@@ -19,26 +19,31 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	CardService_IssueCard_FullMethodName          = "/bank.card.v1.CardService/IssueCard"
-	CardService_GetCard_FullMethodName            = "/bank.card.v1.CardService/GetCard"
-	CardService_ListCards_FullMethodName          = "/bank.card.v1.CardService/ListCards"
-	CardService_BlockCard_FullMethodName          = "/bank.card.v1.CardService/BlockCard"
-	CardService_UnblockCard_FullMethodName        = "/bank.card.v1.CardService/UnblockCard"
-	CardService_UpdateControls_FullMethodName     = "/bank.card.v1.CardService/UpdateControls"
-	CardService_SetMonthlyLimit_FullMethodName    = "/bank.card.v1.CardService/SetMonthlyLimit"
-	CardService_RevealCardDetails_FullMethodName  = "/bank.card.v1.CardService/RevealCardDetails"
-	CardService_TokenizeCard_FullMethodName       = "/bank.card.v1.CardService/TokenizeCard"
-	CardService_ListTokens_FullMethodName         = "/bank.card.v1.CardService/ListTokens"
-	CardService_UpdateToken_FullMethodName        = "/bank.card.v1.CardService/UpdateToken"
-	CardService_Authorize_FullMethodName          = "/bank.card.v1.CardService/Authorize"
-	CardService_Clear_FullMethodName              = "/bank.card.v1.CardService/Clear"
-	CardService_Reverse_FullMethodName            = "/bank.card.v1.CardService/Reverse"
-	CardService_Refund_FullMethodName             = "/bank.card.v1.CardService/Refund"
-	CardService_ListAuthorizations_FullMethodName = "/bank.card.v1.CardService/ListAuthorizations"
-	CardService_OpenDispute_FullMethodName        = "/bank.card.v1.CardService/OpenDispute"
-	CardService_GetDispute_FullMethodName         = "/bank.card.v1.CardService/GetDispute"
-	CardService_ListDisputes_FullMethodName       = "/bank.card.v1.CardService/ListDisputes"
-	CardService_DecideDispute_FullMethodName      = "/bank.card.v1.CardService/DecideDispute"
+	CardService_IssueCard_FullMethodName           = "/bank.card.v1.CardService/IssueCard"
+	CardService_GetCard_FullMethodName             = "/bank.card.v1.CardService/GetCard"
+	CardService_ListCards_FullMethodName           = "/bank.card.v1.CardService/ListCards"
+	CardService_BlockCard_FullMethodName           = "/bank.card.v1.CardService/BlockCard"
+	CardService_UnblockCard_FullMethodName         = "/bank.card.v1.CardService/UnblockCard"
+	CardService_UpdateControls_FullMethodName      = "/bank.card.v1.CardService/UpdateControls"
+	CardService_SetMonthlyLimit_FullMethodName     = "/bank.card.v1.CardService/SetMonthlyLimit"
+	CardService_RevealCardDetails_FullMethodName   = "/bank.card.v1.CardService/RevealCardDetails"
+	CardService_TokenizeCard_FullMethodName        = "/bank.card.v1.CardService/TokenizeCard"
+	CardService_ListTokens_FullMethodName          = "/bank.card.v1.CardService/ListTokens"
+	CardService_UpdateToken_FullMethodName         = "/bank.card.v1.CardService/UpdateToken"
+	CardService_Authorize_FullMethodName           = "/bank.card.v1.CardService/Authorize"
+	CardService_Clear_FullMethodName               = "/bank.card.v1.CardService/Clear"
+	CardService_Reverse_FullMethodName             = "/bank.card.v1.CardService/Reverse"
+	CardService_Refund_FullMethodName              = "/bank.card.v1.CardService/Refund"
+	CardService_ListAuthorizations_FullMethodName  = "/bank.card.v1.CardService/ListAuthorizations"
+	CardService_OpenDispute_FullMethodName         = "/bank.card.v1.CardService/OpenDispute"
+	CardService_GetDispute_FullMethodName          = "/bank.card.v1.CardService/GetDispute"
+	CardService_ListDisputes_FullMethodName        = "/bank.card.v1.CardService/ListDisputes"
+	CardService_DecideDispute_FullMethodName       = "/bank.card.v1.CardService/DecideDispute"
+	CardService_SubmitRepresentment_FullMethodName = "/bank.card.v1.CardService/SubmitRepresentment"
+	CardService_StartArbitration_FullMethodName    = "/bank.card.v1.CardService/StartArbitration"
+	CardService_DecideArbitration_FullMethodName   = "/bank.card.v1.CardService/DecideArbitration"
+	CardService_ListDisputeEvidence_FullMethodName = "/bank.card.v1.CardService/ListDisputeEvidence"
+	CardService_GetDisputeEvidence_FullMethodName  = "/bank.card.v1.CardService/GetDisputeEvidence"
 )
 
 // CardServiceClient is the client API for CardService service.
@@ -90,6 +95,12 @@ type CardServiceClient interface {
 	// An analyst's decision: won refunds the disputed amount; lost needs a
 	// reason. Fails with FAILED_PRECONDITION and reason DISPUTE_NOT_OPEN.
 	DecideDispute(ctx context.Context, in *DecideDisputeRequest, opts ...grpc.CallOption) (*DecideDisputeResponse, error)
+	// DB-49: post-chargeback representment and arbitration (backoffice-only).
+	SubmitRepresentment(ctx context.Context, in *SubmitRepresentmentRequest, opts ...grpc.CallOption) (*SubmitRepresentmentResponse, error)
+	StartArbitration(ctx context.Context, in *StartArbitrationRequest, opts ...grpc.CallOption) (*StartArbitrationResponse, error)
+	DecideArbitration(ctx context.Context, in *DecideArbitrationRequest, opts ...grpc.CallOption) (*DecideArbitrationResponse, error)
+	ListDisputeEvidence(ctx context.Context, in *ListDisputeEvidenceRequest, opts ...grpc.CallOption) (*ListDisputeEvidenceResponse, error)
+	GetDisputeEvidence(ctx context.Context, in *GetDisputeEvidenceRequest, opts ...grpc.CallOption) (*GetDisputeEvidenceResponse, error)
 }
 
 type cardServiceClient struct {
@@ -300,6 +311,56 @@ func (c *cardServiceClient) DecideDispute(ctx context.Context, in *DecideDispute
 	return out, nil
 }
 
+func (c *cardServiceClient) SubmitRepresentment(ctx context.Context, in *SubmitRepresentmentRequest, opts ...grpc.CallOption) (*SubmitRepresentmentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SubmitRepresentmentResponse)
+	err := c.cc.Invoke(ctx, CardService_SubmitRepresentment_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *cardServiceClient) StartArbitration(ctx context.Context, in *StartArbitrationRequest, opts ...grpc.CallOption) (*StartArbitrationResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(StartArbitrationResponse)
+	err := c.cc.Invoke(ctx, CardService_StartArbitration_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *cardServiceClient) DecideArbitration(ctx context.Context, in *DecideArbitrationRequest, opts ...grpc.CallOption) (*DecideArbitrationResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DecideArbitrationResponse)
+	err := c.cc.Invoke(ctx, CardService_DecideArbitration_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *cardServiceClient) ListDisputeEvidence(ctx context.Context, in *ListDisputeEvidenceRequest, opts ...grpc.CallOption) (*ListDisputeEvidenceResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListDisputeEvidenceResponse)
+	err := c.cc.Invoke(ctx, CardService_ListDisputeEvidence_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *cardServiceClient) GetDisputeEvidence(ctx context.Context, in *GetDisputeEvidenceRequest, opts ...grpc.CallOption) (*GetDisputeEvidenceResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetDisputeEvidenceResponse)
+	err := c.cc.Invoke(ctx, CardService_GetDisputeEvidence_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // CardServiceServer is the server API for CardService service.
 // All implementations must embed UnimplementedCardServiceServer
 // for forward compatibility.
@@ -349,6 +410,12 @@ type CardServiceServer interface {
 	// An analyst's decision: won refunds the disputed amount; lost needs a
 	// reason. Fails with FAILED_PRECONDITION and reason DISPUTE_NOT_OPEN.
 	DecideDispute(context.Context, *DecideDisputeRequest) (*DecideDisputeResponse, error)
+	// DB-49: post-chargeback representment and arbitration (backoffice-only).
+	SubmitRepresentment(context.Context, *SubmitRepresentmentRequest) (*SubmitRepresentmentResponse, error)
+	StartArbitration(context.Context, *StartArbitrationRequest) (*StartArbitrationResponse, error)
+	DecideArbitration(context.Context, *DecideArbitrationRequest) (*DecideArbitrationResponse, error)
+	ListDisputeEvidence(context.Context, *ListDisputeEvidenceRequest) (*ListDisputeEvidenceResponse, error)
+	GetDisputeEvidence(context.Context, *GetDisputeEvidenceRequest) (*GetDisputeEvidenceResponse, error)
 	mustEmbedUnimplementedCardServiceServer()
 }
 
@@ -418,6 +485,21 @@ func (UnimplementedCardServiceServer) ListDisputes(context.Context, *ListDispute
 }
 func (UnimplementedCardServiceServer) DecideDispute(context.Context, *DecideDisputeRequest) (*DecideDisputeResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DecideDispute not implemented")
+}
+func (UnimplementedCardServiceServer) SubmitRepresentment(context.Context, *SubmitRepresentmentRequest) (*SubmitRepresentmentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SubmitRepresentment not implemented")
+}
+func (UnimplementedCardServiceServer) StartArbitration(context.Context, *StartArbitrationRequest) (*StartArbitrationResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method StartArbitration not implemented")
+}
+func (UnimplementedCardServiceServer) DecideArbitration(context.Context, *DecideArbitrationRequest) (*DecideArbitrationResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DecideArbitration not implemented")
+}
+func (UnimplementedCardServiceServer) ListDisputeEvidence(context.Context, *ListDisputeEvidenceRequest) (*ListDisputeEvidenceResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListDisputeEvidence not implemented")
+}
+func (UnimplementedCardServiceServer) GetDisputeEvidence(context.Context, *GetDisputeEvidenceRequest) (*GetDisputeEvidenceResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetDisputeEvidence not implemented")
 }
 func (UnimplementedCardServiceServer) mustEmbedUnimplementedCardServiceServer() {}
 func (UnimplementedCardServiceServer) testEmbeddedByValue()                     {}
@@ -800,6 +882,96 @@ func _CardService_DecideDispute_Handler(srv interface{}, ctx context.Context, de
 	return interceptor(ctx, in, info, handler)
 }
 
+func _CardService_SubmitRepresentment_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SubmitRepresentmentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CardServiceServer).SubmitRepresentment(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CardService_SubmitRepresentment_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CardServiceServer).SubmitRepresentment(ctx, req.(*SubmitRepresentmentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _CardService_StartArbitration_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(StartArbitrationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CardServiceServer).StartArbitration(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CardService_StartArbitration_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CardServiceServer).StartArbitration(ctx, req.(*StartArbitrationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _CardService_DecideArbitration_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DecideArbitrationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CardServiceServer).DecideArbitration(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CardService_DecideArbitration_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CardServiceServer).DecideArbitration(ctx, req.(*DecideArbitrationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _CardService_ListDisputeEvidence_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListDisputeEvidenceRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CardServiceServer).ListDisputeEvidence(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CardService_ListDisputeEvidence_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CardServiceServer).ListDisputeEvidence(ctx, req.(*ListDisputeEvidenceRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _CardService_GetDisputeEvidence_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetDisputeEvidenceRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CardServiceServer).GetDisputeEvidence(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CardService_GetDisputeEvidence_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CardServiceServer).GetDisputeEvidence(ctx, req.(*GetDisputeEvidenceRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // CardService_ServiceDesc is the grpc.ServiceDesc for CardService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -886,6 +1058,26 @@ var CardService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DecideDispute",
 			Handler:    _CardService_DecideDispute_Handler,
+		},
+		{
+			MethodName: "SubmitRepresentment",
+			Handler:    _CardService_SubmitRepresentment_Handler,
+		},
+		{
+			MethodName: "StartArbitration",
+			Handler:    _CardService_StartArbitration_Handler,
+		},
+		{
+			MethodName: "DecideArbitration",
+			Handler:    _CardService_DecideArbitration_Handler,
+		},
+		{
+			MethodName: "ListDisputeEvidence",
+			Handler:    _CardService_ListDisputeEvidence_Handler,
+		},
+		{
+			MethodName: "GetDisputeEvidence",
+			Handler:    _CardService_GetDisputeEvidence_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

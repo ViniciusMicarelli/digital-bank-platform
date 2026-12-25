@@ -13,7 +13,9 @@ import (
 	accountv1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/account/v1"
 	cardv1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/card/v1"
 	creditv1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/credit/v1"
+	ledgerv1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/ledger/v1"
 	txv1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/transaction/v1"
+	"google.golang.org/grpc"
 	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/config"
 	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/grpcserver"
 	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/kafka"
@@ -65,6 +67,12 @@ func main() {
 		os.Exit(1)
 	}
 	defer creditConn.Close()
+	ledgerConn, err := grpcserver.Dial(config.String("LEDGER_ADDR", "127.0.0.1:9001"))
+	if err != nil {
+		log.Error("dial ledger", "error", err)
+		os.Exit(1)
+	}
+	defer ledgerConn.Close()
 
 	// Vault master key (PAN encryption, PAN index and CVV keys derive from
 	// it), unwrapped by kms-service.
@@ -84,6 +92,7 @@ func main() {
 		clients.NewTransactions(txv1.NewTransactionServiceClient(txConn)),
 		clients.NewCredit(creditv1.NewCreditServiceClient(creditConn)),
 		keys, log)
+	app.SetLedger(clients.NewLedger(ledgerv1.NewLedgerServiceClient(ledgerConn)))
 
 	brokers := kafka.Brokers(config.String("KAFKA_BROKERS", ""))
 	go kafka.RunOutboxRelay(ctx, pool, log, brokers)
@@ -105,6 +114,8 @@ func main() {
 		log.Error("tls", "error", err)
 		os.Exit(1)
 	}
+	srvOpts.UnaryInterceptors = append(srvOpts.UnaryInterceptors, grpcapi.CallerPolicy())
+	srvOpts.ServerOptions = append(srvOpts.ServerOptions, grpc.MaxRecvMsgSize(8<<20))
 	srv := grpcserver.New(log, srvOpts)
 	cardv1.RegisterCardServiceServer(srv, grpcapi.NewServer(app))
 	if err := grpcserver.Serve(ctx, log, srv, config.String("GRPC_ADDR", ":9007")); err != nil {

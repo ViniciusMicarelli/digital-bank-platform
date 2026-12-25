@@ -456,7 +456,7 @@ func TestDisputes(t *testing.T) {
 	if _, err := e.svc.Refund(e.ctx, a.ID, "rf-1", 1_00); reasonOf(err) != "REFUND_TOO_LARGE" {
 		t.Fatalf("refund under dispute: %v", err)
 	}
-	if list, _ := e.svc.Disputes(e.ctx, uuid.Nil, domain.DisputeOpen, 10); len(list) != 1 {
+	if list, _ := e.svc.Disputes(e.ctx, uuid.Nil, domain.DisputeOpen, domain.StageNone, 10); len(list) != 1 {
 		t.Fatalf("open disputes = %+v", list)
 	}
 	purchases, _ := e.svc.Purchases(e.ctx, c.ID, 10)

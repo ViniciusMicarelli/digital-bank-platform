@@ -11,6 +11,7 @@ import (
 	accountv1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/account/v1"
 	commonv1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/common/v1"
 	creditv1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/credit/v1"
+	ledgerv1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/ledger/v1"
 	txv1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/transaction/v1"
 	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-common/money"
 	"github.com/ViniciusMicarelli/digital-bank-platform/services/card-service/internal/domain"
@@ -19,6 +20,33 @@ import (
 
 // CardClearingAccountID is the ledger's internal card clearing account.
 var CardClearingAccountID = uuid.MustParse("00000000-0000-0000-0000-000000000003")
+
+// CardDisputeLossAccountID is the ledger's internal bank-loss account for DB-49 Policy 2.
+var CardDisputeLossAccountID = uuid.MustParse("00000000-0000-0000-0000-000000000009")
+
+type Ledger struct{ c ledgerv1.LedgerServiceClient }
+
+func NewLedger(c ledgerv1.LedgerServiceClient) *Ledger { return &Ledger{c: c} }
+
+func (l *Ledger) PostDisputeLoss(ctx context.Context, key string, amount money.Money, description string, md map[string]string) (string, error) {
+	neg, err := money.New(-amount.Minor(), amount.Currency())
+	if err != nil {
+		return "", err
+	}
+	resp, err := l.c.PostEntry(ctx, &ledgerv1.PostEntryRequest{
+		IdempotencyKey: key,
+		Postings: []*ledgerv1.Posting{
+			{AccountId: CardDisputeLossAccountID.String(), Amount: moneyPB(neg)},
+			{AccountId: CardClearingAccountID.String(), Amount: moneyPB(amount)},
+		},
+		Description: description,
+		Metadata:    md,
+	})
+	if err != nil {
+		return "", err
+	}
+	return resp.GetEntry().GetId(), nil
+}
 
 type Accounts struct {
 	c accountv1.AccountServiceClient
