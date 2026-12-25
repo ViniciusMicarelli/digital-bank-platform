@@ -15,7 +15,6 @@ import (
 	creditv1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/credit/v1"
 	ledgerv1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/ledger/v1"
 	txv1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/transaction/v1"
-	"google.golang.org/grpc"
 	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/config"
 	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/grpcserver"
 	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/kafka"
@@ -27,6 +26,7 @@ import (
 	pgstore "github.com/ViniciusMicarelli/digital-bank-platform/services/card-service/internal/adapters/postgres"
 	"github.com/ViniciusMicarelli/digital-bank-platform/services/card-service/internal/application"
 	"github.com/ViniciusMicarelli/digital-bank-platform/services/card-service/migrations"
+	"google.golang.org/grpc"
 )
 
 func main() {
