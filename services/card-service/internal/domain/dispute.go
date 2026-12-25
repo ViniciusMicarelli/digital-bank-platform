@@ -132,9 +132,9 @@ const (
 )
 
 const (
-	MaxEvidenceBytesPerFile    = 1 << 20      // 1 MiB
-	MaxEvidenceFilesPerDispute = 5            // 5 files
-	MaxEvidenceBytesPerDispute = 5 << 20      // 5 MiB
+	MaxEvidenceBytesPerFile    = 1 << 20 // 1 MiB
+	MaxEvidenceFilesPerDispute = 5       // 5 files
+	MaxEvidenceBytesPerDispute = 5 << 20 // 5 MiB
 	MaxReasonLength            = 500
 )
 

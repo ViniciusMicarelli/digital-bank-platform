@@ -61,8 +61,8 @@ type fakeCardsDB49 struct {
 func (f *fakeCardsDB49) GetDispute(_ context.Context, in *cardv1.GetDisputeRequest, _ ...grpc.CallOption) (*cardv1.GetDisputeResponse, error) {
 	return &cardv1.GetDisputeResponse{Dispute: &cardv1.Dispute{
 		Id: in.GetId(), AccountId: f.accountID,
-		Amount: &commonv1.Money{MinorUnits: 5000, Currency: "BRL"},
-		Status: cardv1.DisputeStatus_DISPUTE_STATUS_WON,
+		Amount:    &commonv1.Money{MinorUnits: 5000, Currency: "BRL"},
+		Status:    cardv1.DisputeStatus_DISPUTE_STATUS_WON,
 		CaseStage: cardv1.DisputeCaseStage_DISPUTE_CASE_STAGE_CHARGEBACK_DECIDED,
 		CreatedAt: timestamppb.Now(), PurchasedAt: timestamppb.Now(),
 	}}, nil
@@ -74,9 +74,9 @@ func (f *fakeCardsDB49) SubmitRepresentment(ctx context.Context, in *cardv1.Subm
 	return &cardv1.SubmitRepresentmentResponse{
 		Dispute: &cardv1.Dispute{
 			Id: in.GetId(), AccountId: f.accountID,
-			Amount: &commonv1.Money{MinorUnits: 5000, Currency: "BRL"},
-			Status: cardv1.DisputeStatus_DISPUTE_STATUS_WON,
-			CaseStage: cardv1.DisputeCaseStage_DISPUTE_CASE_STAGE_REPRESENTMENT,
+			Amount:          &commonv1.Money{MinorUnits: 5000, Currency: "BRL"},
+			Status:          cardv1.DisputeStatus_DISPUTE_STATUS_WON,
+			CaseStage:       cardv1.DisputeCaseStage_DISPUTE_CASE_STAGE_REPRESENTMENT,
 			RepresentmentBy: in.GetAnalystId(), RepresentmentReason: in.GetReason(),
 			RepresentmentAt: timestamppb.Now(), CreatedAt: timestamppb.Now(), PurchasedAt: timestamppb.Now(),
 			Version: 3,
@@ -93,8 +93,8 @@ func (f *fakeCardsDB49) StartArbitration(ctx context.Context, in *cardv1.StartAr
 	f.lastMD, _ = metadata.FromOutgoingContext(ctx)
 	return &cardv1.StartArbitrationResponse{Dispute: &cardv1.Dispute{
 		Id: in.GetId(), AccountId: f.accountID,
-		Amount: &commonv1.Money{MinorUnits: 5000, Currency: "BRL"},
-		Status: cardv1.DisputeStatus_DISPUTE_STATUS_WON,
+		Amount:    &commonv1.Money{MinorUnits: 5000, Currency: "BRL"},
+		Status:    cardv1.DisputeStatus_DISPUTE_STATUS_WON,
 		CaseStage: cardv1.DisputeCaseStage_DISPUTE_CASE_STAGE_ARBITRATION,
 		CreatedAt: timestamppb.Now(), PurchasedAt: timestamppb.Now(), Version: 4,
 	}}, nil
@@ -105,11 +105,11 @@ func (f *fakeCardsDB49) DecideArbitration(ctx context.Context, in *cardv1.Decide
 	f.lastMD, _ = metadata.FromOutgoingContext(ctx)
 	return &cardv1.DecideArbitrationResponse{Dispute: &cardv1.Dispute{
 		Id: in.GetId(), AccountId: f.accountID,
-		Amount: &commonv1.Money{MinorUnits: 5000, Currency: "BRL"},
-		Status: cardv1.DisputeStatus_DISPUTE_STATUS_WON,
-		CaseStage: cardv1.DisputeCaseStage_DISPUTE_CASE_STAGE_FINAL,
+		Amount:       &commonv1.Money{MinorUnits: 5000, Currency: "BRL"},
+		Status:       cardv1.DisputeStatus_DISPUTE_STATUS_WON,
+		CaseStage:    cardv1.DisputeCaseStage_DISPUTE_CASE_STAGE_FINAL,
 		FinalOutcome: cardv1.DisputeFinalOutcome_DISPUTE_FINAL_OUTCOME_LOST,
-		CreatedAt: timestamppb.Now(), PurchasedAt: timestamppb.Now(), Version: 5,
+		CreatedAt:    timestamppb.Now(), PurchasedAt: timestamppb.Now(), Version: 5,
 	}}, nil
 }
 
