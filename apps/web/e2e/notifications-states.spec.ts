@@ -50,10 +50,15 @@ test('notifications: one saved before the stream opens still shows in the list',
   await confirmMoneyAction(page, 'Pagar agora')
   await expect(page.getByText('Boleto pago').first()).toBeVisible()
 
+  let releaseStream!: () => void
+  const streamGate = new Promise<void>((resolve) => { releaseStream = resolve })
+  const initialList = page.waitForResponse((r) => r.url().includes('/v1/notifications?limit=50') && r.status() === 200)
   await page.route('**/v1/notifications/stream*', async (route) => {
-    await new Promise((done) => setTimeout(done, 4000))
+    await streamGate
     await route.continue()
   })
   await page.goto('/notificacoes')
+  await initialList
+  releaseStream()
   await expect(page.getByRole('tab', { name: 'Boleto' })).toBeVisible()
 })

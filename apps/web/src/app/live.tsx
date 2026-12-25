@@ -39,7 +39,16 @@ export function LiveNotifications({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let n = 0
-    return openStream({
+    const timers = new Set<ReturnType<typeof setTimeout>>()
+    const schedule = (fn: () => void, ms: number) => {
+      const id = setTimeout(() => {
+        timers.delete(id)
+        fn()
+      }, ms)
+      timers.add(id)
+    }
+
+    const close = openStream({
       url: '/v1/notifications/stream',
       token: ensureAccess,
       onUnauthorized: onStreamUnauthorized,
@@ -51,7 +60,7 @@ export function LiveNotifications({ children }: { children: ReactNode }) {
         // reconnecting) never comes as an event: look at the list again.
         if (up) {
           qc.invalidateQueries({ queryKey: ['notifications'] })
-          setTimeout(() => qc.invalidateQueries({ queryKey: ['notifications'] }), 1500)
+          schedule(() => qc.invalidateQueries({ queryKey: ['notifications'] }), 1500)
         }
       },
       onEvent: (ev) => {
@@ -59,16 +68,22 @@ export function LiveNotifications({ children }: { children: ReactNode }) {
         const notif = JSON.parse(ev.data) as Notification
         const key = ++n
         setToasts((t) => [...t.slice(-2), { ...notif, key }])
-        setTimeout(() => setToasts((t) => t.filter((x) => x.key !== key)), 6000)
+        schedule(() => setToasts((t) => t.filter((x) => x.key !== key)), 6000)
         // Money moved somewhere: refresh balances, statements and lists.
         for (const k of ['notifications', 'balance', 'statement', 'pix', 'cards', 'credit', 'invoices', 'boletos', 'profile', 'accounts']) {
           qc.invalidateQueries({ queryKey: [k] })
         }
         // The statement is a projection built from the same events by another
         // service; it may land a moment after the notification. Look again.
-        setTimeout(() => { for (const k of ['statement', 'spending', 'budgets']) qc.invalidateQueries({ queryKey: [k] }) }, 1500)
+        schedule(() => { for (const k of ['statement', 'spending', 'budgets']) qc.invalidateQueries({ queryKey: [k] }) }, 1500)
       },
     })
+
+    return () => {
+      close()
+      for (const id of timers) clearTimeout(id)
+      timers.clear()
+    }
   }, [qc])
 
   return (
