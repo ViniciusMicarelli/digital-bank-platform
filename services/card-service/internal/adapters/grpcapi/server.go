@@ -4,9 +4,11 @@ package grpcapi
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/google/uuid"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -14,6 +16,7 @@ import (
 	commonv1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/common/v1"
 	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-common/money"
 	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/grpcserver"
+	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/mtls"
 	"github.com/ViniciusMicarelli/digital-bank-platform/services/card-service/internal/application"
 	"github.com/ViniciusMicarelli/digital-bank-platform/services/card-service/internal/domain"
 )
@@ -115,13 +118,26 @@ var (
 		cardv1.DisputeStatus_DISPUTE_STATUS_WON:  domain.DisputeWon,
 		cardv1.DisputeStatus_DISPUTE_STATUS_LOST: domain.DisputeLost,
 	}
+	disputeStages = map[cardv1.DisputeCaseStage]domain.CaseStage{
+		cardv1.DisputeCaseStage_DISPUTE_CASE_STAGE_CHARGEBACK_DECIDED: domain.StageChargebackDecided,
+		cardv1.DisputeCaseStage_DISPUTE_CASE_STAGE_REPRESENTMENT:      domain.StageRepresentment,
+		cardv1.DisputeCaseStage_DISPUTE_CASE_STAGE_ARBITRATION:        domain.StageArbitration,
+		cardv1.DisputeCaseStage_DISPUTE_CASE_STAGE_FINAL:              domain.StageFinal,
+	}
+	disputeOutcomes = map[cardv1.DisputeFinalOutcome]domain.FinalOutcome{
+		cardv1.DisputeFinalOutcome_DISPUTE_FINAL_OUTCOME_WON:  domain.OutcomeWon,
+		cardv1.DisputeFinalOutcome_DISPUTE_FINAL_OUTCOME_LOST: domain.OutcomeLost,
+	}
 )
 
 func disputePB(d domain.Dispute) *cardv1.Dispute {
 	out := &cardv1.Dispute{Id: d.ID.String(), AuthorizationId: d.AuthorizationID.String(), CardId: d.CardID.String(),
 		AccountId: d.AccountID.String(), Amount: brl(d.Amount), Description: d.Description, DecidedBy: d.DecidedBy,
 		DecisionReason: d.DecisionReason, CreatedAt: timestamppb.New(d.CreatedAt), MerchantName: d.MerchantName,
-		PurchasedAt: timestamppb.New(d.PurchasedAt)}
+		PurchasedAt: timestamppb.New(d.PurchasedAt), RepresentmentBy: d.RepresentmentBy,
+		RepresentmentReason: d.RepresentmentReason, ArbitrationBy: d.ArbitrationBy,
+		ArbitrationReason: d.ArbitrationReason, FinalDecidedBy: d.FinalDecidedBy,
+		FinalDecisionReason: d.FinalDecisionReason, Version: d.Version}
 	for k, v := range disputeReasons {
 		if v == d.Reason {
 			out.Reason = k
@@ -132,10 +148,42 @@ func disputePB(d domain.Dispute) *cardv1.Dispute {
 			out.Status = k
 		}
 	}
+	for k, v := range disputeStages {
+		if v == d.CaseStage {
+			out.CaseStage = k
+		}
+	}
+	for k, v := range disputeOutcomes {
+		if v == d.FinalOutcome {
+			out.FinalOutcome = k
+		}
+	}
 	if d.DecidedAt != nil {
 		out.DecidedAt = timestamppb.New(*d.DecidedAt)
 	}
+	if d.RepresentmentAt != nil {
+		out.RepresentmentAt = timestamppb.New(*d.RepresentmentAt)
+	}
+	if d.ArbitratedAt != nil {
+		out.ArbitratedAt = timestamppb.New(*d.ArbitratedAt)
+	}
+	if d.FinalDecidedAt != nil {
+		out.FinalDecidedAt = timestamppb.New(*d.FinalDecidedAt)
+	}
 	return out
+}
+
+func evidencePB(e domain.DisputeEvidence) *cardv1.DisputeEvidence {
+	return &cardv1.DisputeEvidence{
+		Id:         e.ID.String(),
+		DisputeId:  e.DisputeID.String(),
+		Filename:   e.Filename,
+		MimeType:   e.MimeType,
+		SizeBytes:  e.SizeBytes,
+		Sha256:     e.SHA256,
+		UploadedBy: e.UploadedBy,
+		CreatedAt:  timestamppb.New(e.CreatedAt),
+	}
 }
 
 func refundPB(r domain.Refund) *cardv1.Refund {
@@ -231,7 +279,7 @@ func (s *Server) ListDisputes(ctx context.Context, req *cardv1.ListDisputesReque
 			return nil, err
 		}
 	}
-	list, err := s.app.Disputes(ctx, account, disputeStatuses[req.GetStatus()], int(req.GetLimit()))
+	list, err := s.app.Disputes(ctx, account, disputeStatuses[req.GetStatus()], disputeStages[req.GetCaseStage()], int(req.GetLimit()))
 	if err != nil {
 		return nil, toStatus(err)
 	}
@@ -252,6 +300,151 @@ func (s *Server) DecideDispute(ctx context.Context, req *cardv1.DecideDisputeReq
 		return nil, toStatus(err)
 	}
 	return &cardv1.DecideDisputeResponse{Dispute: disputePB(d)}, nil
+}
+
+func requireStaffContext(ctx context.Context, reqAnalyst string) (caller, analyst string, err error) {
+	md, _ := metadata.FromIncomingContext(ctx)
+	peer, hasPeer := mtls.PeerIdentity(ctx)
+	first := func(k string) string {
+		if vals := md.Get(k); len(vals) > 0 {
+			return strings.TrimSpace(vals[0])
+		}
+		return ""
+	}
+	staffID := first("x-staff-id")
+	mfa := first("x-staff-mfa")
+	audited := first("x-audit-recorded")
+
+	if hasPeer {
+		if mfa != "true" {
+			return "", "", grpcserver.Error(codes.PermissionDenied, "MFA_REQUIRED", "verified staff MFA is required")
+		}
+		if audited != "true" {
+			return "", "", grpcserver.Error(codes.FailedPrecondition, "AUDIT_REQUIRED", "backoffice audit must be recorded before mutation or download")
+		}
+		if staffID == "" {
+			return "", "", grpcserver.Error(codes.PermissionDenied, "STAFF_ONLY", "verified staff actor is required")
+		}
+		if reqAnalyst != "" && reqAnalyst != staffID {
+			return "", "", grpcserver.Error(codes.PermissionDenied, "FORGED_ACTOR", "analyst_id does not match authenticated staff actor")
+		}
+		return peer + ":" + staffID, staffID, nil
+	}
+
+	if mfa == "false" {
+		return "", "", grpcserver.Error(codes.PermissionDenied, "MFA_REQUIRED", "verified staff MFA is required")
+	}
+	if audited == "false" {
+		return "", "", grpcserver.Error(codes.FailedPrecondition, "AUDIT_REQUIRED", "backoffice audit must be recorded before mutation or download")
+	}
+	if staffID != "" && reqAnalyst != "" && staffID != reqAnalyst {
+		return "", "", grpcserver.Error(codes.PermissionDenied, "FORGED_ACTOR", "analyst_id does not match authenticated staff actor")
+	}
+	if reqAnalyst == "" {
+		reqAnalyst = staffID
+	}
+	if reqAnalyst == "" {
+		return "", "", grpcserver.Error(codes.PermissionDenied, "STAFF_ONLY", "verified staff actor is required")
+	}
+	return "staff:" + reqAnalyst, reqAnalyst, nil
+}
+
+func (s *Server) SubmitRepresentment(ctx context.Context, req *cardv1.SubmitRepresentmentRequest) (*cardv1.SubmitRepresentmentResponse, error) {
+	id, err := parseID(req.GetId())
+	if err != nil {
+		return nil, err
+	}
+	caller, analyst, err := requireStaffContext(ctx, req.GetAnalystId())
+	if err != nil {
+		return nil, err
+	}
+	inputs := make([]domain.DisputeEvidenceInput, len(req.GetEvidence()))
+	for i, ev := range req.GetEvidence() {
+		inputs[i] = domain.DisputeEvidenceInput{
+			Filename: ev.GetFilename(),
+			MimeType: ev.GetMimeType(),
+			Content:  ev.GetContent(),
+		}
+	}
+	d, evs, err := s.app.SubmitRepresentment(ctx, caller, req.GetIdempotencyKey(), id, analyst, req.GetReason(), inputs)
+	if err != nil {
+		return nil, toStatus(err)
+	}
+	outEv := make([]*cardv1.DisputeEvidence, len(evs))
+	for i, ev := range evs {
+		outEv[i] = evidencePB(ev)
+	}
+	return &cardv1.SubmitRepresentmentResponse{Dispute: disputePB(d), Evidence: outEv}, nil
+}
+
+func (s *Server) StartArbitration(ctx context.Context, req *cardv1.StartArbitrationRequest) (*cardv1.StartArbitrationResponse, error) {
+	id, err := parseID(req.GetId())
+	if err != nil {
+		return nil, err
+	}
+	caller, analyst, err := requireStaffContext(ctx, req.GetAnalystId())
+	if err != nil {
+		return nil, err
+	}
+	d, err := s.app.StartArbitration(ctx, caller, req.GetIdempotencyKey(), id, analyst, req.GetReason())
+	if err != nil {
+		return nil, toStatus(err)
+	}
+	return &cardv1.StartArbitrationResponse{Dispute: disputePB(d)}, nil
+}
+
+func (s *Server) DecideArbitration(ctx context.Context, req *cardv1.DecideArbitrationRequest) (*cardv1.DecideArbitrationResponse, error) {
+	id, err := parseID(req.GetId())
+	if err != nil {
+		return nil, err
+	}
+	caller, analyst, err := requireStaffContext(ctx, req.GetAnalystId())
+	if err != nil {
+		return nil, err
+	}
+	d, err := s.app.DecideArbitration(ctx, caller, req.GetIdempotencyKey(), id, analyst, req.GetWon(), req.GetReason())
+	if err != nil {
+		return nil, toStatus(err)
+	}
+	return &cardv1.DecideArbitrationResponse{Dispute: disputePB(d)}, nil
+}
+
+func (s *Server) ListDisputeEvidence(ctx context.Context, req *cardv1.ListDisputeEvidenceRequest) (*cardv1.ListDisputeEvidenceResponse, error) {
+	id, err := parseID(req.GetDisputeId())
+	if err != nil {
+		return nil, err
+	}
+	if _, _, err := requireStaffContext(ctx, ""); err != nil {
+		return nil, err
+	}
+	list, next, err := s.app.ListDisputeEvidence(ctx, id, int(req.GetLimit()), req.GetCursor())
+	if err != nil {
+		return nil, toStatus(err)
+	}
+	out := make([]*cardv1.DisputeEvidence, len(list))
+	for i, ev := range list {
+		out[i] = evidencePB(ev)
+	}
+	return &cardv1.ListDisputeEvidenceResponse{Evidence: out, NextCursor: next}, nil
+}
+
+func (s *Server) GetDisputeEvidence(ctx context.Context, req *cardv1.GetDisputeEvidenceRequest) (*cardv1.GetDisputeEvidenceResponse, error) {
+	disputeID, err := parseID(req.GetDisputeId())
+	if err != nil {
+		return nil, err
+	}
+	evidenceID, err := parseID(req.GetEvidenceId())
+	if err != nil {
+		return nil, err
+	}
+	if _, _, err := requireStaffContext(ctx, ""); err != nil {
+		return nil, err
+	}
+	ev, err := s.app.GetDisputeEvidence(ctx, disputeID, evidenceID)
+	if err != nil {
+		return nil, toStatus(err)
+	}
+	return &cardv1.GetDisputeEvidenceResponse{Metadata: evidencePB(ev), Content: ev.Content}, nil
 }
 
 func (s *Server) IssueCard(ctx context.Context, req *cardv1.IssueCardRequest) (*cardv1.IssueCardResponse, error) {
@@ -486,6 +679,10 @@ func toStatus(err error) error {
 		return grpcserver.Error(codes.FailedPrecondition, r.Reason, r.Msg)
 	}
 	switch {
+	case errors.Is(err, application.ErrIdempotencyKeyRequired):
+		return grpcserver.Error(codes.InvalidArgument, "IDEMPOTENCY_KEY_REQUIRED", err.Error())
+	case errors.Is(err, application.ErrIdempotencyConflict):
+		return grpcserver.Error(codes.AlreadyExists, "IDEMPOTENCY_CONFLICT", err.Error())
 	case errors.Is(err, domain.ErrInvalidArgument):
 		return grpcserver.Error(codes.InvalidArgument, "INVALID_ARGUMENT", err.Error())
 	case errors.Is(err, domain.ErrNotFound):

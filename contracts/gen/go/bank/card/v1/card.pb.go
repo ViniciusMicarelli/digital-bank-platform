@@ -400,6 +400,110 @@ func (DisputeStatus) EnumDescriptor() ([]byte, []int) {
 	return file_bank_card_v1_card_proto_rawDescGZIP(), []int{6}
 }
 
+type DisputeCaseStage int32
+
+const (
+	DisputeCaseStage_DISPUTE_CASE_STAGE_UNSPECIFIED        DisputeCaseStage = 0
+	DisputeCaseStage_DISPUTE_CASE_STAGE_CHARGEBACK_DECIDED DisputeCaseStage = 1
+	DisputeCaseStage_DISPUTE_CASE_STAGE_REPRESENTMENT      DisputeCaseStage = 2
+	DisputeCaseStage_DISPUTE_CASE_STAGE_ARBITRATION        DisputeCaseStage = 3
+	DisputeCaseStage_DISPUTE_CASE_STAGE_FINAL              DisputeCaseStage = 4
+)
+
+// Enum value maps for DisputeCaseStage.
+var (
+	DisputeCaseStage_name = map[int32]string{
+		0: "DISPUTE_CASE_STAGE_UNSPECIFIED",
+		1: "DISPUTE_CASE_STAGE_CHARGEBACK_DECIDED",
+		2: "DISPUTE_CASE_STAGE_REPRESENTMENT",
+		3: "DISPUTE_CASE_STAGE_ARBITRATION",
+		4: "DISPUTE_CASE_STAGE_FINAL",
+	}
+	DisputeCaseStage_value = map[string]int32{
+		"DISPUTE_CASE_STAGE_UNSPECIFIED":        0,
+		"DISPUTE_CASE_STAGE_CHARGEBACK_DECIDED": 1,
+		"DISPUTE_CASE_STAGE_REPRESENTMENT":      2,
+		"DISPUTE_CASE_STAGE_ARBITRATION":        3,
+		"DISPUTE_CASE_STAGE_FINAL":              4,
+	}
+)
+
+func (x DisputeCaseStage) Enum() *DisputeCaseStage {
+	p := new(DisputeCaseStage)
+	*p = x
+	return p
+}
+
+func (x DisputeCaseStage) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (DisputeCaseStage) Descriptor() protoreflect.EnumDescriptor {
+	return file_bank_card_v1_card_proto_enumTypes[7].Descriptor()
+}
+
+func (DisputeCaseStage) Type() protoreflect.EnumType {
+	return &file_bank_card_v1_card_proto_enumTypes[7]
+}
+
+func (x DisputeCaseStage) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use DisputeCaseStage.Descriptor instead.
+func (DisputeCaseStage) EnumDescriptor() ([]byte, []int) {
+	return file_bank_card_v1_card_proto_rawDescGZIP(), []int{7}
+}
+
+type DisputeFinalOutcome int32
+
+const (
+	DisputeFinalOutcome_DISPUTE_FINAL_OUTCOME_UNSPECIFIED DisputeFinalOutcome = 0
+	DisputeFinalOutcome_DISPUTE_FINAL_OUTCOME_WON         DisputeFinalOutcome = 1
+	DisputeFinalOutcome_DISPUTE_FINAL_OUTCOME_LOST        DisputeFinalOutcome = 2
+)
+
+// Enum value maps for DisputeFinalOutcome.
+var (
+	DisputeFinalOutcome_name = map[int32]string{
+		0: "DISPUTE_FINAL_OUTCOME_UNSPECIFIED",
+		1: "DISPUTE_FINAL_OUTCOME_WON",
+		2: "DISPUTE_FINAL_OUTCOME_LOST",
+	}
+	DisputeFinalOutcome_value = map[string]int32{
+		"DISPUTE_FINAL_OUTCOME_UNSPECIFIED": 0,
+		"DISPUTE_FINAL_OUTCOME_WON":         1,
+		"DISPUTE_FINAL_OUTCOME_LOST":        2,
+	}
+)
+
+func (x DisputeFinalOutcome) Enum() *DisputeFinalOutcome {
+	p := new(DisputeFinalOutcome)
+	*p = x
+	return p
+}
+
+func (x DisputeFinalOutcome) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (DisputeFinalOutcome) Descriptor() protoreflect.EnumDescriptor {
+	return file_bank_card_v1_card_proto_enumTypes[8].Descriptor()
+}
+
+func (DisputeFinalOutcome) Type() protoreflect.EnumType {
+	return &file_bank_card_v1_card_proto_enumTypes[8]
+}
+
+func (x DisputeFinalOutcome) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use DisputeFinalOutcome.Descriptor instead.
+func (DisputeFinalOutcome) EnumDescriptor() ([]byte, []int) {
+	return file_bank_card_v1_card_proto_rawDescGZIP(), []int{8}
+}
+
 type Controls struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Online        bool                   `protobuf:"varint,1,opt,name=online,proto3" json:"online,omitempty"`
@@ -2684,23 +2788,35 @@ func (x *ListAuthorizationsResponse) GetAuthorizations() []*Authorization {
 }
 
 type Dispute struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	Id              string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	AuthorizationId string                 `protobuf:"bytes,2,opt,name=authorization_id,json=authorizationId,proto3" json:"authorization_id,omitempty"`
-	CardId          string                 `protobuf:"bytes,3,opt,name=card_id,json=cardId,proto3" json:"card_id,omitempty"`
-	AccountId       string                 `protobuf:"bytes,4,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
-	Reason          DisputeReason          `protobuf:"varint,5,opt,name=reason,proto3,enum=bank.card.v1.DisputeReason" json:"reason,omitempty"`
-	Amount          *v1.Money              `protobuf:"bytes,6,opt,name=amount,proto3" json:"amount,omitempty"`
-	Description     string                 `protobuf:"bytes,7,opt,name=description,proto3" json:"description,omitempty"`
-	Status          DisputeStatus          `protobuf:"varint,8,opt,name=status,proto3,enum=bank.card.v1.DisputeStatus" json:"status,omitempty"`
-	DecidedBy       string                 `protobuf:"bytes,9,opt,name=decided_by,json=decidedBy,proto3" json:"decided_by,omitempty"`
-	DecisionReason  string                 `protobuf:"bytes,10,opt,name=decision_reason,json=decisionReason,proto3" json:"decision_reason,omitempty"`
-	CreatedAt       *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	DecidedAt       *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=decided_at,json=decidedAt,proto3" json:"decided_at,omitempty"`
-	MerchantName    string                 `protobuf:"bytes,13,opt,name=merchant_name,json=merchantName,proto3" json:"merchant_name,omitempty"`
-	PurchasedAt     *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=purchased_at,json=purchasedAt,proto3" json:"purchased_at,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	Id                  string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	AuthorizationId     string                 `protobuf:"bytes,2,opt,name=authorization_id,json=authorizationId,proto3" json:"authorization_id,omitempty"`
+	CardId              string                 `protobuf:"bytes,3,opt,name=card_id,json=cardId,proto3" json:"card_id,omitempty"`
+	AccountId           string                 `protobuf:"bytes,4,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	Reason              DisputeReason          `protobuf:"varint,5,opt,name=reason,proto3,enum=bank.card.v1.DisputeReason" json:"reason,omitempty"`
+	Amount              *v1.Money              `protobuf:"bytes,6,opt,name=amount,proto3" json:"amount,omitempty"`
+	Description         string                 `protobuf:"bytes,7,opt,name=description,proto3" json:"description,omitempty"`
+	Status              DisputeStatus          `protobuf:"varint,8,opt,name=status,proto3,enum=bank.card.v1.DisputeStatus" json:"status,omitempty"`
+	DecidedBy           string                 `protobuf:"bytes,9,opt,name=decided_by,json=decidedBy,proto3" json:"decided_by,omitempty"`
+	DecisionReason      string                 `protobuf:"bytes,10,opt,name=decision_reason,json=decisionReason,proto3" json:"decision_reason,omitempty"`
+	CreatedAt           *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	DecidedAt           *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=decided_at,json=decidedAt,proto3" json:"decided_at,omitempty"`
+	MerchantName        string                 `protobuf:"bytes,13,opt,name=merchant_name,json=merchantName,proto3" json:"merchant_name,omitempty"`
+	PurchasedAt         *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=purchased_at,json=purchasedAt,proto3" json:"purchased_at,omitempty"`
+	CaseStage           DisputeCaseStage       `protobuf:"varint,15,opt,name=case_stage,json=caseStage,proto3,enum=bank.card.v1.DisputeCaseStage" json:"case_stage,omitempty"`
+	FinalOutcome        DisputeFinalOutcome    `protobuf:"varint,16,opt,name=final_outcome,json=finalOutcome,proto3,enum=bank.card.v1.DisputeFinalOutcome" json:"final_outcome,omitempty"`
+	RepresentmentBy     string                 `protobuf:"bytes,17,opt,name=representment_by,json=representmentBy,proto3" json:"representment_by,omitempty"`
+	RepresentmentReason string                 `protobuf:"bytes,18,opt,name=representment_reason,json=representmentReason,proto3" json:"representment_reason,omitempty"`
+	RepresentmentAt     *timestamppb.Timestamp `protobuf:"bytes,19,opt,name=representment_at,json=representmentAt,proto3" json:"representment_at,omitempty"`
+	ArbitrationBy       string                 `protobuf:"bytes,20,opt,name=arbitration_by,json=arbitrationBy,proto3" json:"arbitration_by,omitempty"`
+	ArbitrationReason   string                 `protobuf:"bytes,21,opt,name=arbitration_reason,json=arbitrationReason,proto3" json:"arbitration_reason,omitempty"`
+	ArbitratedAt        *timestamppb.Timestamp `protobuf:"bytes,22,opt,name=arbitrated_at,json=arbitratedAt,proto3" json:"arbitrated_at,omitempty"`
+	FinalDecidedBy      string                 `protobuf:"bytes,23,opt,name=final_decided_by,json=finalDecidedBy,proto3" json:"final_decided_by,omitempty"`
+	FinalDecisionReason string                 `protobuf:"bytes,24,opt,name=final_decision_reason,json=finalDecisionReason,proto3" json:"final_decision_reason,omitempty"`
+	FinalDecidedAt      *timestamppb.Timestamp `protobuf:"bytes,25,opt,name=final_decided_at,json=finalDecidedAt,proto3" json:"final_decided_at,omitempty"`
+	Version             int64                  `protobuf:"varint,26,opt,name=version,proto3" json:"version,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *Dispute) Reset() {
@@ -2829,6 +2945,90 @@ func (x *Dispute) GetPurchasedAt() *timestamppb.Timestamp {
 		return x.PurchasedAt
 	}
 	return nil
+}
+
+func (x *Dispute) GetCaseStage() DisputeCaseStage {
+	if x != nil {
+		return x.CaseStage
+	}
+	return DisputeCaseStage_DISPUTE_CASE_STAGE_UNSPECIFIED
+}
+
+func (x *Dispute) GetFinalOutcome() DisputeFinalOutcome {
+	if x != nil {
+		return x.FinalOutcome
+	}
+	return DisputeFinalOutcome_DISPUTE_FINAL_OUTCOME_UNSPECIFIED
+}
+
+func (x *Dispute) GetRepresentmentBy() string {
+	if x != nil {
+		return x.RepresentmentBy
+	}
+	return ""
+}
+
+func (x *Dispute) GetRepresentmentReason() string {
+	if x != nil {
+		return x.RepresentmentReason
+	}
+	return ""
+}
+
+func (x *Dispute) GetRepresentmentAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.RepresentmentAt
+	}
+	return nil
+}
+
+func (x *Dispute) GetArbitrationBy() string {
+	if x != nil {
+		return x.ArbitrationBy
+	}
+	return ""
+}
+
+func (x *Dispute) GetArbitrationReason() string {
+	if x != nil {
+		return x.ArbitrationReason
+	}
+	return ""
+}
+
+func (x *Dispute) GetArbitratedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ArbitratedAt
+	}
+	return nil
+}
+
+func (x *Dispute) GetFinalDecidedBy() string {
+	if x != nil {
+		return x.FinalDecidedBy
+	}
+	return ""
+}
+
+func (x *Dispute) GetFinalDecisionReason() string {
+	if x != nil {
+		return x.FinalDecisionReason
+	}
+	return ""
+}
+
+func (x *Dispute) GetFinalDecidedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.FinalDecidedAt
+	}
+	return nil
+}
+
+func (x *Dispute) GetVersion() int64 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
 }
 
 type OpenDisputeRequest struct {
@@ -3046,6 +3246,7 @@ type ListDisputesRequest struct {
 	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
 	Status        DisputeStatus          `protobuf:"varint,2,opt,name=status,proto3,enum=bank.card.v1.DisputeStatus" json:"status,omitempty"`
 	Limit         int32                  `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	CaseStage     DisputeCaseStage       `protobuf:"varint,4,opt,name=case_stage,json=caseStage,proto3,enum=bank.card.v1.DisputeCaseStage" json:"case_stage,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3099,6 +3300,13 @@ func (x *ListDisputesRequest) GetLimit() int32 {
 		return x.Limit
 	}
 	return 0
+}
+
+func (x *ListDisputesRequest) GetCaseStage() DisputeCaseStage {
+	if x != nil {
+		return x.CaseStage
+	}
+	return DisputeCaseStage_DISPUTE_CASE_STAGE_UNSPECIFIED
 }
 
 type ListDisputesResponse struct {
@@ -3253,6 +3461,742 @@ func (*DecideDisputeResponse) Descriptor() ([]byte, []int) {
 func (x *DecideDisputeResponse) GetDispute() *Dispute {
 	if x != nil {
 		return x.Dispute
+	}
+	return nil
+}
+
+type DisputeEvidenceInput struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Filename      string                 `protobuf:"bytes,1,opt,name=filename,proto3" json:"filename,omitempty"`
+	MimeType      string                 `protobuf:"bytes,2,opt,name=mime_type,json=mimeType,proto3" json:"mime_type,omitempty"`
+	Content       []byte                 `protobuf:"bytes,3,opt,name=content,proto3" json:"content,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DisputeEvidenceInput) Reset() {
+	*x = DisputeEvidenceInput{}
+	mi := &file_bank_card_v1_card_proto_msgTypes[46]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DisputeEvidenceInput) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DisputeEvidenceInput) ProtoMessage() {}
+
+func (x *DisputeEvidenceInput) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_card_v1_card_proto_msgTypes[46]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DisputeEvidenceInput.ProtoReflect.Descriptor instead.
+func (*DisputeEvidenceInput) Descriptor() ([]byte, []int) {
+	return file_bank_card_v1_card_proto_rawDescGZIP(), []int{46}
+}
+
+func (x *DisputeEvidenceInput) GetFilename() string {
+	if x != nil {
+		return x.Filename
+	}
+	return ""
+}
+
+func (x *DisputeEvidenceInput) GetMimeType() string {
+	if x != nil {
+		return x.MimeType
+	}
+	return ""
+}
+
+func (x *DisputeEvidenceInput) GetContent() []byte {
+	if x != nil {
+		return x.Content
+	}
+	return nil
+}
+
+type DisputeEvidence struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	DisputeId     string                 `protobuf:"bytes,2,opt,name=dispute_id,json=disputeId,proto3" json:"dispute_id,omitempty"`
+	Filename      string                 `protobuf:"bytes,3,opt,name=filename,proto3" json:"filename,omitempty"`
+	MimeType      string                 `protobuf:"bytes,4,opt,name=mime_type,json=mimeType,proto3" json:"mime_type,omitempty"`
+	SizeBytes     int64                  `protobuf:"varint,5,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
+	Sha256        string                 `protobuf:"bytes,6,opt,name=sha256,proto3" json:"sha256,omitempty"`
+	UploadedBy    string                 `protobuf:"bytes,7,opt,name=uploaded_by,json=uploadedBy,proto3" json:"uploaded_by,omitempty"`
+	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DisputeEvidence) Reset() {
+	*x = DisputeEvidence{}
+	mi := &file_bank_card_v1_card_proto_msgTypes[47]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DisputeEvidence) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DisputeEvidence) ProtoMessage() {}
+
+func (x *DisputeEvidence) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_card_v1_card_proto_msgTypes[47]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DisputeEvidence.ProtoReflect.Descriptor instead.
+func (*DisputeEvidence) Descriptor() ([]byte, []int) {
+	return file_bank_card_v1_card_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *DisputeEvidence) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *DisputeEvidence) GetDisputeId() string {
+	if x != nil {
+		return x.DisputeId
+	}
+	return ""
+}
+
+func (x *DisputeEvidence) GetFilename() string {
+	if x != nil {
+		return x.Filename
+	}
+	return ""
+}
+
+func (x *DisputeEvidence) GetMimeType() string {
+	if x != nil {
+		return x.MimeType
+	}
+	return ""
+}
+
+func (x *DisputeEvidence) GetSizeBytes() int64 {
+	if x != nil {
+		return x.SizeBytes
+	}
+	return 0
+}
+
+func (x *DisputeEvidence) GetSha256() string {
+	if x != nil {
+		return x.Sha256
+	}
+	return ""
+}
+
+func (x *DisputeEvidence) GetUploadedBy() string {
+	if x != nil {
+		return x.UploadedBy
+	}
+	return ""
+}
+
+func (x *DisputeEvidence) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+type SubmitRepresentmentRequest struct {
+	state          protoimpl.MessageState  `protogen:"open.v1"`
+	Id             string                  `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	IdempotencyKey string                  `protobuf:"bytes,2,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	AnalystId      string                  `protobuf:"bytes,3,opt,name=analyst_id,json=analystId,proto3" json:"analyst_id,omitempty"`
+	Reason         string                  `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
+	Evidence       []*DisputeEvidenceInput `protobuf:"bytes,5,rep,name=evidence,proto3" json:"evidence,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *SubmitRepresentmentRequest) Reset() {
+	*x = SubmitRepresentmentRequest{}
+	mi := &file_bank_card_v1_card_proto_msgTypes[48]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SubmitRepresentmentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SubmitRepresentmentRequest) ProtoMessage() {}
+
+func (x *SubmitRepresentmentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_card_v1_card_proto_msgTypes[48]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SubmitRepresentmentRequest.ProtoReflect.Descriptor instead.
+func (*SubmitRepresentmentRequest) Descriptor() ([]byte, []int) {
+	return file_bank_card_v1_card_proto_rawDescGZIP(), []int{48}
+}
+
+func (x *SubmitRepresentmentRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SubmitRepresentmentRequest) GetIdempotencyKey() string {
+	if x != nil {
+		return x.IdempotencyKey
+	}
+	return ""
+}
+
+func (x *SubmitRepresentmentRequest) GetAnalystId() string {
+	if x != nil {
+		return x.AnalystId
+	}
+	return ""
+}
+
+func (x *SubmitRepresentmentRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *SubmitRepresentmentRequest) GetEvidence() []*DisputeEvidenceInput {
+	if x != nil {
+		return x.Evidence
+	}
+	return nil
+}
+
+type SubmitRepresentmentResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Dispute       *Dispute               `protobuf:"bytes,1,opt,name=dispute,proto3" json:"dispute,omitempty"`
+	Evidence      []*DisputeEvidence     `protobuf:"bytes,2,rep,name=evidence,proto3" json:"evidence,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SubmitRepresentmentResponse) Reset() {
+	*x = SubmitRepresentmentResponse{}
+	mi := &file_bank_card_v1_card_proto_msgTypes[49]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SubmitRepresentmentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SubmitRepresentmentResponse) ProtoMessage() {}
+
+func (x *SubmitRepresentmentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_card_v1_card_proto_msgTypes[49]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SubmitRepresentmentResponse.ProtoReflect.Descriptor instead.
+func (*SubmitRepresentmentResponse) Descriptor() ([]byte, []int) {
+	return file_bank_card_v1_card_proto_rawDescGZIP(), []int{49}
+}
+
+func (x *SubmitRepresentmentResponse) GetDispute() *Dispute {
+	if x != nil {
+		return x.Dispute
+	}
+	return nil
+}
+
+func (x *SubmitRepresentmentResponse) GetEvidence() []*DisputeEvidence {
+	if x != nil {
+		return x.Evidence
+	}
+	return nil
+}
+
+type StartArbitrationRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Id             string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	IdempotencyKey string                 `protobuf:"bytes,2,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	AnalystId      string                 `protobuf:"bytes,3,opt,name=analyst_id,json=analystId,proto3" json:"analyst_id,omitempty"`
+	Reason         string                 `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *StartArbitrationRequest) Reset() {
+	*x = StartArbitrationRequest{}
+	mi := &file_bank_card_v1_card_proto_msgTypes[50]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartArbitrationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartArbitrationRequest) ProtoMessage() {}
+
+func (x *StartArbitrationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_card_v1_card_proto_msgTypes[50]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartArbitrationRequest.ProtoReflect.Descriptor instead.
+func (*StartArbitrationRequest) Descriptor() ([]byte, []int) {
+	return file_bank_card_v1_card_proto_rawDescGZIP(), []int{50}
+}
+
+func (x *StartArbitrationRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *StartArbitrationRequest) GetIdempotencyKey() string {
+	if x != nil {
+		return x.IdempotencyKey
+	}
+	return ""
+}
+
+func (x *StartArbitrationRequest) GetAnalystId() string {
+	if x != nil {
+		return x.AnalystId
+	}
+	return ""
+}
+
+func (x *StartArbitrationRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+type StartArbitrationResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Dispute       *Dispute               `protobuf:"bytes,1,opt,name=dispute,proto3" json:"dispute,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StartArbitrationResponse) Reset() {
+	*x = StartArbitrationResponse{}
+	mi := &file_bank_card_v1_card_proto_msgTypes[51]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartArbitrationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartArbitrationResponse) ProtoMessage() {}
+
+func (x *StartArbitrationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_card_v1_card_proto_msgTypes[51]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartArbitrationResponse.ProtoReflect.Descriptor instead.
+func (*StartArbitrationResponse) Descriptor() ([]byte, []int) {
+	return file_bank_card_v1_card_proto_rawDescGZIP(), []int{51}
+}
+
+func (x *StartArbitrationResponse) GetDispute() *Dispute {
+	if x != nil {
+		return x.Dispute
+	}
+	return nil
+}
+
+type DecideArbitrationRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Id             string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	IdempotencyKey string                 `protobuf:"bytes,2,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	AnalystId      string                 `protobuf:"bytes,3,opt,name=analyst_id,json=analystId,proto3" json:"analyst_id,omitempty"`
+	Won            bool                   `protobuf:"varint,4,opt,name=won,proto3" json:"won,omitempty"`
+	Reason         string                 `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *DecideArbitrationRequest) Reset() {
+	*x = DecideArbitrationRequest{}
+	mi := &file_bank_card_v1_card_proto_msgTypes[52]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DecideArbitrationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DecideArbitrationRequest) ProtoMessage() {}
+
+func (x *DecideArbitrationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_card_v1_card_proto_msgTypes[52]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DecideArbitrationRequest.ProtoReflect.Descriptor instead.
+func (*DecideArbitrationRequest) Descriptor() ([]byte, []int) {
+	return file_bank_card_v1_card_proto_rawDescGZIP(), []int{52}
+}
+
+func (x *DecideArbitrationRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *DecideArbitrationRequest) GetIdempotencyKey() string {
+	if x != nil {
+		return x.IdempotencyKey
+	}
+	return ""
+}
+
+func (x *DecideArbitrationRequest) GetAnalystId() string {
+	if x != nil {
+		return x.AnalystId
+	}
+	return ""
+}
+
+func (x *DecideArbitrationRequest) GetWon() bool {
+	if x != nil {
+		return x.Won
+	}
+	return false
+}
+
+func (x *DecideArbitrationRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+type DecideArbitrationResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Dispute       *Dispute               `protobuf:"bytes,1,opt,name=dispute,proto3" json:"dispute,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DecideArbitrationResponse) Reset() {
+	*x = DecideArbitrationResponse{}
+	mi := &file_bank_card_v1_card_proto_msgTypes[53]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DecideArbitrationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DecideArbitrationResponse) ProtoMessage() {}
+
+func (x *DecideArbitrationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_card_v1_card_proto_msgTypes[53]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DecideArbitrationResponse.ProtoReflect.Descriptor instead.
+func (*DecideArbitrationResponse) Descriptor() ([]byte, []int) {
+	return file_bank_card_v1_card_proto_rawDescGZIP(), []int{53}
+}
+
+func (x *DecideArbitrationResponse) GetDispute() *Dispute {
+	if x != nil {
+		return x.Dispute
+	}
+	return nil
+}
+
+type ListDisputeEvidenceRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DisputeId     string                 `protobuf:"bytes,1,opt,name=dispute_id,json=disputeId,proto3" json:"dispute_id,omitempty"`
+	Limit         int32                  `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
+	Cursor        string                 `protobuf:"bytes,3,opt,name=cursor,proto3" json:"cursor,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListDisputeEvidenceRequest) Reset() {
+	*x = ListDisputeEvidenceRequest{}
+	mi := &file_bank_card_v1_card_proto_msgTypes[54]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListDisputeEvidenceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListDisputeEvidenceRequest) ProtoMessage() {}
+
+func (x *ListDisputeEvidenceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_card_v1_card_proto_msgTypes[54]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListDisputeEvidenceRequest.ProtoReflect.Descriptor instead.
+func (*ListDisputeEvidenceRequest) Descriptor() ([]byte, []int) {
+	return file_bank_card_v1_card_proto_rawDescGZIP(), []int{54}
+}
+
+func (x *ListDisputeEvidenceRequest) GetDisputeId() string {
+	if x != nil {
+		return x.DisputeId
+	}
+	return ""
+}
+
+func (x *ListDisputeEvidenceRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+func (x *ListDisputeEvidenceRequest) GetCursor() string {
+	if x != nil {
+		return x.Cursor
+	}
+	return ""
+}
+
+type ListDisputeEvidenceResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Evidence      []*DisputeEvidence     `protobuf:"bytes,1,rep,name=evidence,proto3" json:"evidence,omitempty"`
+	NextCursor    string                 `protobuf:"bytes,2,opt,name=next_cursor,json=nextCursor,proto3" json:"next_cursor,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListDisputeEvidenceResponse) Reset() {
+	*x = ListDisputeEvidenceResponse{}
+	mi := &file_bank_card_v1_card_proto_msgTypes[55]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListDisputeEvidenceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListDisputeEvidenceResponse) ProtoMessage() {}
+
+func (x *ListDisputeEvidenceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_card_v1_card_proto_msgTypes[55]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListDisputeEvidenceResponse.ProtoReflect.Descriptor instead.
+func (*ListDisputeEvidenceResponse) Descriptor() ([]byte, []int) {
+	return file_bank_card_v1_card_proto_rawDescGZIP(), []int{55}
+}
+
+func (x *ListDisputeEvidenceResponse) GetEvidence() []*DisputeEvidence {
+	if x != nil {
+		return x.Evidence
+	}
+	return nil
+}
+
+func (x *ListDisputeEvidenceResponse) GetNextCursor() string {
+	if x != nil {
+		return x.NextCursor
+	}
+	return ""
+}
+
+type GetDisputeEvidenceRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DisputeId     string                 `protobuf:"bytes,1,opt,name=dispute_id,json=disputeId,proto3" json:"dispute_id,omitempty"`
+	EvidenceId    string                 `protobuf:"bytes,2,opt,name=evidence_id,json=evidenceId,proto3" json:"evidence_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetDisputeEvidenceRequest) Reset() {
+	*x = GetDisputeEvidenceRequest{}
+	mi := &file_bank_card_v1_card_proto_msgTypes[56]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetDisputeEvidenceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetDisputeEvidenceRequest) ProtoMessage() {}
+
+func (x *GetDisputeEvidenceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_card_v1_card_proto_msgTypes[56]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetDisputeEvidenceRequest.ProtoReflect.Descriptor instead.
+func (*GetDisputeEvidenceRequest) Descriptor() ([]byte, []int) {
+	return file_bank_card_v1_card_proto_rawDescGZIP(), []int{56}
+}
+
+func (x *GetDisputeEvidenceRequest) GetDisputeId() string {
+	if x != nil {
+		return x.DisputeId
+	}
+	return ""
+}
+
+func (x *GetDisputeEvidenceRequest) GetEvidenceId() string {
+	if x != nil {
+		return x.EvidenceId
+	}
+	return ""
+}
+
+type GetDisputeEvidenceResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Metadata      *DisputeEvidence       `protobuf:"bytes,1,opt,name=metadata,proto3" json:"metadata,omitempty"`
+	Content       []byte                 `protobuf:"bytes,2,opt,name=content,proto3" json:"content,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetDisputeEvidenceResponse) Reset() {
+	*x = GetDisputeEvidenceResponse{}
+	mi := &file_bank_card_v1_card_proto_msgTypes[57]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetDisputeEvidenceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetDisputeEvidenceResponse) ProtoMessage() {}
+
+func (x *GetDisputeEvidenceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_card_v1_card_proto_msgTypes[57]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetDisputeEvidenceResponse.ProtoReflect.Descriptor instead.
+func (*GetDisputeEvidenceResponse) Descriptor() ([]byte, []int) {
+	return file_bank_card_v1_card_proto_rawDescGZIP(), []int{57}
+}
+
+func (x *GetDisputeEvidenceResponse) GetMetadata() *DisputeEvidence {
+	if x != nil {
+		return x.Metadata
+	}
+	return nil
+}
+
+func (x *GetDisputeEvidenceResponse) GetContent() []byte {
+	if x != nil {
+		return x.Content
 	}
 	return nil
 }
@@ -3438,7 +4382,7 @@ const file_bank_card_v1_card_proto_rawDesc = "" +
 	"\acard_id\x18\x01 \x01(\tR\x06cardId\x12\x14\n" +
 	"\x05limit\x18\x02 \x01(\x05R\x05limit\"a\n" +
 	"\x1aListAuthorizationsResponse\x12C\n" +
-	"\x0eauthorizations\x18\x01 \x03(\v2\x1b.bank.card.v1.AuthorizationR\x0eauthorizations\"\xd9\x04\n" +
+	"\x0eauthorizations\x18\x01 \x03(\v2\x1b.bank.card.v1.AuthorizationR\x0eauthorizations\"\xda\t\n" +
 	"\aDispute\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12)\n" +
 	"\x10authorization_id\x18\x02 \x01(\tR\x0fauthorizationId\x12\x17\n" +
@@ -3458,7 +4402,20 @@ const file_bank_card_v1_card_proto_rawDesc = "" +
 	"\n" +
 	"decided_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tdecidedAt\x12#\n" +
 	"\rmerchant_name\x18\r \x01(\tR\fmerchantName\x12=\n" +
-	"\fpurchased_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\vpurchasedAt\"\xde\x01\n" +
+	"\fpurchased_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\vpurchasedAt\x12=\n" +
+	"\n" +
+	"case_stage\x18\x0f \x01(\x0e2\x1e.bank.card.v1.DisputeCaseStageR\tcaseStage\x12F\n" +
+	"\rfinal_outcome\x18\x10 \x01(\x0e2!.bank.card.v1.DisputeFinalOutcomeR\ffinalOutcome\x12)\n" +
+	"\x10representment_by\x18\x11 \x01(\tR\x0frepresentmentBy\x121\n" +
+	"\x14representment_reason\x18\x12 \x01(\tR\x13representmentReason\x12E\n" +
+	"\x10representment_at\x18\x13 \x01(\v2\x1a.google.protobuf.TimestampR\x0frepresentmentAt\x12%\n" +
+	"\x0earbitration_by\x18\x14 \x01(\tR\rarbitrationBy\x12-\n" +
+	"\x12arbitration_reason\x18\x15 \x01(\tR\x11arbitrationReason\x12?\n" +
+	"\rarbitrated_at\x18\x16 \x01(\v2\x1a.google.protobuf.TimestampR\farbitratedAt\x12(\n" +
+	"\x10final_decided_by\x18\x17 \x01(\tR\x0efinalDecidedBy\x122\n" +
+	"\x15final_decision_reason\x18\x18 \x01(\tR\x13finalDecisionReason\x12D\n" +
+	"\x10final_decided_at\x18\x19 \x01(\v2\x1a.google.protobuf.TimestampR\x0efinalDecidedAt\x12\x18\n" +
+	"\aversion\x18\x1a \x01(\x03R\aversion\"\xde\x01\n" +
 	"\x12OpenDisputeRequest\x12)\n" +
 	"\x10authorization_id\x18\x01 \x01(\tR\x0fauthorizationId\x123\n" +
 	"\x06reason\x18\x02 \x01(\x0e2\x1b.bank.card.v1.DisputeReasonR\x06reason\x12-\n" +
@@ -3470,12 +4427,14 @@ const file_bank_card_v1_card_proto_rawDesc = "" +
 	"\x11GetDisputeRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"E\n" +
 	"\x12GetDisputeResponse\x12/\n" +
-	"\adispute\x18\x01 \x01(\v2\x15.bank.card.v1.DisputeR\adispute\"\x7f\n" +
+	"\adispute\x18\x01 \x01(\v2\x15.bank.card.v1.DisputeR\adispute\"\xbe\x01\n" +
 	"\x13ListDisputesRequest\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\x123\n" +
 	"\x06status\x18\x02 \x01(\x0e2\x1b.bank.card.v1.DisputeStatusR\x06status\x12\x14\n" +
-	"\x05limit\x18\x03 \x01(\x05R\x05limit\"I\n" +
+	"\x05limit\x18\x03 \x01(\x05R\x05limit\x12=\n" +
+	"\n" +
+	"case_stage\x18\x04 \x01(\x0e2\x1e.bank.card.v1.DisputeCaseStageR\tcaseStage\"I\n" +
 	"\x14ListDisputesResponse\x121\n" +
 	"\bdisputes\x18\x01 \x03(\v2\x15.bank.card.v1.DisputeR\bdisputes\"o\n" +
 	"\x14DecideDisputeRequest\x12\x0e\n" +
@@ -3485,7 +4444,68 @@ const file_bank_card_v1_card_proto_rawDesc = "" +
 	"\x03won\x18\x03 \x01(\bR\x03won\x12\x16\n" +
 	"\x06reason\x18\x04 \x01(\tR\x06reason\"H\n" +
 	"\x15DecideDisputeResponse\x12/\n" +
-	"\adispute\x18\x01 \x01(\v2\x15.bank.card.v1.DisputeR\adispute*m\n" +
+	"\adispute\x18\x01 \x01(\v2\x15.bank.card.v1.DisputeR\adispute\"i\n" +
+	"\x14DisputeEvidenceInput\x12\x1a\n" +
+	"\bfilename\x18\x01 \x01(\tR\bfilename\x12\x1b\n" +
+	"\tmime_type\x18\x02 \x01(\tR\bmimeType\x12\x18\n" +
+	"\acontent\x18\x03 \x01(\fR\acontent\"\x8c\x02\n" +
+	"\x0fDisputeEvidence\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
+	"\n" +
+	"dispute_id\x18\x02 \x01(\tR\tdisputeId\x12\x1a\n" +
+	"\bfilename\x18\x03 \x01(\tR\bfilename\x12\x1b\n" +
+	"\tmime_type\x18\x04 \x01(\tR\bmimeType\x12\x1d\n" +
+	"\n" +
+	"size_bytes\x18\x05 \x01(\x03R\tsizeBytes\x12\x16\n" +
+	"\x06sha256\x18\x06 \x01(\tR\x06sha256\x12\x1f\n" +
+	"\vuploaded_by\x18\a \x01(\tR\n" +
+	"uploadedBy\x129\n" +
+	"\n" +
+	"created_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\xcc\x01\n" +
+	"\x1aSubmitRepresentmentRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12'\n" +
+	"\x0fidempotency_key\x18\x02 \x01(\tR\x0eidempotencyKey\x12\x1d\n" +
+	"\n" +
+	"analyst_id\x18\x03 \x01(\tR\tanalystId\x12\x16\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\x12>\n" +
+	"\bevidence\x18\x05 \x03(\v2\".bank.card.v1.DisputeEvidenceInputR\bevidence\"\x89\x01\n" +
+	"\x1bSubmitRepresentmentResponse\x12/\n" +
+	"\adispute\x18\x01 \x01(\v2\x15.bank.card.v1.DisputeR\adispute\x129\n" +
+	"\bevidence\x18\x02 \x03(\v2\x1d.bank.card.v1.DisputeEvidenceR\bevidence\"\x89\x01\n" +
+	"\x17StartArbitrationRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12'\n" +
+	"\x0fidempotency_key\x18\x02 \x01(\tR\x0eidempotencyKey\x12\x1d\n" +
+	"\n" +
+	"analyst_id\x18\x03 \x01(\tR\tanalystId\x12\x16\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\"K\n" +
+	"\x18StartArbitrationResponse\x12/\n" +
+	"\adispute\x18\x01 \x01(\v2\x15.bank.card.v1.DisputeR\adispute\"\x9c\x01\n" +
+	"\x18DecideArbitrationRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12'\n" +
+	"\x0fidempotency_key\x18\x02 \x01(\tR\x0eidempotencyKey\x12\x1d\n" +
+	"\n" +
+	"analyst_id\x18\x03 \x01(\tR\tanalystId\x12\x10\n" +
+	"\x03won\x18\x04 \x01(\bR\x03won\x12\x16\n" +
+	"\x06reason\x18\x05 \x01(\tR\x06reason\"L\n" +
+	"\x19DecideArbitrationResponse\x12/\n" +
+	"\adispute\x18\x01 \x01(\v2\x15.bank.card.v1.DisputeR\adispute\"i\n" +
+	"\x1aListDisputeEvidenceRequest\x12\x1d\n" +
+	"\n" +
+	"dispute_id\x18\x01 \x01(\tR\tdisputeId\x12\x14\n" +
+	"\x05limit\x18\x02 \x01(\x05R\x05limit\x12\x16\n" +
+	"\x06cursor\x18\x03 \x01(\tR\x06cursor\"y\n" +
+	"\x1bListDisputeEvidenceResponse\x129\n" +
+	"\bevidence\x18\x01 \x03(\v2\x1d.bank.card.v1.DisputeEvidenceR\bevidence\x12\x1f\n" +
+	"\vnext_cursor\x18\x02 \x01(\tR\n" +
+	"nextCursor\"[\n" +
+	"\x19GetDisputeEvidenceRequest\x12\x1d\n" +
+	"\n" +
+	"dispute_id\x18\x01 \x01(\tR\tdisputeId\x12\x1f\n" +
+	"\vevidence_id\x18\x02 \x01(\tR\n" +
+	"evidenceId\"q\n" +
+	"\x1aGetDisputeEvidenceResponse\x129\n" +
+	"\bmetadata\x18\x01 \x01(\v2\x1d.bank.card.v1.DisputeEvidenceR\bmetadata\x12\x18\n" +
+	"\acontent\x18\x02 \x01(\fR\acontent*m\n" +
 	"\bCardKind\x12\x19\n" +
 	"\x15CARD_KIND_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12CARD_KIND_PHYSICAL\x10\x01\x12\x15\n" +
@@ -3523,7 +4543,17 @@ const file_bank_card_v1_card_proto_rawDesc = "" +
 	"\x1aDISPUTE_STATUS_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13DISPUTE_STATUS_OPEN\x10\x01\x12\x16\n" +
 	"\x12DISPUTE_STATUS_WON\x10\x02\x12\x17\n" +
-	"\x13DISPUTE_STATUS_LOST\x10\x032\x8e\r\n" +
+	"\x13DISPUTE_STATUS_LOST\x10\x03*\xc9\x01\n" +
+	"\x10DisputeCaseStage\x12\"\n" +
+	"\x1eDISPUTE_CASE_STAGE_UNSPECIFIED\x10\x00\x12)\n" +
+	"%DISPUTE_CASE_STAGE_CHARGEBACK_DECIDED\x10\x01\x12$\n" +
+	" DISPUTE_CASE_STAGE_REPRESENTMENT\x10\x02\x12\"\n" +
+	"\x1eDISPUTE_CASE_STAGE_ARBITRATION\x10\x03\x12\x1c\n" +
+	"\x18DISPUTE_CASE_STAGE_FINAL\x10\x04*{\n" +
+	"\x13DisputeFinalOutcome\x12%\n" +
+	"!DISPUTE_FINAL_OUTCOME_UNSPECIFIED\x10\x00\x12\x1d\n" +
+	"\x19DISPUTE_FINAL_OUTCOME_WON\x10\x01\x12\x1e\n" +
+	"\x1aDISPUTE_FINAL_OUTCOME_LOST\x10\x022\x98\x11\n" +
 	"\vCardService\x12L\n" +
 	"\tIssueCard\x12\x1e.bank.card.v1.IssueCardRequest\x1a\x1f.bank.card.v1.IssueCardResponse\x12F\n" +
 	"\aGetCard\x12\x1c.bank.card.v1.GetCardRequest\x1a\x1d.bank.card.v1.GetCardResponse\x12L\n" +
@@ -3546,7 +4576,12 @@ const file_bank_card_v1_card_proto_rawDesc = "" +
 	"\n" +
 	"GetDispute\x12\x1f.bank.card.v1.GetDisputeRequest\x1a .bank.card.v1.GetDisputeResponse\x12U\n" +
 	"\fListDisputes\x12!.bank.card.v1.ListDisputesRequest\x1a\".bank.card.v1.ListDisputesResponse\x12X\n" +
-	"\rDecideDispute\x12\".bank.card.v1.DecideDisputeRequest\x1a#.bank.card.v1.DecideDisputeResponseB\xc8\x01\n" +
+	"\rDecideDispute\x12\".bank.card.v1.DecideDisputeRequest\x1a#.bank.card.v1.DecideDisputeResponse\x12j\n" +
+	"\x13SubmitRepresentment\x12(.bank.card.v1.SubmitRepresentmentRequest\x1a).bank.card.v1.SubmitRepresentmentResponse\x12a\n" +
+	"\x10StartArbitration\x12%.bank.card.v1.StartArbitrationRequest\x1a&.bank.card.v1.StartArbitrationResponse\x12d\n" +
+	"\x11DecideArbitration\x12&.bank.card.v1.DecideArbitrationRequest\x1a'.bank.card.v1.DecideArbitrationResponse\x12j\n" +
+	"\x13ListDisputeEvidence\x12(.bank.card.v1.ListDisputeEvidenceRequest\x1a).bank.card.v1.ListDisputeEvidenceResponse\x12g\n" +
+	"\x12GetDisputeEvidence\x12'.bank.card.v1.GetDisputeEvidenceRequest\x1a(.bank.card.v1.GetDisputeEvidenceResponseB\xc8\x01\n" +
 	"\x10com.bank.card.v1B\tCardProtoP\x01ZWgithub.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/card/v1;cardv1\xa2\x02\x03BCX\xaa\x02\fBank.Card.V1\xca\x02\fBank\\Card\\V1\xe2\x02\x18Bank\\Card\\V1\\GPBMetadata\xea\x02\x0eBank::Card::V1b\x06proto3"
 
 var (
@@ -3561,165 +4596,203 @@ func file_bank_card_v1_card_proto_rawDescGZIP() []byte {
 	return file_bank_card_v1_card_proto_rawDescData
 }
 
-var file_bank_card_v1_card_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
-var file_bank_card_v1_card_proto_msgTypes = make([]protoimpl.MessageInfo, 46)
+var file_bank_card_v1_card_proto_enumTypes = make([]protoimpl.EnumInfo, 9)
+var file_bank_card_v1_card_proto_msgTypes = make([]protoimpl.MessageInfo, 58)
 var file_bank_card_v1_card_proto_goTypes = []any{
-	(CardKind)(0),                      // 0: bank.card.v1.CardKind
-	(CardStatus)(0),                    // 1: bank.card.v1.CardStatus
-	(Channel)(0),                       // 2: bank.card.v1.Channel
-	(Function)(0),                      // 3: bank.card.v1.Function
-	(AuthorizationStatus)(0),           // 4: bank.card.v1.AuthorizationStatus
-	(DisputeReason)(0),                 // 5: bank.card.v1.DisputeReason
-	(DisputeStatus)(0),                 // 6: bank.card.v1.DisputeStatus
-	(*Controls)(nil),                   // 7: bank.card.v1.Controls
-	(*Card)(nil),                       // 8: bank.card.v1.Card
-	(*IssueCardRequest)(nil),           // 9: bank.card.v1.IssueCardRequest
-	(*IssueCardResponse)(nil),          // 10: bank.card.v1.IssueCardResponse
-	(*GetCardRequest)(nil),             // 11: bank.card.v1.GetCardRequest
-	(*GetCardResponse)(nil),            // 12: bank.card.v1.GetCardResponse
-	(*ListCardsRequest)(nil),           // 13: bank.card.v1.ListCardsRequest
-	(*ListCardsResponse)(nil),          // 14: bank.card.v1.ListCardsResponse
-	(*BlockCardRequest)(nil),           // 15: bank.card.v1.BlockCardRequest
-	(*BlockCardResponse)(nil),          // 16: bank.card.v1.BlockCardResponse
-	(*UnblockCardRequest)(nil),         // 17: bank.card.v1.UnblockCardRequest
-	(*UnblockCardResponse)(nil),        // 18: bank.card.v1.UnblockCardResponse
-	(*UpdateControlsRequest)(nil),      // 19: bank.card.v1.UpdateControlsRequest
-	(*UpdateControlsResponse)(nil),     // 20: bank.card.v1.UpdateControlsResponse
-	(*SetMonthlyLimitRequest)(nil),     // 21: bank.card.v1.SetMonthlyLimitRequest
-	(*SetMonthlyLimitResponse)(nil),    // 22: bank.card.v1.SetMonthlyLimitResponse
-	(*RevealCardDetailsRequest)(nil),   // 23: bank.card.v1.RevealCardDetailsRequest
-	(*RevealCardDetailsResponse)(nil),  // 24: bank.card.v1.RevealCardDetailsResponse
-	(*Authorization)(nil),              // 25: bank.card.v1.Authorization
-	(*AuthorizeRequest)(nil),           // 26: bank.card.v1.AuthorizeRequest
-	(*AuthorizeResponse)(nil),          // 27: bank.card.v1.AuthorizeResponse
-	(*ClearRequest)(nil),               // 28: bank.card.v1.ClearRequest
-	(*ClearResponse)(nil),              // 29: bank.card.v1.ClearResponse
-	(*ReverseRequest)(nil),             // 30: bank.card.v1.ReverseRequest
-	(*ReverseResponse)(nil),            // 31: bank.card.v1.ReverseResponse
-	(*CardToken)(nil),                  // 32: bank.card.v1.CardToken
-	(*TokenizeCardRequest)(nil),        // 33: bank.card.v1.TokenizeCardRequest
-	(*TokenizeCardResponse)(nil),       // 34: bank.card.v1.TokenizeCardResponse
-	(*ListTokensRequest)(nil),          // 35: bank.card.v1.ListTokensRequest
-	(*ListTokensResponse)(nil),         // 36: bank.card.v1.ListTokensResponse
-	(*UpdateTokenRequest)(nil),         // 37: bank.card.v1.UpdateTokenRequest
-	(*UpdateTokenResponse)(nil),        // 38: bank.card.v1.UpdateTokenResponse
-	(*RefundRequest)(nil),              // 39: bank.card.v1.RefundRequest
-	(*Refund)(nil),                     // 40: bank.card.v1.Refund
-	(*RefundResponse)(nil),             // 41: bank.card.v1.RefundResponse
-	(*ListAuthorizationsRequest)(nil),  // 42: bank.card.v1.ListAuthorizationsRequest
-	(*ListAuthorizationsResponse)(nil), // 43: bank.card.v1.ListAuthorizationsResponse
-	(*Dispute)(nil),                    // 44: bank.card.v1.Dispute
-	(*OpenDisputeRequest)(nil),         // 45: bank.card.v1.OpenDisputeRequest
-	(*OpenDisputeResponse)(nil),        // 46: bank.card.v1.OpenDisputeResponse
-	(*GetDisputeRequest)(nil),          // 47: bank.card.v1.GetDisputeRequest
-	(*GetDisputeResponse)(nil),         // 48: bank.card.v1.GetDisputeResponse
-	(*ListDisputesRequest)(nil),        // 49: bank.card.v1.ListDisputesRequest
-	(*ListDisputesResponse)(nil),       // 50: bank.card.v1.ListDisputesResponse
-	(*DecideDisputeRequest)(nil),       // 51: bank.card.v1.DecideDisputeRequest
-	(*DecideDisputeResponse)(nil),      // 52: bank.card.v1.DecideDisputeResponse
-	(*timestamppb.Timestamp)(nil),      // 53: google.protobuf.Timestamp
-	(*v1.Money)(nil),                   // 54: bank.common.v1.Money
+	(CardKind)(0),                       // 0: bank.card.v1.CardKind
+	(CardStatus)(0),                     // 1: bank.card.v1.CardStatus
+	(Channel)(0),                        // 2: bank.card.v1.Channel
+	(Function)(0),                       // 3: bank.card.v1.Function
+	(AuthorizationStatus)(0),            // 4: bank.card.v1.AuthorizationStatus
+	(DisputeReason)(0),                  // 5: bank.card.v1.DisputeReason
+	(DisputeStatus)(0),                  // 6: bank.card.v1.DisputeStatus
+	(DisputeCaseStage)(0),               // 7: bank.card.v1.DisputeCaseStage
+	(DisputeFinalOutcome)(0),            // 8: bank.card.v1.DisputeFinalOutcome
+	(*Controls)(nil),                    // 9: bank.card.v1.Controls
+	(*Card)(nil),                        // 10: bank.card.v1.Card
+	(*IssueCardRequest)(nil),            // 11: bank.card.v1.IssueCardRequest
+	(*IssueCardResponse)(nil),           // 12: bank.card.v1.IssueCardResponse
+	(*GetCardRequest)(nil),              // 13: bank.card.v1.GetCardRequest
+	(*GetCardResponse)(nil),             // 14: bank.card.v1.GetCardResponse
+	(*ListCardsRequest)(nil),            // 15: bank.card.v1.ListCardsRequest
+	(*ListCardsResponse)(nil),           // 16: bank.card.v1.ListCardsResponse
+	(*BlockCardRequest)(nil),            // 17: bank.card.v1.BlockCardRequest
+	(*BlockCardResponse)(nil),           // 18: bank.card.v1.BlockCardResponse
+	(*UnblockCardRequest)(nil),          // 19: bank.card.v1.UnblockCardRequest
+	(*UnblockCardResponse)(nil),         // 20: bank.card.v1.UnblockCardResponse
+	(*UpdateControlsRequest)(nil),       // 21: bank.card.v1.UpdateControlsRequest
+	(*UpdateControlsResponse)(nil),      // 22: bank.card.v1.UpdateControlsResponse
+	(*SetMonthlyLimitRequest)(nil),      // 23: bank.card.v1.SetMonthlyLimitRequest
+	(*SetMonthlyLimitResponse)(nil),     // 24: bank.card.v1.SetMonthlyLimitResponse
+	(*RevealCardDetailsRequest)(nil),    // 25: bank.card.v1.RevealCardDetailsRequest
+	(*RevealCardDetailsResponse)(nil),   // 26: bank.card.v1.RevealCardDetailsResponse
+	(*Authorization)(nil),               // 27: bank.card.v1.Authorization
+	(*AuthorizeRequest)(nil),            // 28: bank.card.v1.AuthorizeRequest
+	(*AuthorizeResponse)(nil),           // 29: bank.card.v1.AuthorizeResponse
+	(*ClearRequest)(nil),                // 30: bank.card.v1.ClearRequest
+	(*ClearResponse)(nil),               // 31: bank.card.v1.ClearResponse
+	(*ReverseRequest)(nil),              // 32: bank.card.v1.ReverseRequest
+	(*ReverseResponse)(nil),             // 33: bank.card.v1.ReverseResponse
+	(*CardToken)(nil),                   // 34: bank.card.v1.CardToken
+	(*TokenizeCardRequest)(nil),         // 35: bank.card.v1.TokenizeCardRequest
+	(*TokenizeCardResponse)(nil),        // 36: bank.card.v1.TokenizeCardResponse
+	(*ListTokensRequest)(nil),           // 37: bank.card.v1.ListTokensRequest
+	(*ListTokensResponse)(nil),          // 38: bank.card.v1.ListTokensResponse
+	(*UpdateTokenRequest)(nil),          // 39: bank.card.v1.UpdateTokenRequest
+	(*UpdateTokenResponse)(nil),         // 40: bank.card.v1.UpdateTokenResponse
+	(*RefundRequest)(nil),               // 41: bank.card.v1.RefundRequest
+	(*Refund)(nil),                      // 42: bank.card.v1.Refund
+	(*RefundResponse)(nil),              // 43: bank.card.v1.RefundResponse
+	(*ListAuthorizationsRequest)(nil),   // 44: bank.card.v1.ListAuthorizationsRequest
+	(*ListAuthorizationsResponse)(nil),  // 45: bank.card.v1.ListAuthorizationsResponse
+	(*Dispute)(nil),                     // 46: bank.card.v1.Dispute
+	(*OpenDisputeRequest)(nil),          // 47: bank.card.v1.OpenDisputeRequest
+	(*OpenDisputeResponse)(nil),         // 48: bank.card.v1.OpenDisputeResponse
+	(*GetDisputeRequest)(nil),           // 49: bank.card.v1.GetDisputeRequest
+	(*GetDisputeResponse)(nil),          // 50: bank.card.v1.GetDisputeResponse
+	(*ListDisputesRequest)(nil),         // 51: bank.card.v1.ListDisputesRequest
+	(*ListDisputesResponse)(nil),        // 52: bank.card.v1.ListDisputesResponse
+	(*DecideDisputeRequest)(nil),        // 53: bank.card.v1.DecideDisputeRequest
+	(*DecideDisputeResponse)(nil),       // 54: bank.card.v1.DecideDisputeResponse
+	(*DisputeEvidenceInput)(nil),        // 55: bank.card.v1.DisputeEvidenceInput
+	(*DisputeEvidence)(nil),             // 56: bank.card.v1.DisputeEvidence
+	(*SubmitRepresentmentRequest)(nil),  // 57: bank.card.v1.SubmitRepresentmentRequest
+	(*SubmitRepresentmentResponse)(nil), // 58: bank.card.v1.SubmitRepresentmentResponse
+	(*StartArbitrationRequest)(nil),     // 59: bank.card.v1.StartArbitrationRequest
+	(*StartArbitrationResponse)(nil),    // 60: bank.card.v1.StartArbitrationResponse
+	(*DecideArbitrationRequest)(nil),    // 61: bank.card.v1.DecideArbitrationRequest
+	(*DecideArbitrationResponse)(nil),   // 62: bank.card.v1.DecideArbitrationResponse
+	(*ListDisputeEvidenceRequest)(nil),  // 63: bank.card.v1.ListDisputeEvidenceRequest
+	(*ListDisputeEvidenceResponse)(nil), // 64: bank.card.v1.ListDisputeEvidenceResponse
+	(*GetDisputeEvidenceRequest)(nil),   // 65: bank.card.v1.GetDisputeEvidenceRequest
+	(*GetDisputeEvidenceResponse)(nil),  // 66: bank.card.v1.GetDisputeEvidenceResponse
+	(*timestamppb.Timestamp)(nil),       // 67: google.protobuf.Timestamp
+	(*v1.Money)(nil),                    // 68: bank.common.v1.Money
 }
 var file_bank_card_v1_card_proto_depIdxs = []int32{
 	0,  // 0: bank.card.v1.Card.kind:type_name -> bank.card.v1.CardKind
 	1,  // 1: bank.card.v1.Card.status:type_name -> bank.card.v1.CardStatus
-	7,  // 2: bank.card.v1.Card.controls:type_name -> bank.card.v1.Controls
-	53, // 3: bank.card.v1.Card.created_at:type_name -> google.protobuf.Timestamp
-	53, // 4: bank.card.v1.Card.valid_until:type_name -> google.protobuf.Timestamp
-	54, // 5: bank.card.v1.Card.monthly_limit:type_name -> bank.common.v1.Money
-	54, // 6: bank.card.v1.Card.month_used:type_name -> bank.common.v1.Money
+	9,  // 2: bank.card.v1.Card.controls:type_name -> bank.card.v1.Controls
+	67, // 3: bank.card.v1.Card.created_at:type_name -> google.protobuf.Timestamp
+	67, // 4: bank.card.v1.Card.valid_until:type_name -> google.protobuf.Timestamp
+	68, // 5: bank.card.v1.Card.monthly_limit:type_name -> bank.common.v1.Money
+	68, // 6: bank.card.v1.Card.month_used:type_name -> bank.common.v1.Money
 	0,  // 7: bank.card.v1.IssueCardRequest.kind:type_name -> bank.card.v1.CardKind
-	8,  // 8: bank.card.v1.IssueCardResponse.card:type_name -> bank.card.v1.Card
-	8,  // 9: bank.card.v1.GetCardResponse.card:type_name -> bank.card.v1.Card
-	8,  // 10: bank.card.v1.ListCardsResponse.cards:type_name -> bank.card.v1.Card
-	8,  // 11: bank.card.v1.BlockCardResponse.card:type_name -> bank.card.v1.Card
-	8,  // 12: bank.card.v1.UnblockCardResponse.card:type_name -> bank.card.v1.Card
-	7,  // 13: bank.card.v1.UpdateControlsRequest.controls:type_name -> bank.card.v1.Controls
-	8,  // 14: bank.card.v1.UpdateControlsResponse.card:type_name -> bank.card.v1.Card
-	54, // 15: bank.card.v1.SetMonthlyLimitRequest.amount:type_name -> bank.common.v1.Money
-	8,  // 16: bank.card.v1.SetMonthlyLimitResponse.card:type_name -> bank.card.v1.Card
+	10, // 8: bank.card.v1.IssueCardResponse.card:type_name -> bank.card.v1.Card
+	10, // 9: bank.card.v1.GetCardResponse.card:type_name -> bank.card.v1.Card
+	10, // 10: bank.card.v1.ListCardsResponse.cards:type_name -> bank.card.v1.Card
+	10, // 11: bank.card.v1.BlockCardResponse.card:type_name -> bank.card.v1.Card
+	10, // 12: bank.card.v1.UnblockCardResponse.card:type_name -> bank.card.v1.Card
+	9,  // 13: bank.card.v1.UpdateControlsRequest.controls:type_name -> bank.card.v1.Controls
+	10, // 14: bank.card.v1.UpdateControlsResponse.card:type_name -> bank.card.v1.Card
+	68, // 15: bank.card.v1.SetMonthlyLimitRequest.amount:type_name -> bank.common.v1.Money
+	10, // 16: bank.card.v1.SetMonthlyLimitResponse.card:type_name -> bank.card.v1.Card
 	4,  // 17: bank.card.v1.Authorization.status:type_name -> bank.card.v1.AuthorizationStatus
-	54, // 18: bank.card.v1.Authorization.amount:type_name -> bank.common.v1.Money
-	54, // 19: bank.card.v1.Authorization.cleared_amount:type_name -> bank.common.v1.Money
+	68, // 18: bank.card.v1.Authorization.amount:type_name -> bank.common.v1.Money
+	68, // 19: bank.card.v1.Authorization.cleared_amount:type_name -> bank.common.v1.Money
 	2,  // 20: bank.card.v1.Authorization.channel:type_name -> bank.card.v1.Channel
-	53, // 21: bank.card.v1.Authorization.created_at:type_name -> google.protobuf.Timestamp
+	67, // 21: bank.card.v1.Authorization.created_at:type_name -> google.protobuf.Timestamp
 	3,  // 22: bank.card.v1.Authorization.function:type_name -> bank.card.v1.Function
-	54, // 23: bank.card.v1.Authorization.refunded_amount:type_name -> bank.common.v1.Money
-	44, // 24: bank.card.v1.Authorization.dispute:type_name -> bank.card.v1.Dispute
-	54, // 25: bank.card.v1.AuthorizeRequest.amount:type_name -> bank.common.v1.Money
+	68, // 23: bank.card.v1.Authorization.refunded_amount:type_name -> bank.common.v1.Money
+	46, // 24: bank.card.v1.Authorization.dispute:type_name -> bank.card.v1.Dispute
+	68, // 25: bank.card.v1.AuthorizeRequest.amount:type_name -> bank.common.v1.Money
 	2,  // 26: bank.card.v1.AuthorizeRequest.channel:type_name -> bank.card.v1.Channel
 	3,  // 27: bank.card.v1.AuthorizeRequest.function:type_name -> bank.card.v1.Function
-	25, // 28: bank.card.v1.AuthorizeResponse.authorization:type_name -> bank.card.v1.Authorization
-	54, // 29: bank.card.v1.ClearRequest.amount:type_name -> bank.common.v1.Money
-	25, // 30: bank.card.v1.ClearResponse.authorization:type_name -> bank.card.v1.Authorization
-	25, // 31: bank.card.v1.ReverseResponse.authorization:type_name -> bank.card.v1.Authorization
-	53, // 32: bank.card.v1.CardToken.created_at:type_name -> google.protobuf.Timestamp
-	32, // 33: bank.card.v1.TokenizeCardResponse.token:type_name -> bank.card.v1.CardToken
-	32, // 34: bank.card.v1.ListTokensResponse.tokens:type_name -> bank.card.v1.CardToken
-	32, // 35: bank.card.v1.UpdateTokenResponse.token:type_name -> bank.card.v1.CardToken
-	54, // 36: bank.card.v1.RefundRequest.amount:type_name -> bank.common.v1.Money
-	54, // 37: bank.card.v1.Refund.amount:type_name -> bank.common.v1.Money
-	53, // 38: bank.card.v1.Refund.created_at:type_name -> google.protobuf.Timestamp
-	40, // 39: bank.card.v1.RefundResponse.refund:type_name -> bank.card.v1.Refund
-	25, // 40: bank.card.v1.ListAuthorizationsResponse.authorizations:type_name -> bank.card.v1.Authorization
+	27, // 28: bank.card.v1.AuthorizeResponse.authorization:type_name -> bank.card.v1.Authorization
+	68, // 29: bank.card.v1.ClearRequest.amount:type_name -> bank.common.v1.Money
+	27, // 30: bank.card.v1.ClearResponse.authorization:type_name -> bank.card.v1.Authorization
+	27, // 31: bank.card.v1.ReverseResponse.authorization:type_name -> bank.card.v1.Authorization
+	67, // 32: bank.card.v1.CardToken.created_at:type_name -> google.protobuf.Timestamp
+	34, // 33: bank.card.v1.TokenizeCardResponse.token:type_name -> bank.card.v1.CardToken
+	34, // 34: bank.card.v1.ListTokensResponse.tokens:type_name -> bank.card.v1.CardToken
+	34, // 35: bank.card.v1.UpdateTokenResponse.token:type_name -> bank.card.v1.CardToken
+	68, // 36: bank.card.v1.RefundRequest.amount:type_name -> bank.common.v1.Money
+	68, // 37: bank.card.v1.Refund.amount:type_name -> bank.common.v1.Money
+	67, // 38: bank.card.v1.Refund.created_at:type_name -> google.protobuf.Timestamp
+	42, // 39: bank.card.v1.RefundResponse.refund:type_name -> bank.card.v1.Refund
+	27, // 40: bank.card.v1.ListAuthorizationsResponse.authorizations:type_name -> bank.card.v1.Authorization
 	5,  // 41: bank.card.v1.Dispute.reason:type_name -> bank.card.v1.DisputeReason
-	54, // 42: bank.card.v1.Dispute.amount:type_name -> bank.common.v1.Money
+	68, // 42: bank.card.v1.Dispute.amount:type_name -> bank.common.v1.Money
 	6,  // 43: bank.card.v1.Dispute.status:type_name -> bank.card.v1.DisputeStatus
-	53, // 44: bank.card.v1.Dispute.created_at:type_name -> google.protobuf.Timestamp
-	53, // 45: bank.card.v1.Dispute.decided_at:type_name -> google.protobuf.Timestamp
-	53, // 46: bank.card.v1.Dispute.purchased_at:type_name -> google.protobuf.Timestamp
-	5,  // 47: bank.card.v1.OpenDisputeRequest.reason:type_name -> bank.card.v1.DisputeReason
-	54, // 48: bank.card.v1.OpenDisputeRequest.amount:type_name -> bank.common.v1.Money
-	44, // 49: bank.card.v1.OpenDisputeResponse.dispute:type_name -> bank.card.v1.Dispute
-	44, // 50: bank.card.v1.GetDisputeResponse.dispute:type_name -> bank.card.v1.Dispute
-	6,  // 51: bank.card.v1.ListDisputesRequest.status:type_name -> bank.card.v1.DisputeStatus
-	44, // 52: bank.card.v1.ListDisputesResponse.disputes:type_name -> bank.card.v1.Dispute
-	44, // 53: bank.card.v1.DecideDisputeResponse.dispute:type_name -> bank.card.v1.Dispute
-	9,  // 54: bank.card.v1.CardService.IssueCard:input_type -> bank.card.v1.IssueCardRequest
-	11, // 55: bank.card.v1.CardService.GetCard:input_type -> bank.card.v1.GetCardRequest
-	13, // 56: bank.card.v1.CardService.ListCards:input_type -> bank.card.v1.ListCardsRequest
-	15, // 57: bank.card.v1.CardService.BlockCard:input_type -> bank.card.v1.BlockCardRequest
-	17, // 58: bank.card.v1.CardService.UnblockCard:input_type -> bank.card.v1.UnblockCardRequest
-	19, // 59: bank.card.v1.CardService.UpdateControls:input_type -> bank.card.v1.UpdateControlsRequest
-	21, // 60: bank.card.v1.CardService.SetMonthlyLimit:input_type -> bank.card.v1.SetMonthlyLimitRequest
-	23, // 61: bank.card.v1.CardService.RevealCardDetails:input_type -> bank.card.v1.RevealCardDetailsRequest
-	33, // 62: bank.card.v1.CardService.TokenizeCard:input_type -> bank.card.v1.TokenizeCardRequest
-	35, // 63: bank.card.v1.CardService.ListTokens:input_type -> bank.card.v1.ListTokensRequest
-	37, // 64: bank.card.v1.CardService.UpdateToken:input_type -> bank.card.v1.UpdateTokenRequest
-	26, // 65: bank.card.v1.CardService.Authorize:input_type -> bank.card.v1.AuthorizeRequest
-	28, // 66: bank.card.v1.CardService.Clear:input_type -> bank.card.v1.ClearRequest
-	30, // 67: bank.card.v1.CardService.Reverse:input_type -> bank.card.v1.ReverseRequest
-	39, // 68: bank.card.v1.CardService.Refund:input_type -> bank.card.v1.RefundRequest
-	42, // 69: bank.card.v1.CardService.ListAuthorizations:input_type -> bank.card.v1.ListAuthorizationsRequest
-	45, // 70: bank.card.v1.CardService.OpenDispute:input_type -> bank.card.v1.OpenDisputeRequest
-	47, // 71: bank.card.v1.CardService.GetDispute:input_type -> bank.card.v1.GetDisputeRequest
-	49, // 72: bank.card.v1.CardService.ListDisputes:input_type -> bank.card.v1.ListDisputesRequest
-	51, // 73: bank.card.v1.CardService.DecideDispute:input_type -> bank.card.v1.DecideDisputeRequest
-	10, // 74: bank.card.v1.CardService.IssueCard:output_type -> bank.card.v1.IssueCardResponse
-	12, // 75: bank.card.v1.CardService.GetCard:output_type -> bank.card.v1.GetCardResponse
-	14, // 76: bank.card.v1.CardService.ListCards:output_type -> bank.card.v1.ListCardsResponse
-	16, // 77: bank.card.v1.CardService.BlockCard:output_type -> bank.card.v1.BlockCardResponse
-	18, // 78: bank.card.v1.CardService.UnblockCard:output_type -> bank.card.v1.UnblockCardResponse
-	20, // 79: bank.card.v1.CardService.UpdateControls:output_type -> bank.card.v1.UpdateControlsResponse
-	22, // 80: bank.card.v1.CardService.SetMonthlyLimit:output_type -> bank.card.v1.SetMonthlyLimitResponse
-	24, // 81: bank.card.v1.CardService.RevealCardDetails:output_type -> bank.card.v1.RevealCardDetailsResponse
-	34, // 82: bank.card.v1.CardService.TokenizeCard:output_type -> bank.card.v1.TokenizeCardResponse
-	36, // 83: bank.card.v1.CardService.ListTokens:output_type -> bank.card.v1.ListTokensResponse
-	38, // 84: bank.card.v1.CardService.UpdateToken:output_type -> bank.card.v1.UpdateTokenResponse
-	27, // 85: bank.card.v1.CardService.Authorize:output_type -> bank.card.v1.AuthorizeResponse
-	29, // 86: bank.card.v1.CardService.Clear:output_type -> bank.card.v1.ClearResponse
-	31, // 87: bank.card.v1.CardService.Reverse:output_type -> bank.card.v1.ReverseResponse
-	41, // 88: bank.card.v1.CardService.Refund:output_type -> bank.card.v1.RefundResponse
-	43, // 89: bank.card.v1.CardService.ListAuthorizations:output_type -> bank.card.v1.ListAuthorizationsResponse
-	46, // 90: bank.card.v1.CardService.OpenDispute:output_type -> bank.card.v1.OpenDisputeResponse
-	48, // 91: bank.card.v1.CardService.GetDispute:output_type -> bank.card.v1.GetDisputeResponse
-	50, // 92: bank.card.v1.CardService.ListDisputes:output_type -> bank.card.v1.ListDisputesResponse
-	52, // 93: bank.card.v1.CardService.DecideDispute:output_type -> bank.card.v1.DecideDisputeResponse
-	74, // [74:94] is the sub-list for method output_type
-	54, // [54:74] is the sub-list for method input_type
-	54, // [54:54] is the sub-list for extension type_name
-	54, // [54:54] is the sub-list for extension extendee
-	0,  // [0:54] is the sub-list for field type_name
+	67, // 44: bank.card.v1.Dispute.created_at:type_name -> google.protobuf.Timestamp
+	67, // 45: bank.card.v1.Dispute.decided_at:type_name -> google.protobuf.Timestamp
+	67, // 46: bank.card.v1.Dispute.purchased_at:type_name -> google.protobuf.Timestamp
+	7,  // 47: bank.card.v1.Dispute.case_stage:type_name -> bank.card.v1.DisputeCaseStage
+	8,  // 48: bank.card.v1.Dispute.final_outcome:type_name -> bank.card.v1.DisputeFinalOutcome
+	67, // 49: bank.card.v1.Dispute.representment_at:type_name -> google.protobuf.Timestamp
+	67, // 50: bank.card.v1.Dispute.arbitrated_at:type_name -> google.protobuf.Timestamp
+	67, // 51: bank.card.v1.Dispute.final_decided_at:type_name -> google.protobuf.Timestamp
+	5,  // 52: bank.card.v1.OpenDisputeRequest.reason:type_name -> bank.card.v1.DisputeReason
+	68, // 53: bank.card.v1.OpenDisputeRequest.amount:type_name -> bank.common.v1.Money
+	46, // 54: bank.card.v1.OpenDisputeResponse.dispute:type_name -> bank.card.v1.Dispute
+	46, // 55: bank.card.v1.GetDisputeResponse.dispute:type_name -> bank.card.v1.Dispute
+	6,  // 56: bank.card.v1.ListDisputesRequest.status:type_name -> bank.card.v1.DisputeStatus
+	7,  // 57: bank.card.v1.ListDisputesRequest.case_stage:type_name -> bank.card.v1.DisputeCaseStage
+	46, // 58: bank.card.v1.ListDisputesResponse.disputes:type_name -> bank.card.v1.Dispute
+	46, // 59: bank.card.v1.DecideDisputeResponse.dispute:type_name -> bank.card.v1.Dispute
+	67, // 60: bank.card.v1.DisputeEvidence.created_at:type_name -> google.protobuf.Timestamp
+	55, // 61: bank.card.v1.SubmitRepresentmentRequest.evidence:type_name -> bank.card.v1.DisputeEvidenceInput
+	46, // 62: bank.card.v1.SubmitRepresentmentResponse.dispute:type_name -> bank.card.v1.Dispute
+	56, // 63: bank.card.v1.SubmitRepresentmentResponse.evidence:type_name -> bank.card.v1.DisputeEvidence
+	46, // 64: bank.card.v1.StartArbitrationResponse.dispute:type_name -> bank.card.v1.Dispute
+	46, // 65: bank.card.v1.DecideArbitrationResponse.dispute:type_name -> bank.card.v1.Dispute
+	56, // 66: bank.card.v1.ListDisputeEvidenceResponse.evidence:type_name -> bank.card.v1.DisputeEvidence
+	56, // 67: bank.card.v1.GetDisputeEvidenceResponse.metadata:type_name -> bank.card.v1.DisputeEvidence
+	11, // 68: bank.card.v1.CardService.IssueCard:input_type -> bank.card.v1.IssueCardRequest
+	13, // 69: bank.card.v1.CardService.GetCard:input_type -> bank.card.v1.GetCardRequest
+	15, // 70: bank.card.v1.CardService.ListCards:input_type -> bank.card.v1.ListCardsRequest
+	17, // 71: bank.card.v1.CardService.BlockCard:input_type -> bank.card.v1.BlockCardRequest
+	19, // 72: bank.card.v1.CardService.UnblockCard:input_type -> bank.card.v1.UnblockCardRequest
+	21, // 73: bank.card.v1.CardService.UpdateControls:input_type -> bank.card.v1.UpdateControlsRequest
+	23, // 74: bank.card.v1.CardService.SetMonthlyLimit:input_type -> bank.card.v1.SetMonthlyLimitRequest
+	25, // 75: bank.card.v1.CardService.RevealCardDetails:input_type -> bank.card.v1.RevealCardDetailsRequest
+	35, // 76: bank.card.v1.CardService.TokenizeCard:input_type -> bank.card.v1.TokenizeCardRequest
+	37, // 77: bank.card.v1.CardService.ListTokens:input_type -> bank.card.v1.ListTokensRequest
+	39, // 78: bank.card.v1.CardService.UpdateToken:input_type -> bank.card.v1.UpdateTokenRequest
+	28, // 79: bank.card.v1.CardService.Authorize:input_type -> bank.card.v1.AuthorizeRequest
+	30, // 80: bank.card.v1.CardService.Clear:input_type -> bank.card.v1.ClearRequest
+	32, // 81: bank.card.v1.CardService.Reverse:input_type -> bank.card.v1.ReverseRequest
+	41, // 82: bank.card.v1.CardService.Refund:input_type -> bank.card.v1.RefundRequest
+	44, // 83: bank.card.v1.CardService.ListAuthorizations:input_type -> bank.card.v1.ListAuthorizationsRequest
+	47, // 84: bank.card.v1.CardService.OpenDispute:input_type -> bank.card.v1.OpenDisputeRequest
+	49, // 85: bank.card.v1.CardService.GetDispute:input_type -> bank.card.v1.GetDisputeRequest
+	51, // 86: bank.card.v1.CardService.ListDisputes:input_type -> bank.card.v1.ListDisputesRequest
+	53, // 87: bank.card.v1.CardService.DecideDispute:input_type -> bank.card.v1.DecideDisputeRequest
+	57, // 88: bank.card.v1.CardService.SubmitRepresentment:input_type -> bank.card.v1.SubmitRepresentmentRequest
+	59, // 89: bank.card.v1.CardService.StartArbitration:input_type -> bank.card.v1.StartArbitrationRequest
+	61, // 90: bank.card.v1.CardService.DecideArbitration:input_type -> bank.card.v1.DecideArbitrationRequest
+	63, // 91: bank.card.v1.CardService.ListDisputeEvidence:input_type -> bank.card.v1.ListDisputeEvidenceRequest
+	65, // 92: bank.card.v1.CardService.GetDisputeEvidence:input_type -> bank.card.v1.GetDisputeEvidenceRequest
+	12, // 93: bank.card.v1.CardService.IssueCard:output_type -> bank.card.v1.IssueCardResponse
+	14, // 94: bank.card.v1.CardService.GetCard:output_type -> bank.card.v1.GetCardResponse
+	16, // 95: bank.card.v1.CardService.ListCards:output_type -> bank.card.v1.ListCardsResponse
+	18, // 96: bank.card.v1.CardService.BlockCard:output_type -> bank.card.v1.BlockCardResponse
+	20, // 97: bank.card.v1.CardService.UnblockCard:output_type -> bank.card.v1.UnblockCardResponse
+	22, // 98: bank.card.v1.CardService.UpdateControls:output_type -> bank.card.v1.UpdateControlsResponse
+	24, // 99: bank.card.v1.CardService.SetMonthlyLimit:output_type -> bank.card.v1.SetMonthlyLimitResponse
+	26, // 100: bank.card.v1.CardService.RevealCardDetails:output_type -> bank.card.v1.RevealCardDetailsResponse
+	36, // 101: bank.card.v1.CardService.TokenizeCard:output_type -> bank.card.v1.TokenizeCardResponse
+	38, // 102: bank.card.v1.CardService.ListTokens:output_type -> bank.card.v1.ListTokensResponse
+	40, // 103: bank.card.v1.CardService.UpdateToken:output_type -> bank.card.v1.UpdateTokenResponse
+	29, // 104: bank.card.v1.CardService.Authorize:output_type -> bank.card.v1.AuthorizeResponse
+	31, // 105: bank.card.v1.CardService.Clear:output_type -> bank.card.v1.ClearResponse
+	33, // 106: bank.card.v1.CardService.Reverse:output_type -> bank.card.v1.ReverseResponse
+	43, // 107: bank.card.v1.CardService.Refund:output_type -> bank.card.v1.RefundResponse
+	45, // 108: bank.card.v1.CardService.ListAuthorizations:output_type -> bank.card.v1.ListAuthorizationsResponse
+	48, // 109: bank.card.v1.CardService.OpenDispute:output_type -> bank.card.v1.OpenDisputeResponse
+	50, // 110: bank.card.v1.CardService.GetDispute:output_type -> bank.card.v1.GetDisputeResponse
+	52, // 111: bank.card.v1.CardService.ListDisputes:output_type -> bank.card.v1.ListDisputesResponse
+	54, // 112: bank.card.v1.CardService.DecideDispute:output_type -> bank.card.v1.DecideDisputeResponse
+	58, // 113: bank.card.v1.CardService.SubmitRepresentment:output_type -> bank.card.v1.SubmitRepresentmentResponse
+	60, // 114: bank.card.v1.CardService.StartArbitration:output_type -> bank.card.v1.StartArbitrationResponse
+	62, // 115: bank.card.v1.CardService.DecideArbitration:output_type -> bank.card.v1.DecideArbitrationResponse
+	64, // 116: bank.card.v1.CardService.ListDisputeEvidence:output_type -> bank.card.v1.ListDisputeEvidenceResponse
+	66, // 117: bank.card.v1.CardService.GetDisputeEvidence:output_type -> bank.card.v1.GetDisputeEvidenceResponse
+	93, // [93:118] is the sub-list for method output_type
+	68, // [68:93] is the sub-list for method input_type
+	68, // [68:68] is the sub-list for extension type_name
+	68, // [68:68] is the sub-list for extension extendee
+	0,  // [0:68] is the sub-list for field type_name
 }
 
 func init() { file_bank_card_v1_card_proto_init() }
@@ -3733,8 +4806,8 @@ func file_bank_card_v1_card_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_bank_card_v1_card_proto_rawDesc), len(file_bank_card_v1_card_proto_rawDesc)),
-			NumEnums:      7,
-			NumMessages:   46,
+			NumEnums:      9,
+			NumMessages:   58,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/netip"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -138,6 +139,11 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/backoffice/approvals/{id}/reject", a.staff(a.decideApproval(false)))
 	mux.HandleFunc("GET /v1/backoffice/disputes", a.staff(a.backofficeDisputes))
 	mux.HandleFunc("POST /v1/backoffice/disputes/{id}/decide", a.staff(a.decideDispute))
+	mux.HandleFunc("POST /v1/backoffice/disputes/{id}/representment", a.staff(a.submitRepresentment))
+	mux.HandleFunc("POST /v1/backoffice/disputes/{id}/arbitration", a.staff(a.startArbitration))
+	mux.HandleFunc("POST /v1/backoffice/disputes/{id}/arbitration/decide", a.staff(a.decideArbitration))
+	mux.HandleFunc("GET /v1/backoffice/disputes/{id}/evidence", a.staff(a.listDisputeEvidence))
+	mux.HandleFunc("GET /v1/backoffice/disputes/{id}/evidence/{evidenceID}", a.staff(a.getDisputeEvidence))
 	mux.HandleFunc("GET /v1/backoffice/limit-requests", a.staff(a.backofficeLimitRequests))
 	mux.HandleFunc("POST /v1/backoffice/limit-requests/{id}/decide", a.staff(a.decideLimitRequest))
 	mux.HandleFunc("GET /v1/backoffice/audit", a.staff(a.auditTrail))
@@ -242,8 +248,16 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/accounts/{id}/pix/contestations", a.authenticated(a.owned(a.listContestations)))
 	mux.HandleFunc("GET /v1/accounts/{id}/pix/contestations/{contestationID}", a.authenticated(a.owned(a.getContestation)))
 	// MaxBytesHandler copies the request, so it wraps observe (which must see
-	// the request the mux routes, to read its Pattern).
-	return cors(a.opts.AllowedOrigins, http.MaxBytesHandler(observe(a.log, mux), 64<<10))
+	// the request the mux routes, to read its Pattern). Representment accepts
+	// up to 8 MiB for evidence attachments; all other routes stay capped at 64 KiB.
+	observed := observe(a.log, mux)
+	return cors(a.opts.AllowedOrigins, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		limit := int64(64 << 10)
+		if r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/representment") && strings.HasPrefix(r.URL.Path, "/v1/backoffice/disputes/") {
+			limit = 8 << 20
+		}
+		http.MaxBytesHandler(observed, limit).ServeHTTP(w, r)
+	}))
 }
 
 // ---- helpers ----

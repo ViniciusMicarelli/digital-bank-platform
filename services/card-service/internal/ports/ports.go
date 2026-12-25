@@ -48,11 +48,23 @@ type Store interface {
 	// InTx runs refunds and disputes in one unit of work.
 	InTx(ctx context.Context, fn func(Tx) error) error
 	Dispute(ctx context.Context, id uuid.UUID) (domain.Dispute, error)
-	// Disputes filters by account and/or status (zero values match all), newest first.
-	Disputes(ctx context.Context, account uuid.UUID, status domain.DisputeStatus, limit int) ([]domain.Dispute, error)
+	// Disputes filters by account and/or status and/or case_stage (zero values match all), newest first.
+	Disputes(ctx context.Context, account uuid.UUID, status domain.DisputeStatus, stage domain.CaseStage, limit int) ([]domain.Dispute, error)
 	// LatestDisputes returns the newest dispute of each authorization that has one.
 	LatestDisputes(ctx context.Context, authorizations []uuid.UUID) (map[uuid.UUID]domain.Dispute, error)
 	PendingRefunds(ctx context.Context, before time.Time, limit int) ([]domain.Refund, error)
+	ListDisputeEvidence(ctx context.Context, disputeID uuid.UUID, limit int, cursor string) ([]domain.DisputeEvidence, string, error)
+	GetDisputeEvidence(ctx context.Context, disputeID, evidenceID uuid.UUID) (domain.DisputeEvidence, error)
+	PendingDisputeSettlements(ctx context.Context, before time.Time, limit int) ([]domain.DisputeSettlement, error)
+}
+
+type DisputeOperation struct {
+	CallerID       string
+	Operation      string
+	IdempotencyKey string
+	DisputeID      uuid.UUID
+	Fingerprint    string
+	ResponsePB     []byte
 }
 
 // Tx is a unit of work; Lock* take row locks (authorization before dispute
@@ -60,11 +72,21 @@ type Store interface {
 type Tx interface {
 	LockAuthorization(id uuid.UUID) (domain.Authorization, error)
 	SetRefunded(authorization uuid.UUID, refunded int64) error
-	// OpenDispute returns the open dispute of an authorization, if any.
+	// OpenDispute returns the active dispute of an authorization, if any.
 	OpenDispute(authorization uuid.UUID) (*domain.Dispute, error)
+	// ActiveDisputeReservation returns the unrefunded amount reserved by an active dispute.
+	ActiveDisputeReservation(authorization uuid.UUID) (int64, error)
 	InsertDispute(d domain.Dispute) error
 	LockDispute(id uuid.UUID) (domain.Dispute, error)
 	SaveDispute(d domain.Dispute) error
+	DisputeOperation(caller, operation, key string) (*DisputeOperation, error)
+	SaveDisputeOperation(op DisputeOperation) error
+	DisputeEvidenceStats(disputeID uuid.UUID) (count int, totalBytes int64, err error)
+	InsertDisputeEvidence(e domain.DisputeEvidence) error
+	DisputeEvidenceByDispute(disputeID uuid.UUID) ([]domain.DisputeEvidence, error)
+	InsertDisputeSettlement(s domain.DisputeSettlement) error
+	LockDisputeSettlement(id uuid.UUID) (domain.DisputeSettlement, error)
+	SaveDisputeSettlement(s domain.DisputeSettlement) error
 	RefundByReference(authorization uuid.UUID, reference string) (*domain.Refund, error)
 	InsertRefund(r domain.Refund) error
 	LockRefund(id uuid.UUID) (domain.Refund, error)
@@ -72,6 +94,12 @@ type Tx interface {
 	LockCard(id uuid.UUID) (domain.Card, error)
 	SaveCard(c domain.Card) error
 	Publish(m outbox.Message) error
+}
+
+type Ledger interface {
+	// PostDisputeLoss posts a balanced journal entry debiting card-dispute-loss
+	// and crediting card-clearing under Policy 2 (idempotent on key).
+	PostDisputeLoss(ctx context.Context, key string, amount money.Money, description string, metadata map[string]string) (string, error)
 }
 
 type Holder struct {

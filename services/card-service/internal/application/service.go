@@ -58,6 +58,7 @@ type Service struct {
 	accounts ports.Accounts
 	txs      ports.Transactions
 	credit   ports.Transactions
+	ledger   ports.Ledger
 	keys     Keys
 	log      *slog.Logger
 	now      func() time.Time
@@ -69,6 +70,9 @@ type Service struct {
 func New(store ports.Store, accounts ports.Accounts, txs, credit ports.Transactions, keys Keys, log *slog.Logger) *Service {
 	return &Service{store: store, accounts: accounts, txs: txs, credit: credit, keys: keys, log: log, now: time.Now}
 }
+
+// SetLedger wires the ledger client used for DB-49 Policy 2 bank-loss postings.
+func (s *Service) SetLedger(l ports.Ledger) { s.ledger = l }
 
 // funds is where the authorization's money is reserved.
 func (s *Service) funds(a domain.Authorization) ports.Transactions {
@@ -478,6 +482,7 @@ func (s *Service) RecoverOnce(ctx context.Context, olderThan time.Duration) int 
 		done++
 	}
 	s.recoverRefunds(ctx, olderThan)
+	s.recoverDisputeSettlements(ctx, olderThan)
 	return done
 }
 

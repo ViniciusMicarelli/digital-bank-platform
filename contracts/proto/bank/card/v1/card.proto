@@ -54,6 +54,13 @@ service CardService {
   // An analyst's decision: won refunds the disputed amount; lost needs a
   // reason. Fails with FAILED_PRECONDITION and reason DISPUTE_NOT_OPEN.
   rpc DecideDispute(DecideDisputeRequest) returns (DecideDisputeResponse);
+
+  // DB-49: post-chargeback representment and arbitration (backoffice-only).
+  rpc SubmitRepresentment(SubmitRepresentmentRequest) returns (SubmitRepresentmentResponse);
+  rpc StartArbitration(StartArbitrationRequest) returns (StartArbitrationResponse);
+  rpc DecideArbitration(DecideArbitrationRequest) returns (DecideArbitrationResponse);
+  rpc ListDisputeEvidence(ListDisputeEvidenceRequest) returns (ListDisputeEvidenceResponse);
+  rpc GetDisputeEvidence(GetDisputeEvidenceRequest) returns (GetDisputeEvidenceResponse);
 }
 
 enum CardKind {
@@ -364,6 +371,20 @@ enum DisputeStatus {
   DISPUTE_STATUS_LOST = 3;
 }
 
+enum DisputeCaseStage {
+  DISPUTE_CASE_STAGE_UNSPECIFIED = 0;
+  DISPUTE_CASE_STAGE_CHARGEBACK_DECIDED = 1;
+  DISPUTE_CASE_STAGE_REPRESENTMENT = 2;
+  DISPUTE_CASE_STAGE_ARBITRATION = 3;
+  DISPUTE_CASE_STAGE_FINAL = 4;
+}
+
+enum DisputeFinalOutcome {
+  DISPUTE_FINAL_OUTCOME_UNSPECIFIED = 0;
+  DISPUTE_FINAL_OUTCOME_WON = 1;
+  DISPUTE_FINAL_OUTCOME_LOST = 2;
+}
+
 message Dispute {
   string id = 1;
   string authorization_id = 2;
@@ -379,6 +400,18 @@ message Dispute {
   google.protobuf.Timestamp decided_at = 12;
   string merchant_name = 13;
   google.protobuf.Timestamp purchased_at = 14;
+  DisputeCaseStage case_stage = 15;
+  DisputeFinalOutcome final_outcome = 16;
+  string representment_by = 17;
+  string representment_reason = 18;
+  google.protobuf.Timestamp representment_at = 19;
+  string arbitration_by = 20;
+  string arbitration_reason = 21;
+  google.protobuf.Timestamp arbitrated_at = 22;
+  string final_decided_by = 23;
+  string final_decision_reason = 24;
+  google.protobuf.Timestamp final_decided_at = 25;
+  int64 version = 26;
 }
 
 message OpenDisputeRequest {
@@ -407,6 +440,7 @@ message ListDisputesRequest {
   string account_id = 1;
   DisputeStatus status = 2;
   int32 limit = 3;
+  DisputeCaseStage case_stage = 4;
 }
 
 message ListDisputesResponse {
@@ -422,4 +456,78 @@ message DecideDisputeRequest {
 
 message DecideDisputeResponse {
   Dispute dispute = 1;
+}
+
+message DisputeEvidenceInput {
+  string filename = 1;
+  string mime_type = 2;
+  bytes content = 3;
+}
+
+message DisputeEvidence {
+  string id = 1;
+  string dispute_id = 2;
+  string filename = 3;
+  string mime_type = 4;
+  int64 size_bytes = 5;
+  string sha256 = 6;
+  string uploaded_by = 7;
+  google.protobuf.Timestamp created_at = 8;
+}
+
+message SubmitRepresentmentRequest {
+  string id = 1;
+  string idempotency_key = 2;
+  string analyst_id = 3;
+  string reason = 4;
+  repeated DisputeEvidenceInput evidence = 5;
+}
+
+message SubmitRepresentmentResponse {
+  Dispute dispute = 1;
+  repeated DisputeEvidence evidence = 2;
+}
+
+message StartArbitrationRequest {
+  string id = 1;
+  string idempotency_key = 2;
+  string analyst_id = 3;
+  string reason = 4;
+}
+
+message StartArbitrationResponse {
+  Dispute dispute = 1;
+}
+
+message DecideArbitrationRequest {
+  string id = 1;
+  string idempotency_key = 2;
+  string analyst_id = 3;
+  bool won = 4;
+  string reason = 5;
+}
+
+message DecideArbitrationResponse {
+  Dispute dispute = 1;
+}
+
+message ListDisputeEvidenceRequest {
+  string dispute_id = 1;
+  int32 limit = 2;
+  string cursor = 3;
+}
+
+message ListDisputeEvidenceResponse {
+  repeated DisputeEvidence evidence = 1;
+  string next_cursor = 2;
+}
+
+message GetDisputeEvidenceRequest {
+  string dispute_id = 1;
+  string evidence_id = 2;
+}
+
+message GetDisputeEvidenceResponse {
+  DisputeEvidence metadata = 1;
+  bytes content = 2;
 }

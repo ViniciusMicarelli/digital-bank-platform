@@ -87,7 +87,7 @@ services:
       TLS_CA: /certs/ca.pem
       TLS_CERT: /certs/ledger-service.pem
       TLS_KEY: /certs/ledger-service-key.pem
-      ALLOWED_CALLERS: account-service,transaction-service,savings-service,dev-client
+      ALLOWED_CALLERS: account-service,transaction-service,savings-service,card-service,dev-client
       DATABASE_URL: postgres://bank:bank@postgres:5432/ledger?sslmode=disable
       KAFKA_BROKERS: kafka:9092
       OTEL_EXPORTER_OTLP_ENDPOINT: jaeger:4317
@@ -170,6 +170,7 @@ services:
       GRPC_ADDR: ":9013"
       ACCOUNT_ADDR: account-service:9002
       CREDIT_ADDR: credit-service:9009
+      LEDGER_ADDR: ledger-service:9001
       TRANSACTION_ADDR: transaction-service:9003
       PIX_ADDR: pix-service:9004
     ports: ["9013:9013"]
@@ -344,6 +345,7 @@ services:
       ACCOUNT_ADDR: account-service:9002
       TRANSACTION_ADDR: transaction-service:9003
       CREDIT_ADDR: credit-service:9009
+      LEDGER_ADDR: ledger-service:9001
     ports: ["9007:9007"]
     depends_on:
       kms-service: { condition: service_healthy }
@@ -461,6 +463,7 @@ services:
       STATEMENT_ADDR: statement-service:9005
       CARD_ADDR: card-service:9007
       CREDIT_ADDR: credit-service:9009
+      LEDGER_ADDR: ledger-service:9001
       PAYMENT_ADDR: payment-service:9010
       NOTIFICATION_ADDR: notification-service:9011
       USER_ADDR: user-service:9012

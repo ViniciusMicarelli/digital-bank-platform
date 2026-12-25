@@ -3,9 +3,11 @@ package postgres
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -332,21 +334,30 @@ func (u *unit) SetRefunded(id uuid.UUID, refunded int64) error {
 }
 
 const disputeCols = `d.id, d.authorization_id, d.card_id, d.account_id, d.reason, d.amount, d.description, d.status, d.decided_by,
-	d.decision_reason, d.created_at, d.decided_at, a.merchant_name, a.created_at`
+	d.decision_reason, d.created_at, d.decided_at, d.case_stage, d.final_outcome,
+	d.representment_by, d.representment_reason, d.representment_at,
+	d.arbitration_by, d.arbitration_reason, d.arbitrated_at,
+	d.final_decided_by, d.final_decision_reason, d.final_decided_at, d.version,
+	a.merchant_name, a.created_at`
 
 const disputeFrom = ` FROM disputes d JOIN authorizations a ON a.id = d.authorization_id`
 
 func scanDispute(row pgx.Row) (domain.Dispute, error) {
 	var (
-		d              domain.Dispute
-		reason, status string
+		d                         domain.Dispute
+		reason, status, stage, fo string
 	)
 	err := row.Scan(&d.ID, &d.AuthorizationID, &d.CardID, &d.AccountID, &reason, &d.Amount, &d.Description, &status, &d.DecidedBy,
-		&d.DecisionReason, &d.CreatedAt, &d.DecidedAt, &d.MerchantName, &d.PurchasedAt)
+		&d.DecisionReason, &d.CreatedAt, &d.DecidedAt, &stage, &fo,
+		&d.RepresentmentBy, &d.RepresentmentReason, &d.RepresentmentAt,
+		&d.ArbitrationBy, &d.ArbitrationReason, &d.ArbitratedAt,
+		&d.FinalDecidedBy, &d.FinalDecisionReason, &d.FinalDecidedAt, &d.Version,
+		&d.MerchantName, &d.PurchasedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return d, fmt.Errorf("%w: dispute", domain.ErrNotFound)
 	}
 	d.Reason, d.Status = domain.DisputeReason(reason), domain.DisputeStatus(status)
+	d.CaseStage, d.FinalOutcome = domain.CaseStage(stage), domain.FinalOutcome(fo)
 	return d, err
 }
 
@@ -367,18 +378,40 @@ func collectDisputes(rows pgx.Rows, err error) ([]domain.Dispute, error) {
 }
 
 func (u *unit) OpenDispute(authorization uuid.UUID) (*domain.Dispute, error) {
-	d, err := scanDispute(u.tx.QueryRow(u.ctx, `SELECT `+disputeCols+disputeFrom+` WHERE d.authorization_id = $1 AND d.status = 'OPEN'`, authorization))
+	d, err := scanDispute(u.tx.QueryRow(u.ctx, `SELECT `+disputeCols+disputeFrom+`
+		WHERE d.authorization_id = $1 AND (d.status = 'OPEN' OR d.case_stage IN ('CHARGEBACK_DECIDED', 'REPRESENTMENT', 'ARBITRATION'))`, authorization))
 	if errors.Is(err, domain.ErrNotFound) {
 		return nil, nil
 	}
 	return &d, err
 }
 
+func (u *unit) ActiveDisputeReservation(authorization uuid.UUID) (int64, error) {
+	d, err := u.OpenDispute(authorization)
+	if err != nil || d == nil {
+		return 0, err
+	}
+	if d.Status == domain.DisputeOpen {
+		return d.Amount, nil
+	}
+	var covered bool
+	err = u.tx.QueryRow(u.ctx, `SELECT EXISTS (
+		SELECT 1 FROM refunds WHERE authorization_id = $1 AND source = 'DISPUTE' AND reference = $2 AND status IN ('PENDING', 'COMPLETED')
+	)`, authorization, d.ID.String()).Scan(&covered)
+	if err != nil {
+		return 0, err
+	}
+	if covered {
+		return 0, nil
+	}
+	return d.Amount, nil
+}
+
 func (u *unit) InsertDispute(d domain.Dispute) error {
-	err := u.exec(`INSERT INTO disputes (id, authorization_id, card_id, account_id, reason, amount, description, status, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-		d.ID, d.AuthorizationID, d.CardID, d.AccountID, d.Reason, d.Amount, d.Description, d.Status, d.CreatedAt)
-	if pg.IsUniqueViolation(err, "disputes_one_open") {
+	err := u.exec(`INSERT INTO disputes (id, authorization_id, card_id, account_id, reason, amount, description, status, case_stage, final_outcome, version, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+		d.ID, d.AuthorizationID, d.CardID, d.AccountID, d.Reason, d.Amount, d.Description, d.Status, d.CaseStage, d.FinalOutcome, max(d.Version, 1), d.CreatedAt)
+	if pg.IsUniqueViolation(err, "disputes_one_active") || pg.IsUniqueViolation(err, "disputes_one_open") {
 		return domain.Refuse("DISPUTE_ALREADY_OPEN", "this purchase is already being disputed")
 	}
 	return err
@@ -389,8 +422,94 @@ func (u *unit) LockDispute(id uuid.UUID) (domain.Dispute, error) {
 }
 
 func (u *unit) SaveDispute(d domain.Dispute) error {
-	return u.exec(`UPDATE disputes SET status = $2, decided_by = $3, decision_reason = $4, decided_at = $5 WHERE id = $1`,
-		d.ID, d.Status, d.DecidedBy, d.DecisionReason, d.DecidedAt)
+	return u.exec(`UPDATE disputes SET status = $2, decided_by = $3, decision_reason = $4, decided_at = $5,
+		case_stage = $6, final_outcome = $7,
+		representment_by = $8, representment_reason = $9, representment_at = $10,
+		arbitration_by = $11, arbitration_reason = $12, arbitrated_at = $13,
+		final_decided_by = $14, final_decision_reason = $15, final_decided_at = $16,
+		version = $17
+		WHERE id = $1`,
+		d.ID, d.Status, d.DecidedBy, d.DecisionReason, d.DecidedAt,
+		d.CaseStage, d.FinalOutcome,
+		d.RepresentmentBy, d.RepresentmentReason, d.RepresentmentAt,
+		d.ArbitrationBy, d.ArbitrationReason, d.ArbitratedAt,
+		d.FinalDecidedBy, d.FinalDecisionReason, d.FinalDecidedAt,
+		d.Version)
+}
+
+func (u *unit) DisputeOperation(caller, operation, key string) (*ports.DisputeOperation, error) {
+	var op ports.DisputeOperation
+	err := u.tx.QueryRow(u.ctx, `SELECT caller_id, operation, idempotency_key, dispute_id, fingerprint, response_pb
+		FROM dispute_operations WHERE caller_id = $1 AND operation = $2 AND idempotency_key = $3`,
+		caller, operation, key).Scan(&op.CallerID, &op.Operation, &op.IdempotencyKey, &op.DisputeID, &op.Fingerprint, &op.ResponsePB)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	return &op, err
+}
+
+func (u *unit) SaveDisputeOperation(op ports.DisputeOperation) error {
+	return u.exec(`INSERT INTO dispute_operations (caller_id, operation, idempotency_key, dispute_id, fingerprint, response_pb)
+		VALUES ($1, $2, $3, $4, $5, $6)
+		ON CONFLICT (caller_id, operation, idempotency_key) DO UPDATE SET response_pb = EXCLUDED.response_pb`,
+		op.CallerID, op.Operation, op.IdempotencyKey, op.DisputeID, op.Fingerprint, op.ResponsePB)
+}
+
+func (u *unit) DisputeEvidenceStats(disputeID uuid.UUID) (int, int64, error) {
+	var count int
+	var total int64
+	err := u.tx.QueryRow(u.ctx, `SELECT count(*), COALESCE(sum(size_bytes), 0) FROM dispute_evidence WHERE dispute_id = $1`, disputeID).Scan(&count, &total)
+	return count, total, err
+}
+
+func (u *unit) InsertDisputeEvidence(e domain.DisputeEvidence) error {
+	return u.exec(`INSERT INTO dispute_evidence (id, dispute_id, account_id, seq, filename, mime_type, size_bytes, sha256, content, uploaded_by, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+		e.ID, e.DisputeID, e.AccountID, e.Seq, e.Filename, e.MimeType, e.SizeBytes, e.SHA256, e.Content, e.UploadedBy, e.CreatedAt)
+}
+
+func (u *unit) DisputeEvidenceByDispute(disputeID uuid.UUID) ([]domain.DisputeEvidence, error) {
+	rows, err := u.tx.Query(u.ctx, `SELECT id, dispute_id, account_id, seq, filename, mime_type, size_bytes, sha256, uploaded_by, created_at
+		FROM dispute_evidence WHERE dispute_id = $1 ORDER BY created_at, seq, id`, disputeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []domain.DisputeEvidence
+	for rows.Next() {
+		var e domain.DisputeEvidence
+		if err := rows.Scan(&e.ID, &e.DisputeID, &e.AccountID, &e.Seq, &e.Filename, &e.MimeType, &e.SizeBytes, &e.SHA256, &e.UploadedBy, &e.CreatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+func (u *unit) InsertDisputeSettlement(s domain.DisputeSettlement) error {
+	return u.exec(`INSERT INTO dispute_settlements (id, dispute_id, authorization_id, amount, status, ledger_entry_id, failure_reason, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+		s.ID, s.DisputeID, s.AuthorizationID, s.Amount, s.Status, s.LedgerEntryID, s.FailureReason, s.CreatedAt, s.UpdatedAt)
+}
+
+func (u *unit) LockDisputeSettlement(id uuid.UUID) (domain.DisputeSettlement, error) {
+	var (
+		s  domain.DisputeSettlement
+		st string
+	)
+	err := u.tx.QueryRow(u.ctx, `SELECT id, dispute_id, authorization_id, amount, status, ledger_entry_id, failure_reason, created_at, updated_at
+		FROM dispute_settlements WHERE id = $1 FOR UPDATE`, id).
+		Scan(&s.ID, &s.DisputeID, &s.AuthorizationID, &s.Amount, &st, &s.LedgerEntryID, &s.FailureReason, &s.CreatedAt, &s.UpdatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return s, fmt.Errorf("%w: dispute settlement", domain.ErrNotFound)
+	}
+	s.Status = domain.SettlementStatus(st)
+	return s, err
+}
+
+func (u *unit) SaveDisputeSettlement(s domain.DisputeSettlement) error {
+	return u.exec(`UPDATE dispute_settlements SET status = $2, ledger_entry_id = $3, failure_reason = $4, updated_at = now() WHERE id = $1`,
+		s.ID, s.Status, s.LedgerEntryID, s.FailureReason)
 }
 
 const refundCols = `r.id, r.authorization_id, r.account_id, r.amount, r.source, r.reference, r.status, r.failure_reason, r.created_at,
@@ -448,7 +567,7 @@ func (s *Store) Dispute(ctx context.Context, id uuid.UUID) (domain.Dispute, erro
 	return scanDispute(s.pool.QueryRow(ctx, `SELECT `+disputeCols+disputeFrom+` WHERE d.id = $1`, id))
 }
 
-func (s *Store) Disputes(ctx context.Context, account uuid.UUID, status domain.DisputeStatus, limit int) ([]domain.Dispute, error) {
+func (s *Store) Disputes(ctx context.Context, account uuid.UUID, status domain.DisputeStatus, stage domain.CaseStage, limit int) ([]domain.Dispute, error) {
 	if limit <= 0 || limit > 200 {
 		limit = 100
 	}
@@ -457,8 +576,131 @@ func (s *Store) Disputes(ctx context.Context, account uuid.UUID, status domain.D
 		acc = &account
 	}
 	return collectDisputes(s.pool.Query(ctx, `SELECT `+disputeCols+disputeFrom+`
-		WHERE ($1::uuid IS NULL OR d.account_id = $1) AND ($2 = '' OR d.status = $2) ORDER BY d.created_at DESC LIMIT $3`,
-		acc, string(status), limit))
+		WHERE ($1::uuid IS NULL OR d.account_id = $1)
+		  AND ($2 = '' OR d.status = $2)
+		  AND ($3 = '' OR d.case_stage = $3)
+		ORDER BY d.created_at DESC LIMIT $4`,
+		acc, string(status), string(stage), limit))
+}
+
+func encodeEvidenceCursor(createdAt time.Time, id uuid.UUID) string {
+	raw := createdAt.UTC().Format(time.RFC3339Nano) + "|" + id.String()
+	return base64.RawURLEncoding.EncodeToString([]byte(raw))
+}
+
+func decodeEvidenceCursor(cursor string) (time.Time, uuid.UUID, error) {
+	b, err := base64.RawURLEncoding.DecodeString(cursor)
+	if err != nil {
+		return time.Time{}, uuid.Nil, fmt.Errorf("%w: invalid evidence cursor", domain.ErrInvalidArgument)
+	}
+	parts := strings.Split(string(b), "|")
+	if len(parts) != 2 {
+		return time.Time{}, uuid.Nil, fmt.Errorf("%w: invalid evidence cursor", domain.ErrInvalidArgument)
+	}
+	t, err := time.Parse(time.RFC3339Nano, parts[0])
+	if err != nil {
+		return time.Time{}, uuid.Nil, fmt.Errorf("%w: invalid evidence cursor", domain.ErrInvalidArgument)
+	}
+	id, err := uuid.Parse(parts[1])
+	if err != nil {
+		return time.Time{}, uuid.Nil, fmt.Errorf("%w: invalid evidence cursor", domain.ErrInvalidArgument)
+	}
+	return t, id, nil
+}
+
+func (s *Store) ListDisputeEvidence(ctx context.Context, disputeID uuid.UUID, limit int, cursor string) ([]domain.DisputeEvidence, string, error) {
+	if limit <= 0 {
+		limit = 20
+	}
+	if limit > 50 {
+		limit = 50
+	}
+	// Ensure the dispute exists so unknown dispute returns ErrNotFound.
+	if _, err := s.Dispute(ctx, disputeID); err != nil {
+		return nil, "", err
+	}
+	var (
+		rows pgx.Rows
+		err  error
+	)
+	if cursor != "" {
+		ct, cid, err := decodeEvidenceCursor(cursor)
+		if err != nil {
+			return nil, "", err
+		}
+		// Reject cursors belonging to another dispute or nonexistent item.
+		var belongs bool
+		if err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM dispute_evidence WHERE id = $1 AND dispute_id = $2)`, cid, disputeID).Scan(&belongs); err != nil {
+			return nil, "", err
+		}
+		if !belongs {
+			return nil, "", fmt.Errorf("%w: evidence cursor does not belong to dispute", domain.ErrInvalidArgument)
+		}
+		rows, err = s.pool.Query(ctx, `SELECT id, dispute_id, account_id, seq, filename, mime_type, size_bytes, sha256, uploaded_by, created_at
+			FROM dispute_evidence
+			WHERE dispute_id = $1 AND (created_at, id) > ($2, $3)
+			ORDER BY created_at, id LIMIT $4`, disputeID, ct, cid, limit+1)
+	} else {
+		rows, err = s.pool.Query(ctx, `SELECT id, dispute_id, account_id, seq, filename, mime_type, size_bytes, sha256, uploaded_by, created_at
+			FROM dispute_evidence
+			WHERE dispute_id = $1
+			ORDER BY created_at, id LIMIT $2`, disputeID, limit+1)
+	}
+	if err != nil {
+		return nil, "", err
+	}
+	defer rows.Close()
+	var out []domain.DisputeEvidence
+	for rows.Next() {
+		var e domain.DisputeEvidence
+		if err := rows.Scan(&e.ID, &e.DisputeID, &e.AccountID, &e.Seq, &e.Filename, &e.MimeType, &e.SizeBytes, &e.SHA256, &e.UploadedBy, &e.CreatedAt); err != nil {
+			return nil, "", err
+		}
+		out = append(out, e)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, "", err
+	}
+	var next string
+	if len(out) > limit {
+		last := out[limit-1]
+		next = encodeEvidenceCursor(last.CreatedAt, last.ID)
+		out = out[:limit]
+	}
+	return out, next, nil
+}
+
+func (s *Store) GetDisputeEvidence(ctx context.Context, disputeID, evidenceID uuid.UUID) (domain.DisputeEvidence, error) {
+	var e domain.DisputeEvidence
+	err := s.pool.QueryRow(ctx, `SELECT id, dispute_id, account_id, seq, filename, mime_type, size_bytes, sha256, content, uploaded_by, created_at
+		FROM dispute_evidence WHERE dispute_id = $1 AND id = $2`, disputeID, evidenceID).
+		Scan(&e.ID, &e.DisputeID, &e.AccountID, &e.Seq, &e.Filename, &e.MimeType, &e.SizeBytes, &e.SHA256, &e.Content, &e.UploadedBy, &e.CreatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return e, fmt.Errorf("%w: dispute evidence", domain.ErrNotFound)
+	}
+	return e, err
+}
+
+func (s *Store) PendingDisputeSettlements(ctx context.Context, before time.Time, limit int) ([]domain.DisputeSettlement, error) {
+	rows, err := s.pool.Query(ctx, `SELECT id, dispute_id, authorization_id, amount, status, ledger_entry_id, failure_reason, created_at, updated_at
+		FROM dispute_settlements WHERE status = 'PENDING' AND updated_at < $1 ORDER BY updated_at LIMIT $2`, before, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []domain.DisputeSettlement
+	for rows.Next() {
+		var (
+			st string
+			ds domain.DisputeSettlement
+		)
+		if err := rows.Scan(&ds.ID, &ds.DisputeID, &ds.AuthorizationID, &ds.Amount, &st, &ds.LedgerEntryID, &ds.FailureReason, &ds.CreatedAt, &ds.UpdatedAt); err != nil {
+			return nil, err
+		}
+		ds.Status = domain.SettlementStatus(st)
+		out = append(out, ds)
+	}
+	return out, rows.Err()
 }
 
 func (s *Store) LatestDisputes(ctx context.Context, authorizations []uuid.UUID) (map[uuid.UUID]domain.Dispute, error) {

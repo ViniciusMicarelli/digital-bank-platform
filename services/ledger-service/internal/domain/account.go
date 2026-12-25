@@ -31,6 +31,9 @@ var (
 	BoletoSettlementAccountID  = uuid.MustParse("00000000-0000-0000-0000-000000000006")
 	// SavingsYieldAccountID pays the yield of savings boxes (the bank's cost).
 	SavingsYieldAccountID = uuid.MustParse("00000000-0000-0000-0000-000000000007")
+	// CardDisputeLossAccountID absorbs network losses on card disputes lost in
+	// final arbitration after the customer's initial refund settled (DB-49).
+	CardDisputeLossAccountID = uuid.MustParse("00000000-0000-0000-0000-000000000009")
 )
 
 // Account is a bucket of value in the ledger.
