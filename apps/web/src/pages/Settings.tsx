@@ -3,7 +3,7 @@ import QRCode from 'qrcode'
 import { lazy, Suspense, useState } from 'react'
 import { useAccount, useProfile } from '../app/queries'
 import { MoneyField } from '../components/MoneyField'
-import { DoorClosed, FileDown, KeyRound, LogOut, MonitorSmartphone, Palette, SlidersHorizontal, UserRound } from 'lucide-react'
+import { DoorClosed, FileDown, KeyRound, LogOut, MonitorSmartphone, Palette, ShieldCheck, SlidersHorizontal, UserRound } from 'lucide-react'
 import { ThemeSwitch } from '../components/ThemeSwitch'
 import { Alert, Badge, Button, Field, Modal, PageTitle, Panel } from '../components/ui'
 import { api, logout } from '../lib/api'
@@ -29,7 +29,24 @@ function DataPanel() {
     onError: (e) => { if (!(e instanceof Error && e.message === 'cancelled')) setError(errorMessage(e)) },
   })
   return (
-    <Panel title="Seus dados" icon={FileDown}>
+    <Panel
+      title="Seus dados"
+      icon={FileDown}
+      action={<Badge tone="green"><ShieldCheck aria-hidden className="size-3.5" /> Proteção ativa</Badge>}
+    >
+      <div
+        role="status"
+        aria-label="Status de proteção LGPD"
+        className="mb-4 flex items-start gap-3 rounded-2xl bg-surface-2 px-4 py-3 text-sm"
+      >
+        <ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-positive" />
+        <div>
+          <p className="font-medium text-fg">Dados pessoais protegidos por chave dedicada</p>
+          <p className="mt-0.5 text-xs text-muted">
+            Suas informações pessoais contam com proteção criptográfica dedicada e isolada (LGPD), sem exibição de chaves ou segredos.
+          </p>
+        </div>
+      </div>
       <p className="mb-4 text-sm text-fg-2">
         Baixe tudo o que guardamos sobre você: cadastro, contas, chaves Pix, cartões (só os 4 últimos dígitos), caixinhas, extrato e acessos.
         Registros de conta e de transações ficam guardados pelo prazo exigido por lei, mesmo depois de encerrar a conta.
