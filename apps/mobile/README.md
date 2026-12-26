@@ -43,3 +43,32 @@ Remove the overrides once `expo` and `@typescript-eslint/typescript-estree` ask 
 make mobile-test   # expo lint, typecheck, expo-doctor
 make mobile-e2e    # web build + Playwright at a phone viewport against the stack
 ```
+
+## Boleto scheduling
+
+For fixed-amount boletos, enter the payment date as `DD/MM/AAAA`, then review
+recipient, amount and date before confirming. Today pays immediately; a future
+date schedules the payment without reserving funds. Dates use Brasília, are
+limited to one year and the effective due date (weekend due dates move to
+Monday), matching payment-service. Overdue fixed-amount boletos can still be
+paid today with the lookup's quoted charges. Boletos without a fixed amount
+remain a web-only flow; mobile explains this before sending a payment.
+
+The history shows scheduled dates, processing states and refusal reasons.
+Scheduled payments have a separate cancellation confirmation; failures keep
+that confirmation available for retry. History refreshes every 30 seconds and
+can be refreshed manually. A failed history request is shown as an error rather
+than an empty list. Payment retries keep the same idempotency key for the same
+account, canonical line and date; a changed submission gets a new key.
+
+```bash
+npm run test:coverage -- --ci --runInBand  # helpers and existing unit suites
+npm run export:web
+npm run e2e:mock                          # real web export with HTTP fixtures
+```
+
+The fixture suite runs independently of Docker, on port 8083, and covers review,
+immediate payment, scheduling, date validation, retries, cancellation and history
+recovery. CI runs it after exporting the mobile app. It does not replace
+`make mobile-e2e`, which exercises the real gateway and bank stack, or testing
+on an iOS/Android device.

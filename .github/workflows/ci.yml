@@ -144,6 +144,10 @@ jobs:
       - run: npm run typecheck
       - run: npx expo-doctor
       - run: npx expo export --platform web
+      - name: Mobile boleto flows with HTTP fixtures
+        run: |
+          npx playwright install --with-deps chromium
+          npm run e2e:mock
 
   mobile-test:
     runs-on: ubuntu-latest
