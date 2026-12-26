@@ -84,6 +84,44 @@ or production integrations. Do not run sandbox tests against production.
 | http://localhost:9090 | Prometheus: metrics and alert rules |
 | http://localhost:3000 | Grafana (`make up-obs`), anonymous viewer |
 
+## Automated banking journeys
+
+With the local stack running, `make e2e-banking` runs three REST journeys with
+Go's race detector. They also run automatically as part of `make e2e` in CI.
+Each run creates fresh customers and accounts; no demo seed is required.
+
+- **Payment to reconciliation:** registration, login, approved KYC, idempotent
+  account opening, sandbox funding, dynamic one-time QR creation and decoding,
+  payment and exact retries. Changed retry bodies return an idempotency conflict;
+  a different customer using the same header gets an independent request and
+  cannot retrieve the first customer's payment. A new key cannot pay a used charge.
+- **Partial refund:** the receiver's incoming Pix is linked by E2E ID, the refund
+  can be retried without moving money twice, and over-refunds are refused.
+  Both accounts' posted and available balances, zero pending balances, transfer
+  records and refunded total are checked.
+- **Read-side reconciliation:** the event-driven statements converge to exact
+  movement sets, paginated one item at a time with duplicate checks. Both sides
+  reference the same transaction. Receipts match the statement, public checks
+  mask names, cross-customer reads are refused, and parsed CSV rows match the
+  amounts, signs, descriptions, counterparties, E2E IDs and oldest-first order.
+- **Insufficient funds:** a failed attempt leaves both balances intact, remains
+  failed after funding, and releases the charge for payment with a fresh key.
+- **Competing payers:** simultaneous HTTP requests from two funded customers
+  produce exactly one successful payment, one receiver credit and no pending
+  money. The winning request can be replayed.
+
+```bash
+make e2e-banking
+# Alternative gateway port for an isolated local stack:
+GATEWAY_URL=http://127.0.0.1:18000 make e2e-banking
+```
+
+These are integration tests against real local services, PostgreSQL, Redis and
+Kafka. The identity bureau and external funding use the existing sandbox.
+They do not validate a real bank connection, browser/mobile UI or crash recovery.
+Statement polling has a 20-second convergence budget; journey JSON and CSV
+requests have 20-second transport timeouts.
+
 ## Accounts
 
 Password for every account: `correct horse battery staple`.
