@@ -212,7 +212,7 @@ export function Modal({ open, onClose, onCancel, onKeyDown, title, children }: {
  * <div role="tabpanel" id={panelId} aria-labelledby={tabButtonId(panelId, selected)}>. Without it no aria-controls is set,
  * so there is never a reference to a panel that does not exist.
  */
-export function Tabs<T extends string>({ value, onChange, tabs, inline, panelId }: { value: T; onChange: (t: T) => void; tabs: [T, string][]; inline?: boolean; panelId?: string }) {
+export function Tabs<T extends string>({ value, onChange, tabs, inline, panelId, ariaLabel }: { value: T; onChange: (t: T) => void; tabs: [T, string][]; inline?: boolean; panelId?: string; ariaLabel?: string }) {
   const list = useRef<HTMLDivElement>(null)
   const pill = useRef<HTMLSpanElement>(null)
   const first = useRef(true)
@@ -236,7 +236,7 @@ export function Tabs<T extends string>({ value, onChange, tabs, inline, panelId 
     list.current?.querySelectorAll<HTMLElement>('[role="tab"]')[to]?.focus()
   }
   return (
-    <div ref={list} role="tablist" onKeyDown={onKeyDown} data-reveal={inline ? undefined : true}
+    <div ref={list} role="tablist" aria-label={ariaLabel} onKeyDown={onKeyDown} data-reveal={inline ? undefined : true}
       className={cx('no-scrollbar relative flex shrink-0 gap-1 overflow-x-auto rounded-full bg-surface-2 p-1', !inline && 'mb-6')}>
       <span ref={pill} aria-hidden className="glass-strong absolute top-1 bottom-1 left-0 rounded-full" />
       {tabs.map(([id, label]) => (
