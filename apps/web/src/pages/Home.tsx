@@ -1,14 +1,14 @@
 import { addBRL, ApiError, errorMessage, formatBRL, monthLabel, type Card, type CreditLine, type FeedItem, type Invoice, type SavingsSummary } from '@bank/core'
 import { useQuery } from '@tanstack/react-query'
 import {
-  ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Barcode, Bell, ChevronRight, CreditCard, Eye, EyeOff, FileText, PieChart, PiggyBank, QrCode, ShoppingBag, Sparkles,
+  ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Barcode, Bell, ChevronRight, CreditCard, Eye, EyeOff, FileText, PieChart, PiggyBank, QrCode, RotateCw, ShoppingBag, Sparkles,
   Search, Undo2, Wallet, Zap, type LucideIcon, Download } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { useAccount, useBalance, useStatement } from '../app/queries'
 import { BankCard } from '../components/BankCard'
 import { ReceiptModal } from '../components/Receipt'
-import { Amount, Button, Empty, IconTile, Loading, Panel, Skeleton, Tabs } from '../components/ui'
+import { Alert, Amount, Button, Empty, IconTile, Loading, Panel, Skeleton, Tabs } from '../components/ui'
 import { api, apiText } from '../lib/api'
 import { amountText, cx, dateTimeBR, typeLabels } from '../lib/format'
 import { useCountUp } from '../lib/motion'
@@ -292,7 +292,7 @@ function ExportCSV({ accountId }: { accountId: string }) {
       <label className="text-xs text-muted">
         <span className="sr-only">Mês do extrato</span>
         <select value={month} onChange={(e) => setMonth(e.target.value)} aria-label="Mês do extrato"
-          className="rounded-full bg-surface-2 px-4 py-2.5 text-sm font-medium text-fg">
+          className="rounded-full bg-surface-2 px-4 py-2.5 text-sm font-medium text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
           {months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
         </select>
       </label>
@@ -325,10 +325,17 @@ export function StatementPage() {
   const account = useAccount()
   const [direction, setDirection] = useState<'ALL' | 'CREDIT' | 'DEBIT'>('ALL')
   const [search, setSearch] = useState('')
-  const q = useDebounced(search)
+  const searchRef = useRef<HTMLInputElement>(null)
+  const debouncedSearch = useDebounced(search)
+  const q = search === '' ? '' : debouncedSearch
   const filtered = direction !== 'ALL' || q.trim() !== ''
   const feed = useStatement(account?.id, 25, { direction: direction === 'ALL' ? undefined : direction, q })
   const items = feed.data?.pages.flatMap((p) => p.items) ?? []
+  const clearFilters = () => {
+    setDirection('ALL')
+    setSearch('')
+    searchRef.current?.focus()
+  }
   const groups = items.reduce<[string, FeedItem[]][]>((acc, item) => {
     const label = dayLabel(item.occurred_at)
     const last = acc.at(-1)
@@ -342,23 +349,39 @@ export function StatementPage() {
         <h1 className="text-[34px] font-bold tracking-[-0.02em] text-fg">Extrato</h1>
         <div className="flex flex-wrap items-end gap-2">
           {account && <ExportCSV accountId={account.id} />}
-          <Link to="/informe" className="rounded-full px-3 py-2.5 text-sm font-medium text-brand-strong hover:bg-surface-2">Informe de rendimentos</Link>
+          <Link to="/informe" className="rounded-full px-3 py-2.5 text-sm font-medium text-brand-strong hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">Informe de rendimentos</Link>
         </div>
       </div>
-      <div data-reveal className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
-        <Tabs inline value={direction} onChange={setDirection} panelId={statementPanelId} tabs={[['ALL', 'Tudo'], ['CREDIT', 'Entradas'], ['DEBIT', 'Saídas']]} />
+      <div data-reveal role="search" aria-label="Filtros do extrato" className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+        <Tabs inline value={direction} onChange={setDirection} panelId={statementPanelId} ariaLabel="Filtrar movimentações por tipo" tabs={[['ALL', 'Tudo'], ['CREDIT', 'Entradas'], ['DEBIT', 'Saídas']]} />
         <label className="relative flex-1">
           <span className="sr-only">Buscar no extrato</span>
           <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted" aria-hidden />
-          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} maxLength={100}
+          <input ref={searchRef} type="search" value={search} onChange={(e) => setSearch(e.target.value)} maxLength={100}
             placeholder="Buscar por nome ou descrição" aria-label="Buscar no extrato"
             className="w-full rounded-full bg-surface-2 py-2.5 pr-4 pl-10 text-sm text-fg placeholder:text-subtle focus:ring-2 focus:ring-brand focus:outline-none" />
         </label>
       </div>
       <div role="tabpanel" id={statementPanelId} aria-labelledby={tabButtonId(statementPanelId, direction)}>
       <Panel>
-        {feed.isLoading ? <Loading rows={6} /> : items.length === 0 ? (
-          <Empty icon={filtered ? Search : ArrowLeftRight}>{filtered ? 'Nada encontrado com esses filtros.' : 'Nenhuma movimentação ainda.'}</Empty>
+        {feed.isLoading ? <Loading rows={6} /> : feed.isError && items.length === 0 ? (
+          <div className="space-y-4 py-4">
+            <Alert tone="red">{errorMessage(feed.error)}</Alert>
+            <div className="text-center">
+              <Button variant="secondary" icon={RotateCw} loading={feed.isRefetching} onClick={() => void feed.refetch()}>
+                Tentar novamente
+              </Button>
+            </div>
+          </div>
+        ) : items.length === 0 ? (
+          filtered ? (
+            <div className="text-center">
+              <Empty icon={Search}>Nada encontrado com esses filtros.</Empty>
+              <Button variant="secondary" onClick={clearFilters}>Limpar filtros</Button>
+            </div>
+          ) : (
+            <Empty icon={ArrowLeftRight}>Nenhuma movimentação ainda.</Empty>
+          )
         ) : (
           <>
             {groups.map(([label, list]) => (
@@ -368,9 +391,17 @@ export function StatementPage() {
               </div>
             ))}
             {feed.hasNextPage && (
-              <div className="mt-4 text-center">
-                <Button variant="secondary" loading={feed.isFetchingNextPage} onClick={() => feed.fetchNextPage()}>Carregar mais</Button>
-              </div>
+              <nav aria-label="Paginação do extrato" className="mt-4 space-y-3 text-center">
+                {feed.isFetchNextPageError && <Alert tone="red">{errorMessage(feed.error)}</Alert>}
+                <Button
+                  variant="secondary"
+                  aria-label={feed.isFetchNextPageError ? 'Tentar novamente carregar mais lançamentos' : 'Carregar mais lançamentos'}
+                  loading={feed.isFetchingNextPage}
+                  onClick={() => void feed.fetchNextPage()}
+                >
+                  {feed.isFetchNextPageError ? 'Tentar novamente' : 'Carregar mais'}
+                </Button>
+              </nav>
             )}
           </>
         )}
