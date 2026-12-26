@@ -3,6 +3,9 @@ package application
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -151,10 +154,10 @@ func (s *Service) RemoveFavorite(ctx context.Context, account uuid.UUID, key str
 
 // Send creates an outgoing Pix and drives it as far as it can go.
 func (s *Service) Send(ctx context.Context, idemKey string, from uuid.UUID, key string, amount money.Money, description string) (domain.Transfer, error) {
-	return s.send(ctx, idemKey, from, key, amount, description, "")
+	return s.send(ctx, idemKey, from, key, amount, description, "", "")
 }
 
-func (s *Service) send(ctx context.Context, idemKey string, from uuid.UUID, key string, amount money.Money, description, qrTxID string) (domain.Transfer, error) {
+func (s *Service) send(ctx context.Context, idemKey string, from uuid.UUID, key string, amount money.Money, description, qrTxID, qrRequestHash string) (domain.Transfer, error) {
 	_, value, receiver, receiverAccount, err := s.Lookup(ctx, key)
 	if err != nil {
 		return domain.Transfer{}, err
@@ -164,6 +167,7 @@ func (s *Service) send(ctx context.Context, idemKey string, from uuid.UUID, key 
 		return domain.Transfer{}, err
 	}
 	t.QRTxID = qrTxID
+	t.QRRequestHash = qrRequestHash
 	existing, fp, err := s.store.CreateTransfer(ctx, t)
 	if err != nil {
 		return domain.Transfer{}, err
@@ -176,18 +180,6 @@ func (s *Service) send(ctx context.Context, idemKey string, from uuid.UUID, key 
 			return *existing, nil
 		}
 		t = *existing
-	}
-	if qrTxID != "" {
-		// Reserve the charge before any money moves; a second payer of a
-		// one-time code is rejected here, not after paying.
-		if err := s.store.ClaimQRCode(ctx, qrTxID, t.ID); errors.Is(err, domain.ErrQRUnavailable) {
-			if err := s.finish(ctx, &t, domain.StatusRejected, "QR_CODE_UNAVAILABLE"); err != nil {
-				return domain.Transfer{}, err
-			}
-			return s.store.Transfer(ctx, t.ID)
-		} else if err != nil {
-			return domain.Transfer{}, err
-		}
 	}
 	return s.Process(ctx, t.ID)
 }
@@ -218,6 +210,9 @@ func (s *Service) CreateQRCode(ctx context.Context, account uuid.UUID, key strin
 	}
 	if ttl < 0 || ttl > 365*24*time.Hour {
 		return domain.QRCode{}, "", fmt.Errorf("%w: expiry must be between 0 and 365 days", domain.ErrInvalidArgument)
+	}
+	if amount != nil && (!amount.IsPositive() || amount.Currency() != money.BRL) {
+		return domain.QRCode{}, "", fmt.Errorf("%w: QR amount must be positive BRL", domain.ErrInvalidArgument)
 	}
 	q := domain.QRCode{
 		TxID: domain.NewQRTxID(), AccountID: account, Key: value, Amount: amount,
@@ -297,13 +292,25 @@ func sameAmount(a, b *money.Money) bool {
 
 // PayQRCode pays a QR code. amount is required only when the code has none.
 func (s *Service) PayQRCode(ctx context.Context, idemKey string, from uuid.UUID, payload string, amount *money.Money, description string) (domain.Transfer, error) {
+	if idemKey == "" || from == uuid.Nil {
+		return domain.Transfer{}, fmt.Errorf("%w: idempotency key and payer are required", domain.ErrInvalidArgument)
+	}
+	requestHash := qrPaymentHash(from, payload, amount, description)
+	existing, lookupErr := s.store.TransferByKey(ctx, idemKey)
+	if lookupErr == nil {
+		return s.resumeQRPayment(ctx, existing, from, requestHash)
+	}
+	if !errors.Is(lookupErr, domain.ErrNotFound) {
+		return domain.Transfer{}, lookupErr
+	}
 	d, err := s.DecodeQRCode(ctx, payload)
 	if err != nil {
-		// A retry after a successful payment of a one-time code must still
-		// return that payment, so look the idempotency key up first.
+		// Another request may have paid the charge after our initial lookup.
 		if errors.Is(err, domain.ErrQRUnavailable) {
-			if t, ok := s.existingByKey(ctx, idemKey); ok {
-				return t, nil
+			if t, lookupErr := s.store.TransferByKey(ctx, idemKey); lookupErr == nil {
+				return s.resumeQRPayment(ctx, t, from, requestHash)
+			} else if !errors.Is(lookupErr, domain.ErrNotFound) {
+				return domain.Transfer{}, lookupErr
 			}
 		}
 		return domain.Transfer{}, err
@@ -324,7 +331,35 @@ func (s *Service) PayQRCode(ctx context.Context, idemKey string, from uuid.UUID,
 	if d.Charge != nil {
 		txid = d.Charge.TxID
 	}
-	return s.send(ctx, idemKey, from, d.Code.Key, *pay, description, txid)
+	return s.send(ctx, idemKey, from, d.Code.Key, *pay, description, txid, requestHash)
+}
+
+func (s *Service) resumeQRPayment(ctx context.Context, t domain.Transfer, from uuid.UUID, requestHash string) (domain.Transfer, error) {
+	if t.AccountID != from || t.QRRequestHash != requestHash {
+		return domain.Transfer{}, domain.ErrIdempotencyConflict
+	}
+	if t.Status.Terminal() {
+		return t, nil
+	}
+	return s.Process(ctx, t.ID)
+}
+
+// qrPaymentHash binds a retry to the original client request, independently of
+// mutable receiver data, charge status and availability of the dynamic endpoint.
+func qrPaymentHash(from uuid.UUID, payload string, amount *money.Money, description string) string {
+	var value *string
+	if amount != nil {
+		v := string(amount.Currency()) + ":" + amount.Decimal()
+		value = &v
+	}
+	data, _ := json.Marshal(struct {
+		From        uuid.UUID
+		Payload     string
+		Amount      *string
+		Description string
+	}{from, strings.TrimSpace(payload), value, description})
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
 }
 
 func (s *Service) existingByKey(ctx context.Context, idemKey string) (domain.Transfer, bool) {
@@ -441,6 +476,16 @@ func (s *Service) Process(ctx context.Context, id uuid.UUID) (domain.Transfer, e
 }
 
 func (s *Service) run(ctx context.Context, t *domain.Transfer) error {
+	// Claim under the transfer lease, including worker recovery after a crash
+	// between inserting the transfer and claiming its charge.
+	if t.Direction == domain.Outgoing && t.Status == domain.StatusCreated && t.QRTxID != "" {
+		if err := s.store.ClaimQRCode(ctx, t.QRTxID, t.ID); err != nil {
+			if errors.Is(err, domain.ErrQRUnavailable) {
+				return s.finish(ctx, t, domain.StatusRejected, "QR_CODE_UNAVAILABLE")
+			}
+			return err
+		}
+	}
 	for !t.Status.Terminal() {
 		var err error
 		switch {

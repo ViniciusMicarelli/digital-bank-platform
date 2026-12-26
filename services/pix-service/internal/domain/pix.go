@@ -185,6 +185,7 @@ type Transfer struct {
 	Description       string
 	TransactionID     uuid.UUID
 	FailureReason     string
+	QRRequestHash     string    // original QR payment request; empty on legacy/non-QR transfers
 	QRTxID            string    // charge paid by this transfer, if any
 	RefundOf          uuid.UUID // incoming transfer this one refunds, if any
 	Refunded          int64     // incoming: minor units already refunded or reserved
@@ -342,6 +343,9 @@ func (t Transfer) Fingerprint() []byte {
 	h.Write([]byte(t.Description))
 	if t.QRTxID != "" {
 		h.Write([]byte("qr:" + t.QRTxID))
+	}
+	if t.QRRequestHash != "" {
+		h.Write([]byte("qr-request:" + t.QRRequestHash))
 	}
 	if t.RefundOf != uuid.Nil {
 		h.Write(append([]byte("refund:"), t.RefundOf[:]...))

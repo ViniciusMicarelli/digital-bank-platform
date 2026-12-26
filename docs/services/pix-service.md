@@ -22,6 +22,8 @@ Pix, the Brazilian instant payment system. Integrations with the Central Bank (*
 | Pix Automático: receiver-requested, payer-approved mandates with a maximum and a frequency; charges paid on their due dates | ✅ |
 | Contacts: recent receivers derived from completed outgoing transfers (no copy kept), plus up to 50 favorites with a nickname (the key must resolve and not be the account's own) | ✅ |
 
+DB-55 frontend contract and recovery/replay guarantees: [Pix QR API](../api/pix-qr-codes.md).
+
 ## Outgoing Transfer Flow
 
 ```mermaid
@@ -46,7 +48,7 @@ stateDiagram-v2
 Paying a code:
 
 1. `DecodeQrCode` checks the checksum and structure, resolves the receiver, and for charges issued here checks the code still matches what was issued (key, amount), is not expired, and is not paid.
-2. `PayQrCode` creates the transfer, then **claims** the charge (`UPDATE … WHERE paid_transfer_id IS NULL`) before any money moves. A second payer of a one-time code is refused with `QR_CODE_UNAVAILABLE`.
+2. `PayQrCode` creates the transfer, then **claims** the charge under its processing lease (also during crash recovery) (`UPDATE … WHERE paid_transfer_id IS NULL`) before any money moves. A second payer of a one-time code is refused with `QR_CODE_UNAVAILABLE`.
 3. If the payment fails (no funds, refused), the claim is released in the same transaction that marks the transfer failed, so the charge can be paid again.
 
 ## Dynamic QR Codes

@@ -250,6 +250,10 @@ func (s *Server) CreateQrCode(ctx context.Context, req *pixv1.CreateQrCodeReques
 	if err != nil {
 		return nil, err
 	}
+	// Validate seconds before converting to a duration, which can overflow.
+	if req.GetExpiresInSeconds() < 0 || req.GetExpiresInSeconds() > 365*24*60*60 {
+		return nil, toStatus(fmt.Errorf("%w: expiry must be between 0 and 365 days", domain.ErrInvalidArgument))
+	}
 	q, payload, err := s.app.CreateQRCode(ctx, account, req.GetKey(), amount, req.GetDescription(), req.GetOneTime(),
 		req.GetDynamic(), time.Duration(req.GetExpiresInSeconds())*time.Second)
 	if err != nil {
