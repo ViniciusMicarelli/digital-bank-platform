@@ -33,6 +33,46 @@ is `http://localhost:8082`.
 
 The Pix contestation (simulated MED, phase 46) is covered by: domain state-machine tests; Postgres integration tests in pix-service (block only what is left, accept exactly once with concurrent analysts, reject and expiry release once, decision × expiration × spending races, recovery worker, database CHECKs); ledger `HoldUpTo` races; the saga in transaction-service; and `tests/e2e/pix_contestation_test.go` through the gateway.
 
+## Customer money lifecycle regression
+
+`tests/e2e/money_lifecycle_test.go` follows R$ 500 through a complete customer
+journey against real services in the Compose stack. It runs as part of `make e2e`
+and the existing CI e2e job. To run only this regression after `make up`:
+
+```bash
+TLS_CA="$PWD/infrastructure/certs/ca.pem" \
+TLS_CERT="$PWD/infrastructure/certs/dev-client.pem" \
+TLS_KEY="$PWD/infrastructure/certs/dev-client-key.pem" \
+go test -race -tags e2e -count=1 -timeout 3m -v ./tests/e2e \
+  -run '^TestCustomerMoneyLifecycle$'
+```
+
+The test creates fresh customers and checks:
+
+- KYC is required before opening an account; retrying opening preserves its ID.
+- Savings deposits and withdrawals preserve centavos, reject insufficient funds
+  and cross-customer writes, and move money once when retried.
+- Same-bank Pix and partial refunds preserve transfer identity, refund lineage
+  and both balances; an excessive refund moves no money.
+- Closing refuses checking and savings balances. Closing a funded savings box
+  returns its balance once, and a retried final transfer drains the account once.
+- Account closure rejects another customer, closes an empty box, and eventually
+  cancels the card and removes the Pix key. Repeated closure is refused.
+- Posted and available ledger balances match at every stage, with no pending
+  holds and exactly the original R$ 500 across the two customers and their boxes.
+- Both customers' complete, paginated statements contain precisely the expected
+  movements and reconcile to their final balances, including closed-account
+  history. Paginated ledger postings independently match every expected signed
+  amount; each referenced journal entry balances to zero and contains its posting.
+
+All business writes go through REST. Read-only ledger gRPC calls use the
+development client certificate for independent accounting assertions. The test
+uses fresh IDs, no seeded customers or analyst TOTP state, and bounded polling
+for asynchronous consumers. Services and storage are real; external Pix and KYC
+networks remain the platform's simulators. This covers the successful lifecycle
+and business refusals, not crash recovery, network fault injection, browser flows
+or production integrations. Do not run sandbox tests against production.
+
 ## Environments
 
 | URL | What |
