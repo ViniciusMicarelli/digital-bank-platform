@@ -440,6 +440,10 @@ test('card monthly limit', async ({ page }) => {
 test('download my data (LGPD)', async ({ page }) => {
   await onboard(page)
   await page.goto('/ajustes')
+  const lgpdStatus = page.getByRole('status', { name: 'Status de proteção LGPD' })
+  await expect(lgpdStatus).toBeVisible()
+  await expect(lgpdStatus).toContainText('Dados pessoais protegidos por chave dedicada')
+  await expect(page.getByText('Proteção ativa')).toBeVisible()
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Baixar meus dados' }).click()
   await page.getByLabel('Senha').fill(PASSWORD)
