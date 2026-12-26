@@ -242,16 +242,29 @@ export const pixRoutes: Route[] = [
     const oneTime = r.body.one_time !== false
     const txid = `DEMO${String(++c.s.seq).padStart(6, '0')}`
     const seconds = Number(r.body.expires_in_seconds) || 0
-    c.s.qrs.push({ txid, key, cents: amount, description: String(r.body.description ?? ''), oneTime, expiresAt: oneTime && seconds ? c.now() + seconds * 1000 : null, used: false })
+    const expiresAt = oneTime && seconds ? c.now() + seconds * 1000 : null
+    c.s.qrs.push({ txid, key, cents: amount, description: String(r.body.description ?? ''), oneTime, expiresAt, used: false })
     c.save()
-    return { payload: brCode({ key, name: c.s.profile.full_name, cents: amount, description: String(r.body.description ?? ''), txid, oneTime }), txid }
+    return {
+      payload: brCode({ key, name: c.s.profile.full_name, cents: amount, description: String(r.body.description ?? ''), txid, oneTime }),
+      txid,
+      ...(expiresAt ? { expires_at: new Date(expiresAt).toISOString() } : {}),
+    }
   }],
   ['POST', '/v1/pix/qr-codes/decode', (c, r) => {
     const d = decodeBrCode(String(r.body.payload ?? ''))
     const mine = c.s.qrs.find((q) => q.txid === d.txid)
     if (mine && (mine.used || (mine.expiresAt && mine.expiresAt < c.now()))) fail(422, 'QR_CODE_UNAVAILABLE')
     const party = d.key ? (directory[normalizeKey(d.key)] ?? resolveKeyOrAnonymous(c, d.key, d.name)) : { name: d.name, document: '—', bank: '—' }
-    return { receiver: party, ...(d.cents ? { amount: money(d.cents) } : {}), description: d.description, one_time: d.oneTime }
+    return {
+      key: d.key,
+      receiver: party,
+      ...(d.cents ? { amount: money(d.cents) } : {}),
+      txid: d.txid,
+      description: d.description,
+      one_time: d.oneTime,
+      issued_here: Boolean(mine),
+    }
   }],
   ['POST', '/v1/accounts/:id/pix/qr-payments', (c, r) => c.once(r.headers['idempotency-key'], () => {
     const d = decodeBrCode(String(r.body.payload ?? ''))

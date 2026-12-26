@@ -9,6 +9,7 @@ import { SvgXml } from 'react-native-svg'
 import { ContestForm, Contestations } from '../../components/PixContestations'
 import { Button, Card, Field, MoneyField, Muted, Notice, Press, Row, Sandbox, Screen, Segmented, Txt } from '../../components/ui'
 import { api } from '../../lib/client'
+import { withMinDuration } from '../../lib/actionTiming'
 import { useAccount } from '../../lib/queries'
 import { font, useTheme } from '../../lib/theme'
 
@@ -119,7 +120,7 @@ function SendPix({ accountId, onContest }: { accountId: string; onContest: (t: P
   )
 }
 
-function Receive({ accountId }: { accountId: string }) {
+export function Receive({ accountId }: { accountId: string }) {
   const { c } = useTheme()
   const qc = useQueryClient()
   const keys = useQuery({
@@ -128,7 +129,8 @@ function Receive({ accountId }: { accountId: string }) {
   })
   const [email, setEmail] = useState('')
   const [amount, setAmount] = useState<string | null>(null)
-  const [svg, setSvg] = useState<{ xml: string; payload: string } | null>(null)
+  const [description, setDescription] = useState('')
+  const [svg, setSvg] = useState<{ xml: string; payload: string; txid?: string; expires_at?: string } | null>(null)
   const [msg, setMsg] = useState('')
   const [error, setError] = useState('')
   const first = keys.data?.[0]
@@ -138,9 +140,25 @@ function Receive({ accountId }: { accountId: string }) {
     onError: (e) => setError(errorMessage(e)),
   })
   const qr = useMutation({
-    mutationFn: () => api<{ payload: string }>('POST', `/v1/accounts/${accountId}/pix/qr-codes`, {
-      body: { key: first!.value, amount: amount ?? undefined, description: 'Cobrança', one_time: true, expires_in_seconds: 3600 } }),
-    onSuccess: async (r) => setSvg({ payload: r.payload, xml: await QRCode.toString(r.payload, { type: 'svg', margin: 1 }) }),
+    mutationFn: () => api<{ txid?: string; payload: string; expires_at?: string }>('POST', `/v1/accounts/${accountId}/pix/qr-codes`, {
+      body: {
+        key: first!.value,
+        amount: amount ?? undefined,
+        description: description.trim() || 'Cobrança',
+        one_time: true,
+        dynamic: true,
+        expires_in_seconds: 3600,
+      },
+    }),
+    onSuccess: async (r) => {
+      setError('')
+      setSvg({
+        payload: r.payload,
+        xml: await QRCode.toString(r.payload, { type: 'svg', margin: 1 }),
+        txid: r.txid,
+        expires_at: r.expires_at,
+      })
+    },
     onError: (e) => setError(errorMessage(e)),
   })
   const pixIn = useMutation({
@@ -162,12 +180,15 @@ function Receive({ accountId }: { accountId: string }) {
       {first && (
         <Card title="Cobrar com QR Code" icon={QrCode} index={1}>
           <MoneyField label="Valor (opcional)" onValue={(v) => { setAmount(v); setSvg(null) }} />
+          <Field label="Descrição (opcional)" maxLength={140} value={description} onChangeText={(v) => { setDescription(v); setSvg(null) }} />
           {svg ? (
             <View style={{ alignItems: 'center', gap: 12 }}>
               <Animated.View entering={ZoomIn.duration(350)} accessibilityLabel="QR Code Pix" style={{ backgroundColor: '#fff', padding: 14, borderRadius: 24, borderWidth: 1, borderColor: c.line }}>
                 <SvgXml xml={svg.xml} width={210} height={210} />
               </Animated.View>
+              <Txt variant="label" tone="fg2">{amount ? formatBRL(amount) : 'Valor livre'} · dinâmico, uso único (1h)</Txt>
               <Button title="Compartilhar Pix copia e cola" icon={Share2} variant="secondary" onPress={() => Share.share({ message: svg.payload })} />
+              <Button title="Nova cobrança" variant="ghost" onPress={() => setSvg(null)} />
             </View>
           ) : <Button title="Gerar QR Code" icon={QrCode} loading={qr.isPending} onPress={() => qr.mutate()} />}
           <Sandbox>
@@ -181,34 +202,106 @@ function Receive({ accountId }: { accountId: string }) {
   )
 }
 
-function PayQR({ accountId }: { accountId: string }) {
+interface DecodedQr {
+  key?: string
+  receiver: Party
+  amount?: { amount: string; currency?: string }
+  txid?: string
+  description?: string
+  one_time?: boolean
+  issued_here?: boolean
+}
+
+export function PayQR({ accountId }: { accountId: string }) {
+  const { c } = useTheme()
   const qc = useQueryClient()
   const [payload, setPayload] = useState('')
-  const [info, setInfo] = useState<{ receiver: Party; amount?: { amount: string } } | null>(null)
+  const [info, setInfo] = useState<DecodedQr | null>(null)
   const [amount, setAmount] = useState<string | null>(null)
-  const [result, setResult] = useState('')
+  const [confirming, setConfirming] = useState(false)
+  const [done, setDone] = useState<{ text: string } | null>(null)
   const [error, setError] = useState('')
   const payKey = useRef(createSubmissionKey()).current
+  const reset = () => {
+    setPayload('')
+    setInfo(null)
+    setAmount(null)
+    setConfirming(false)
+    setDone(null)
+    setError('')
+    payKey.reset()
+  }
   const decode = useMutation({
-    mutationFn: () => api<typeof info>('POST', '/v1/pix/qr-codes/decode', { body: { payload: payload.trim() } }),
-    onSuccess: (d) => { setInfo(d); setError('') }, onError: (e) => setError(errorMessage(e)),
+    mutationFn: () => api<DecodedQr>('POST', '/v1/pix/qr-codes/decode', { body: { payload: payload.trim() } }),
+    onSuccess: (d) => { setInfo(d); setAmount(null); setConfirming(false); setError('') },
+    onError: (e) => setError(errorMessage(e)),
   })
   const pay = useMutation({
-    mutationFn: (idempotencyKey: string) => api('POST', `/v1/accounts/${accountId}/pix/qr-payments`, { body: { payload: payload.trim(), amount: info?.amount ? undefined : amount }, idempotent: idempotencyKey }),
-    onSuccess: () => { payKey.reset(); setResult('Pago ✓'); qc.invalidateQueries({ queryKey: ['balance'] }) }, onError: (e) => setError(errorMessage(e)),
+    mutationFn: (idempotencyKey: string) => withMinDuration(api<PixTransfer>('POST', `/v1/accounts/${accountId}/pix/qr-payments`, {
+      body: { payload: payload.trim(), amount: info?.amount ? undefined : amount },
+      idempotent: idempotencyKey,
+    })),
+    onSuccess: (t) => {
+      payKey.reset()
+      setConfirming(false)
+      setDone({ text: `${formatBRL(t.amount)} para ${t.counterparty.name}` })
+      for (const k of ['balance', 'pix', 'statement']) qc.invalidateQueries({ queryKey: [k] })
+    },
+    onError: (e) => setError(errorMessage(e)),
   })
+  if (done) return <Success title="QR Code pago ✓" detail={done.text} onAgain={reset} />
+  const resolvedAmount = info?.amount?.amount ?? amount
   return (
     <Card title="Pagar Pix copia e cola" icon={QrCode}>
-      <Field label="Código" multiline numberOfLines={4} value={payload} onChangeText={setPayload} style={{ minHeight: 100, textAlignVertical: 'top' }} />
-      {!info ? <Button title="Ler código" loading={decode.isPending} onPress={() => decode.mutate()} /> : (
+      {!info ? (
         <>
-          <Row icon={Send} tone="brand" title={info.receiver.name} subtitle={info.receiver.bank} />
-          {info.amount ? <Txt variant="title">{formatBRL(info.amount.amount)}</Txt> : <MoneyField label="Valor" onValue={setAmount} />}
-          <Button title="Pagar" loading={pay.isPending} onPress={() => pay.mutate(payKey.forSubmission(JSON.stringify([payload.trim(), info.amount?.amount ?? amount])))} />
+          <Field
+            label="Código"
+            multiline
+            numberOfLines={4}
+            value={payload}
+            onChangeText={(v) => { setPayload(v); setError('') }}
+            style={{ minHeight: 100, textAlignVertical: 'top' }}
+          />
+          <Notice>{error}</Notice>
+          <Button title="Ler código" disabled={!payload.trim()} loading={decode.isPending} onPress={() => decode.mutate()} />
+        </>
+      ) : (
+        <>
+          <View style={{ backgroundColor: c.surface2, borderRadius: 16, padding: 14, gap: 4 }}>
+            <Txt variant="label" style={{ fontFamily: font.semibold }}>{info.receiver.name}</Txt>
+            <Txt variant="caption" tone="muted">{info.receiver.document} · {info.receiver.bank}</Txt>
+            {info.description ? <Txt variant="caption" tone="fg2">{info.description}</Txt> : null}
+            {info.one_time ? <Txt variant="caption" tone="brand">QR Code dinâmico · uso único</Txt> : null}
+            {info.amount ? <Txt variant="title" style={{ marginTop: 6 }}>{formatBRL(info.amount.amount)}</Txt> : null}
+          </View>
+          {!info.amount && <MoneyField label="Valor" onValue={(v) => { setAmount(v); setConfirming(false) }} />}
+          <Notice>{error}</Notice>
+          {!confirming ? (
+            <>
+              <Button
+                title="Pagar"
+                disabled={!resolvedAmount}
+                onPress={() => { setError(''); setConfirming(true) }}
+              />
+              <Button title="Trocar código" variant="ghost" onPress={() => { setInfo(null); setAmount(null); setConfirming(false); setError('') }} />
+            </>
+          ) : (
+            <View style={{ gap: 8, backgroundColor: c.surface2, borderRadius: 16, padding: 12 }}>
+              <Txt variant="label" style={{ fontFamily: font.semibold }}>Confirmar pagamento Pix</Txt>
+              <Txt variant="caption" tone="fg2">
+                {resolvedAmount ? formatBRL(resolvedAmount) : '—'} para {info.receiver.name} ({info.receiver.bank})
+              </Txt>
+              <Button
+                title="Confirmar pagamento"
+                loading={pay.isPending}
+                onPress={() => pay.mutate(payKey.forSubmission(JSON.stringify([accountId, payload.trim(), resolvedAmount])))}
+              />
+              <Button title="Cancelar" variant="ghost" disabled={pay.isPending} onPress={() => setConfirming(false)} />
+            </View>
+          )}
         </>
       )}
-      <Notice tone="green">{result}</Notice>
-      <Notice>{error}</Notice>
     </Card>
   )
 }

@@ -10,7 +10,7 @@ import { MoneyActionConfirmation } from '../components/MoneyActionConfirmation'
 import { Alert, Amount, Badge, Button, Empty, Field, IconTile, Loading, Modal, PageTitle, Panel, Sandbox, Select, Tabs, Toggle } from '../components/ui'
 import { resolveTab, tabButtonId } from '../lib/tabs'
 import { dateTimeBR } from '../lib/format'
-import { api, newIdempotencyKey } from '../lib/api'
+import { api } from '../lib/api'
 import { createSubmissionKey } from '../lib/idempotency'
 import { withMinDuration } from '../lib/actionTiming'
 import { contestationReasons, contestationStep, contestationTextMax, contestationTone, contestationStatusLabels, errorMessage, formatBRL, mergeParams, type Money, type Party, type PixContact, type PixContestation, type PixKey, type PixTransfer } from '@bank/core'
@@ -298,14 +298,31 @@ function SendPix({ accountId }: { accountId: string }) {
 function ChargePix({ accountId, keys }: { accountId: string; keys: PixKey[] }) {
   const [key, setKey] = useState(keys[0]?.value ?? '')
   const [amount, setAmount] = useState<string | null>(null)
+  const [description, setDescription] = useState('')
   const [oneTime, setOneTime] = useState(true)
-  const [qr, setQr] = useState<{ payload: string; image: string } | null>(null)
+  const [qr, setQr] = useState<{ payload: string; image: string; txid?: string; expires_at?: string } | null>(null)
   const [error, setError] = useState('')
   const [copied, setCopied] = useState(false)
   const create = useMutation({
-    mutationFn: () => api<{ payload: string }>('POST', `/v1/accounts/${accountId}/pix/qr-codes`, {
-      body: { key, amount: amount ?? undefined, description: 'Cobrança', one_time: oneTime, expires_in_seconds: oneTime ? 3600 : 0 } }),
-    onSuccess: async (r) => setQr({ payload: r.payload, image: await QRCode.toDataURL(r.payload, { margin: 1, width: 240 }) }),
+    mutationFn: () => api<{ txid?: string; payload: string; expires_at?: string }>('POST', `/v1/accounts/${accountId}/pix/qr-codes`, {
+      body: {
+        key,
+        amount: amount ?? undefined,
+        description: description.trim() || 'Cobrança',
+        one_time: oneTime,
+        dynamic: oneTime,
+        expires_in_seconds: oneTime ? 3600 : 0,
+      },
+    }),
+    onSuccess: async (r) => {
+      setError('')
+      setQr({
+        payload: r.payload,
+        image: await QRCode.toDataURL(r.payload, { margin: 1, width: 240 }),
+        txid: r.txid,
+        expires_at: r.expires_at,
+      })
+    },
     onError: (e) => setError(errorMessage(e)),
   })
   if (keys.length === 0) return <Panel><Empty>Cadastre uma chave Pix para cobrar.</Empty></Panel>
@@ -316,7 +333,10 @@ function ChargePix({ accountId, keys }: { accountId: string; keys: PixKey[] }) {
           <div className="mx-auto w-fit rounded-3xl bg-white p-4 shadow-card ring-1 ring-line">
             <img src={qr.image} alt="QR Code Pix" className="size-56" />
           </div>
-          <p className="text-sm text-fg-2">{amount ? formatBRL(amount) : 'Valor livre'} · {oneTime ? 'uso único, vale 1 hora' : 'pode ser pago várias vezes'}</p>
+          <p className="text-sm text-fg-2">
+            {amount ? formatBRL(amount) : 'Valor livre'} · {oneTime ? 'dinâmico, uso único (vale 1 hora)' : 'pode ser pago várias vezes'}
+          </p>
+          {qr.expires_at && <p className="text-xs text-muted">Expira em {dateTimeBR(qr.expires_at)}</p>}
           <div className="flex justify-center gap-2">
             <Button variant="secondary" icon={copied ? Check : Copy} onClick={async () => { await navigator.clipboard.writeText(qr.payload); setCopied(true) }}>
               {copied ? 'Copiado!' : 'Copiar Pix copia e cola'}
@@ -325,12 +345,13 @@ function ChargePix({ accountId, keys }: { accountId: string; keys: PixKey[] }) {
           </div>
         </div>
       ) : (
-        <form onSubmit={(e: FormEvent) => { e.preventDefault(); create.mutate() }} className="space-y-4">
+        <form onSubmit={(e: FormEvent) => { e.preventDefault(); setError(''); create.mutate() }} className="space-y-4">
           <Select label="Receber na chave" value={key} onChange={(e) => setKey(e.target.value)}>
             {keys.map((k) => <option key={k.id} value={k.value}>{k.type} · {k.value}</option>)}
           </Select>
           <MoneyField label="Valor (opcional)" optional onValue={setAmount} hint="Sem valor, quem paga escolhe." />
-          <Toggle label="Uso único" description="O QR Code só pode ser pago uma vez e expira em 1 hora." checked={oneTime} onChange={setOneTime} />
+          <Field label="Descrição (opcional)" maxLength={140} value={description} onChange={(e) => setDescription(e.target.value)} />
+          <Toggle label="Uso único" description="O QR Code dinâmico só pode ser pago uma vez e expira em 1 hora." checked={oneTime} onChange={setOneTime} />
           <Alert>{error}</Alert>
           <Button type="submit" icon={QrCode} loading={create.isPending}>Gerar QR Code</Button>
         </form>
@@ -339,7 +360,7 @@ function ChargePix({ accountId, keys }: { accountId: string; keys: PixKey[] }) {
   )
 }
 
-interface Decoded { receiver: Party; amount?: Money; description: string; one_time: boolean }
+interface Decoded { key?: string; receiver: Party; amount?: Money; txid?: string; description: string; one_time: boolean; issued_here?: boolean }
 
 function PayQR({ accountId }: { accountId: string }) {
   const qc = useQueryClient()
@@ -349,23 +370,48 @@ function PayQR({ accountId }: { accountId: string }) {
   const [done, setDone] = useState<PixTransfer | null>(null)
   const [error, setError] = useState('')
   const [confirming, setConfirming] = useState(false)
-  const [idem] = useState(newIdempotencyKey)
+  const submissionKey = useRef(createSubmissionKey()).current
+  const reset = () => {
+    setPayload('')
+    setDecoded(null)
+    setAmount(null)
+    setDone(null)
+    setError('')
+    setConfirming(false)
+    submissionKey.reset()
+  }
   const decode = useMutation({
     mutationFn: () => api<Decoded>('POST', '/v1/pix/qr-codes/decode', { body: { payload: payload.trim() } }),
-    onSuccess: (d) => { setDecoded(d); setError('') },
+    onSuccess: (d) => { setDecoded(d); setAmount(null); setError('') },
     onError: (e) => setError(errorMessage(e)),
   })
   const pay = useMutation({
-    mutationFn: () => withMinDuration(api<PixTransfer>('POST', `/v1/accounts/${accountId}/pix/qr-payments`, {
-      body: { payload: payload.trim(), amount: decoded?.amount ? undefined : amount }, idempotent: idem })),
-    onSuccess: (t) => { setDone(t); qc.invalidateQueries({ queryKey: ['balance'] }) },
+    mutationFn: (idempotent: string) => withMinDuration(api<PixTransfer>('POST', `/v1/accounts/${accountId}/pix/qr-payments`, {
+      body: { payload: payload.trim(), amount: decoded?.amount ? undefined : amount },
+      idempotent,
+    })),
+    onSuccess: (t) => {
+      submissionKey.reset()
+      setConfirming(false)
+      setDone(t)
+      for (const k of ['balance', 'statement', 'pix']) qc.invalidateQueries({ queryKey: [k] })
+    },
     onError: (e) => setError(errorMessage(e)),
   })
-  if (done) return <Panel><Receipt t={done} title="QR Code pago" /></Panel>
+  if (done) {
+    return (
+      <Panel>
+        <Receipt t={done} title="QR Code pago" />
+        <div className="mt-6">
+          <Button className="w-full" variant="secondary" onClick={reset}>Pagar outro QR Code</Button>
+        </div>
+      </Panel>
+    )
+  }
   return (
     <Panel title="Pagar QR Code">
       {!decoded ? (
-        <form onSubmit={(e) => { e.preventDefault(); decode.mutate() }} className="space-y-4">
+        <form onSubmit={(e) => { e.preventDefault(); setError(''); decode.mutate() }} className="space-y-4">
           <label className="block">
             <span className="mb-1 block text-sm font-medium text-fg-2">Pix copia e cola</span>
             <textarea required rows={4} value={payload} onChange={(e) => setPayload(e.target.value)}
@@ -377,13 +423,20 @@ function PayQR({ accountId }: { accountId: string }) {
       ) : (
         <div className="space-y-4">
           <div className="rounded-xl bg-surface-2 p-4 text-sm">
-            <p className="font-semibold">{decoded.receiver.name}</p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-semibold">{decoded.receiver.name}</p>
+              {decoded.one_time && <Badge tone="brand">Uso único</Badge>}
+            </div>
             <p className="text-fg-2">{decoded.receiver.document} · {decoded.receiver.bank}</p>
+            {decoded.description && <p className="mt-1 text-xs text-muted">{decoded.description}</p>}
             {decoded.amount && <p className="tabular mt-2 text-2xl font-bold">{formatBRL(decoded.amount)}</p>}
           </div>
           {!decoded.amount && <MoneyField label="Valor" onValue={setAmount} />}
           <Alert>{error}</Alert>
-          <Button disabled={!decoded.amount && !amount} onClick={() => { setError(''); setConfirming(true) }}>Pagar</Button>
+          <div className="flex gap-2">
+            <Button disabled={!decoded.amount && !amount} onClick={() => { setError(''); setConfirming(true) }}>Pagar</Button>
+            <Button type="button" variant="ghost" onClick={() => { setDecoded(null); setAmount(null); setError('') }}>Trocar código</Button>
+          </div>
         </div>
       )}
       <MoneyActionConfirmation
@@ -394,11 +447,15 @@ function PayQR({ accountId }: { accountId: string }) {
           { label: 'Valor', value: formatBRL(decoded?.amount ?? amount ?? undefined) },
           { label: 'Destino', value: decoded?.receiver.name ?? '—' },
           { label: 'Banco', value: decoded?.receiver.bank ?? '—' },
+          ...(decoded?.description ? [{ label: 'Descrição', value: decoded.description }] : []),
         ]}
         pending={pay.isPending}
         error={error}
         onCancel={() => setConfirming(false)}
-        onConfirm={async () => { setError(''); await pay.mutateAsync() }}
+        onConfirm={async () => {
+          setError('')
+          await pay.mutateAsync(submissionKey.forSubmission(JSON.stringify([accountId, payload.trim(), decoded?.amount?.amount ?? amount])))
+        }}
       />
     </Panel>
   )
