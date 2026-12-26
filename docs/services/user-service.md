@@ -9,7 +9,8 @@ Onboarding: the customer's profile and **KYC** (know your customer). An account 
 | Capability | Status |
 |---|---|
 | Profile: full name, CPF (check digits), birth date, phone (+55), address (CEP, UF); normalized and validated | ✅ |
-| CPF encrypted at rest (AES-GCM, data key unwrapped by kms-service) with a blind index | ✅ |
+| Document, phone and address encrypted at rest with independent customer DEKs, wrapped by the KMS-backed service key; stable CPF blind index | ✅ |
+| Atomic per-customer DEK rotation and resumable legacy backfill (DB-52) | ✅ |
 | One person, one customer: a CPF can be in verification or verified for a single customer (partial unique index on the blind index) | ✅ |
 | KYC: under 18 rejected locally; then the identity bureau answers approve, reject (with a reason) or manual review | ✅ |
 | Name, CPF and birth date lock once verification starts; contact data stays editable; a rejected profile can be corrected and submitted again | ✅ |
@@ -62,6 +63,68 @@ Defined in [`contracts/proto/bank/user/v1/user.proto`](../../contracts/proto/ban
 
 ## Data
 
-`profiles`, `data_keys`, `outbox`, `consent_apps`, `consents`, `consent_events`, `consent_requests`.
+`profiles`, `customer_data_keys`, `data_keys`, `outbox`, `consent_apps`, `consents`, `consent_events`, `consent_requests`.
 
 Switches: `CONSENT_EXPIRY_INTERVAL` (default `1m`, how often due consents are expired) and `CONSENT_SUMMARY_INTERVAL` (default `1h`, the access summary). `consent_requests` (idempotency keys) is pruned after 30 days. Decision: granting has **no step-up** in this version (the simulation moves no money and exposes only masked reads); adding it is optional hardening.
+
+
+## Customer data encryption (DB-52)
+
+`packages/go-platform/secretbox.Envelope` reuses the existing AES-256-GCM Box.
+Each customer gets a random 32-byte DEK. Only its wrapped ciphertext and numeric
+version are persisted in `customer_data_keys`. The wrapping key is a separated
+subkey of the existing `user-service/documents` service key, which is unwrapped
+by kms-service at startup (or `USER_KEK` for local development). This keeps the
+existing KMS identity, master-key rewrapping and consent key derivation intact.
+
+The three logical fields are encrypted separately: `cpf_enc` (document),
+`phone_enc`, and `address_enc` (the complete structured address). Authenticated
+context binds the key to customer/version, and each ciphertext to
+customer/version/field. Name, birth date and KYC metadata are outside this slice.
+The keyed CPF duplicate index is independent of the customer DEK, so rotating a
+customer does not weaken duplicate-document checks or alter consent tokens.
+
+Reads join profile and wrapped key in one PostgreSQL snapshot. Save, migration
+and rotation serialize on a per-customer transaction lock across service
+replicas. Rotation creates a fresh DEK, reencrypts all three fields and replaces
+the wrapped key/version in one transaction. It does not change KYC, business
+`updated_at`, the CPF index or outbox events. Failed decryption returns no partial
+profile. Database error details are not propagated to retry logs; key holder
+objects redact ordinary formatting/structured logging and have no JSON fields.
+Temporary raw key buffers are cleared, but Go-managed cipher state and profile
+strings remain in process memory until reclaimed; this does not promise secure
+memory erasure or protection from a compromised process.
+
+### Upgrade and operation
+
+Migrations `0006`/`0007` add the wrapped-key table, ciphertext fields, plaintext
+write guard and a concurrent partial backfill index. At startup, before gRPC or
+workers, `BackfillCustomerEncryption` converts legacy CPF ciphertext, encrypts
+phone/address and empties their old columns. It processes 100 IDs per batch and
+commits each customer separately. Retries and concurrent new replicas are safe;
+an unreadable legacy row fails startup and preserves that row for recovery.
+Old columns remain empty for compatibility with database tooling. Historical
+WAL, backups and physical dead tuples require the existing retention and backup
+controls; clearing live columns is not a guarantee of physical erasure.
+
+Coordinate deployment: stop/drain **old user-service binaries before backfill**.
+They cannot read the new CPF format; the database rejects restoring legacy
+plaintext alongside migrated ciphertext. Do not roll an old binary back onto the
+converted database. No production migration or rollout is performed by this PR.
+Large datasets may need a planned migration window because readiness waits for
+backfill. Keep the existing service key available; replacing `USER_KEK` with
+unrelated bytes is not customer-key rotation and makes stored data unreadable.
+
+Rotation is an operator-only command using the same database/KMS credentials and
+access controls as user-service. It is not exposed as a customer API and returns
+no key metadata:
+
+```sh
+# Example only; run in an authorized maintenance environment.
+go run ./services/user-service/cmd/server -rotate-customer-key CUSTOMER_ID
+```
+
+On success it emits a generic confirmation and exits. On failure it emits a
+generic failure and exits nonzero; it does not print the customer or key. Profile
+API fields remain unchanged. The web privacy indicator is a separate frontend
+change, not a new key-management API.
