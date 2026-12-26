@@ -27,6 +27,10 @@ const nav: Item[] = [
   { to: '/mais', label: 'Mais', icon: Menu, mobile: true, desktop: false },
 ]
 
+function formatUnread(count: number): string {
+  return count > 99 ? '99+' : String(count)
+}
+
 function useUnread() {
   return useQuery({
     queryKey: ['notifications', 'unread'],
@@ -60,7 +64,7 @@ export function Layout() {
     <div className="min-h-full lg:flex">
       <aside className="glass sticky top-3 m-3 hidden h-[calc(100vh-1.5rem)] w-[260px] shrink-0 flex-col self-start rounded-[30px] px-3.5 py-6 lg:flex">
         <div className="px-2"><Brand /></div>
-        <nav className="mt-9 flex flex-1 flex-col gap-1">
+        <nav aria-label="Principal" className="mt-9 flex flex-1 flex-col gap-1">
           {nav.filter((n) => n.desktop !== false).map((n) => (
             <NavLink key={n.to} to={n.to} end={n.to === '/'}
               className={({ isActive }) => cx('group relative flex items-center gap-3 rounded-full px-3.5 py-2.5 text-[14px] font-medium transition',
@@ -70,7 +74,7 @@ export function Layout() {
                   <n.icon className={cx('size-[18px]', isActive && 'text-brand-strong')} strokeWidth={isActive ? 2.4 : 2} />
                   {n.label}
                   {n.to === '/notificacoes' && unread > 0 && (
-                    <span className="ml-auto min-w-6 rounded-full bg-brand px-1.5 text-center text-[11px] leading-5 font-bold text-brand-fg">{unread}</span>
+                    <span className="ml-auto min-w-6 rounded-full bg-brand px-1.5 text-center text-[11px] leading-5 font-bold text-brand-fg">{formatUnread(unread)}</span>
                   )}
                 </>
               )}
@@ -85,7 +89,7 @@ export function Layout() {
               <p className="truncate text-sm font-semibold text-fg">{account.holder_name}</p>
               <p className="truncate text-xs text-muted">Ag {account.branch} · {account.number}</p>
             </div>
-            <button onClick={() => logout()} aria-label="Sair" title="Sair" className="rounded-lg p-1.5 text-muted transition hover:bg-surface-3 hover:text-fg">
+            <button type="button" onClick={() => logout()} aria-label="Sair" title="Sair" className="rounded-lg p-1.5 text-muted transition hover:bg-surface-3 hover:text-fg">
               <LogOut className="size-4" />
             </button>
           </div>
@@ -95,9 +99,9 @@ export function Layout() {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="bar safe-top sticky top-0 z-30 flex items-center justify-between border-b px-4 pb-3 lg:hidden">
           <Brand />
-          <NavLink to="/notificacoes" className="relative grid size-10 place-items-center rounded-xl text-fg-2" aria-label="Notificações">
-            <Bell className="size-5" />
-            {unread > 0 && <span className="absolute top-1.5 right-1.5 grid min-w-4 place-items-center rounded-full bg-brand px-1 text-[10px] font-bold text-brand-fg">{unread}</span>}
+          <NavLink to="/notificacoes" className="relative grid size-10 place-items-center rounded-xl text-fg-2" aria-label={unread > 0 ? `Notificações (${unread} não lidas)` : 'Notificações'}>
+            <Bell className="size-5" aria-hidden />
+            {unread > 0 && <span aria-hidden className="absolute top-1.5 right-1.5 grid min-w-4 place-items-center rounded-full bg-brand px-1 text-[10px] font-bold text-brand-fg">{formatUnread(unread)}</span>}
           </NavLink>
         </header>
         <main ref={main} data-layout-main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-[calc(8rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8 lg:py-9">
@@ -113,7 +117,7 @@ export function Layout() {
         </p>
       </div>
 
-      <nav className="bar safe-bottom fixed inset-x-3 z-40 grid grid-cols-5 rounded-full border p-1.5 shadow-lift lg:hidden">
+      <nav aria-label="Atalhos" className="bar safe-bottom fixed inset-x-3 z-40 grid grid-cols-5 rounded-full border p-1.5 shadow-lift lg:hidden">
         {nav.filter((n) => n.mobile).map((n) => (
           <NavLink key={n.to} to={n.to} end={n.to === '/'}
             className={({ isActive }) => cx('flex flex-col items-center gap-0.5 rounded-full py-2 text-[10px] font-semibold transition',
@@ -129,6 +133,7 @@ export function Layout() {
 
 /** Mobile: everything that does not fit the bottom bar. */
 export function MorePage() {
+  const unread = useUnread()
   return (
     <div>
       <h1 data-reveal className="mb-6 text-[28px] font-bold tracking-tight">Mais</h1>
@@ -138,13 +143,16 @@ export function MorePage() {
             <NavLink to={n.to} className="flex items-center gap-3 px-5 py-4 text-sm font-medium text-fg transition hover:bg-surface-2">
               <span className="grid size-9 place-items-center rounded-xl bg-surface-2 text-fg-2"><n.icon aria-hidden className="size-[18px]" /></span>
               {n.label}
-              <span aria-hidden className="ml-auto text-subtle">›</span>
+              {n.to === '/notificacoes' && unread > 0 && (
+                <span className="ml-auto min-w-6 rounded-full bg-brand px-1.5 text-center text-[11px] leading-5 font-bold text-brand-fg">{formatUnread(unread)}</span>
+              )}
+              <span aria-hidden className={cx('text-subtle', !(n.to === '/notificacoes' && unread > 0) && 'ml-auto')}>›</span>
             </NavLink>
           </li>
         ))}
         <li className="px-5 py-4"><ThemeSwitch /></li>
         <li>
-          <button onClick={() => logout()} className="flex w-full items-center gap-3 px-5 py-4 text-left text-sm font-medium text-danger hover:bg-danger-soft">
+          <button type="button" onClick={() => logout()} className="flex w-full items-center gap-3 px-5 py-4 text-left text-sm font-medium text-danger hover:bg-danger-soft">
             <span className="grid size-9 place-items-center rounded-xl bg-danger-soft"><LogOut className="size-[18px]" /></span> Sair
           </button>
         </li>
