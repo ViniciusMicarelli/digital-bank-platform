@@ -105,7 +105,7 @@ func (s *Store) KeyByValue(ctx context.Context, value string) (domain.Key, error
 const transferCols = `id, idempotency_key, end_to_end_id, direction, status, account_id, key,
 	counterparty_name, counterparty_doc, counterparty_ispb, counterparty_bank, internal_account_id,
 	amount, currency, description, transaction_id, failure_reason, COALESCE(qr_txid, ''), refund_of,
-	refunded_amount, created_at, updated_at`
+	refunded_amount, created_at, updated_at, qr_request_hash`
 
 func scanTransfer(row pgx.Row) (domain.Transfer, error) {
 	var (
@@ -117,7 +117,7 @@ func scanTransfer(row pgx.Row) (domain.Transfer, error) {
 	err := row.Scan(&t.ID, &t.IdempotencyKey, &t.EndToEndID, &dir, &status, &t.AccountID, &t.Key,
 		&t.Counterparty.Name, &t.Counterparty.DocumentMasked, &t.Counterparty.ISPB, &t.Counterparty.BankName, &internal,
 		&amount, &currency, &t.Description, &transactionID, &t.FailureReason, &t.QRTxID, &refundOf,
-		&t.Refunded, &t.CreatedAt, &t.UpdatedAt)
+		&t.Refunded, &t.CreatedAt, &t.UpdatedAt, &t.QRRequestHash)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return t, fmt.Errorf("%w: pix transfer", domain.ErrNotFound)
 	}
@@ -162,13 +162,13 @@ func insertTransfer(ctx context.Context, q querier, t domain.Transfer) (*domain.
 	tag, err := q.Exec(ctx, `
 		INSERT INTO pix_transfers (id, idempotency_key, fingerprint, end_to_end_id, direction, status, account_id, key,
 		    counterparty_name, counterparty_doc, counterparty_ispb, counterparty_bank, internal_account_id,
-		    amount, currency, description, qr_txid, refund_of)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+		    amount, currency, description, qr_txid, refund_of, qr_request_hash)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
 		ON CONFLICT (idempotency_key) DO NOTHING`,
 		t.ID, t.IdempotencyKey, t.Fingerprint(), t.EndToEndID, t.Direction, t.Status, t.AccountID, t.Key,
 		t.Counterparty.Name, t.Counterparty.DocumentMasked, t.Counterparty.ISPB, t.Counterparty.BankName,
 		nullable(t.InternalAccountID), t.Amount.Minor(), string(t.Amount.Currency()), t.Description,
-		nullableText(t.QRTxID), nullable(t.RefundOf))
+		nullableText(t.QRTxID), nullable(t.RefundOf), t.QRRequestHash)
 	if err != nil || tag.RowsAffected() == 1 {
 		return nil, nil, err
 	}
@@ -247,11 +247,12 @@ func (s *Store) QRCode(ctx context.Context, txid string) (domain.QRCode, error) 
 }
 
 // ClaimQRCode marks a one-time charge as being paid by transfer. Claiming
-// again with the same transfer succeeds (retries); with another one it fails.
+// again with the same transfer succeeds even after expiry (recovery after a
+// possible debit); with another one it fails.
 func (s *Store) ClaimQRCode(ctx context.Context, txid string, transfer uuid.UUID) error {
 	tag, err := s.pool.Exec(ctx, `UPDATE qr_codes SET paid_transfer_id = $2
 		WHERE txid = $1 AND (NOT one_time OR paid_transfer_id IS NULL OR paid_transfer_id = $2)
-		  AND (expires_at IS NULL OR expires_at > now())`, txid, transfer)
+		  AND (paid_transfer_id = $2 OR expires_at IS NULL OR expires_at > now())`, txid, transfer)
 	if err != nil {
 		return err
 	}
