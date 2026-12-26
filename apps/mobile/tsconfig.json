@@ -9,5 +9,5 @@
     }
   },
   "include": ["**/*.ts", "**/*.tsx", ".expo/types/**/*.ts", "expo-env.d.ts", "../../packages/ts-core/src"],
-  "exclude": ["node_modules", "../../packages/ts-core/src/**/*.test.ts", "e2e", "playwright.config.ts"]
+  "exclude": ["node_modules", "../../packages/ts-core/src/**/*.test.ts", "e2e", "e2e-mocked", "playwright.config.ts", "playwright.mock.config.ts"]
 }

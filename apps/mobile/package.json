@@ -58,7 +58,8 @@
     "e2e": "playwright test",
     "lint": "expo lint",
     "test": "jest",
-    "test:coverage": "jest --coverage"
+    "test:coverage": "jest --coverage",
+    "e2e:mock": "playwright test --config playwright.mock.config.ts"
   },
   "private": true,
   "jest": {
