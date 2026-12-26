@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"flag"
 	"os"
 	"os/signal"
 	"strings"
@@ -27,6 +28,8 @@ import (
 
 func main() {
 	grpcserver.HealthcheckIfAsked(":9012")
+	rotateCustomer := flag.String("rotate-customer-key", "", "rotate the data key for one customer, then exit (operator only)")
+	flag.Parse()
 	log := config.Logger("user-service")
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -44,7 +47,7 @@ func main() {
 		log.Error("migrate", "error", err)
 		os.Exit(1)
 	}
-	// Data key for CPFs at rest, unwrapped by kms-service.
+	// Service key unwrapped by KMS; wraps per-customer DEKs and keeps the stable CPF index.
 	key, err := kms.MasterKey(ctx, log, pool, "user-service/documents", "USER_KEK")
 	if err != nil {
 		log.Error("data key", "error", err)
@@ -54,6 +57,18 @@ func main() {
 	if err != nil {
 		log.Error("store", "error", err)
 		os.Exit(1)
+	}
+	if err := store.BackfillCustomerEncryption(ctx); err != nil {
+		log.Error("customer encryption backfill failed")
+		os.Exit(1)
+	}
+	if *rotateCustomer != "" {
+		if err := store.RotateCustomerKey(ctx, *rotateCustomer); err != nil {
+			log.Error("customer data key rotation failed")
+			os.Exit(1)
+		}
+		log.Info("customer data key rotated")
+		return
 	}
 	app := application.New(store, bureau.Simulator{}, log)
 	consents := application.NewConsents(pgstore.NewConsentStore(pool), key, log)
