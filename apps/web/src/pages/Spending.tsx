@@ -71,7 +71,12 @@ function BudgetsPanel({ accountId, month, current }: { accountId: string; month:
   return (
     <Panel title="Orçamentos" icon={Target}
       action={current && list.length < budgetCategories.length && <Button variant="ghost" size="sm" icon={Plus} onClick={() => setAdding(true)}>Novo</Button>}>
-      {budgets.isLoading ? <Loading rows={2} /> : !list.length ? (
+      {budgets.isLoading ? <Loading rows={2} /> : budgets.isError && !budgets.data ? (
+        <div className="space-y-3">
+          <Alert>{errorMessage(budgets.error)}</Alert>
+          <Button variant="secondary" size="sm" loading={budgets.isFetching} onClick={() => budgets.refetch()}>Tentar de novo</Button>
+        </div>
+      ) : !list.length ? (
         <div className="space-y-3">
           <Empty icon={Target}>Defina quanto quer gastar por mês, no total ou por categoria, e receba um aviso antes de passar do ponto.</Empty>
           {current && <div className="flex justify-center"><Button icon={Plus} onClick={() => setAdding(true)}>Criar orçamento</Button></div>}
@@ -124,7 +129,14 @@ export function SpendingPage() {
         <span className="min-w-44 text-center text-[15px] font-semibold text-fg">{monthLabel(month)}</span>
         <IconButton icon={ChevronRight} label="Próximo mês" disabled={month >= currentMonth()} onClick={() => setMonth(shiftMonth(month, 1))} />
       </div>
-      {summary.isLoading || !s ? <Loading rows={4} /> : (
+      {summary.isLoading ? <Loading rows={4} /> : summary.isError && !s ? (
+        <Panel>
+          <div className="space-y-3">
+            <Alert>{errorMessage(summary.error)}</Alert>
+            <Button variant="secondary" size="sm" loading={summary.isFetching} onClick={() => summary.refetch()}>Tentar de novo</Button>
+          </div>
+        </Panel>
+      ) : !s ? <Loading rows={4} /> : (
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
           <Panel title="Por categoria" icon={PieChart}>
             {total === 0 ? <Empty icon={PieChart}>Nenhum gasto neste mês.</Empty> : (
