@@ -4,7 +4,7 @@ import { StyleSheet, type ColorValue } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Glass } from '../../components/Glass'
 import { Button, Card, Loading, Muted, Screen } from '../../components/ui'
-import { client } from '../../lib/client'
+import { signOut } from '../../lib/push'
 import { useAccounts, useMe, useProfile } from '../../lib/queries'
 import { font, useTheme } from '../../lib/theme'
 
@@ -24,7 +24,7 @@ export default function TabsLayout() {
     return (
       <Screen title="Back office">
         <Card><Muted>Você entrou como analista. O back office (fila de análises, contas) fica no app web, em /backoffice.</Muted>
-          <Button title="Sair" variant="secondary" onPress={() => client.logout()} /></Card>
+          <Button title="Sair" variant="secondary" onPress={() => signOut()} /></Card>
       </Screen>
     )
   }

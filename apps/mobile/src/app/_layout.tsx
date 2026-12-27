@@ -8,8 +8,12 @@ import { ActivityIndicator, View } from 'react-native'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { Live } from '../components/Live'
 import { client, restoreSession } from '../lib/client'
+import { configurePushHandler } from '../lib/push'
+import { usePushDeepLink } from '../lib/usePushDeepLink'
 import { SessionContext } from '../lib/queries'
 import { font, ThemeProvider, useTheme } from '../lib/theme'
+
+configurePushHandler()
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 15_000, retry: (n, e) => !(e instanceof ApiError && e.status < 500) && n < 2 } },
@@ -17,6 +21,7 @@ const queryClient = new QueryClient({
 
 function Navigator({ signedIn }: { signedIn: boolean }) {
   const { c, dark } = useTheme()
+  usePushDeepLink(signedIn)
   const header = {
     headerShown: true, headerBackTitle: 'Voltar', headerShadowVisible: false,
     headerStyle: { backgroundColor: c.bg }, headerTintColor: c.fg, headerTitleStyle: { fontFamily: font.semibold },
@@ -31,6 +36,7 @@ function Navigator({ signedIn }: { signedIn: boolean }) {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="cadastro" />
         <Stack.Screen name="notificacoes" options={{ ...header, title: 'Notificações' }} />
+        <Stack.Screen name="notificacoes-push" options={{ ...header, title: 'Notificações push' }} />
         <Stack.Screen name="boletos" options={{ ...header, title: 'Boletos' }} />
         <Stack.Screen name="credito" options={{ ...header, title: 'Crédito' }} />
         <Stack.Screen name="caixinhas" options={{ ...header, title: 'Caixinhas' }} />

@@ -72,3 +72,7 @@ immediate payment, scheduling, date validation, retries, cancellation and histor
 recovery. CI runs it after exporting the mobile app. It does not replace
 `make mobile-e2e`, which exercises the real gateway and bank stack, or testing
 on an iOS/Android device.
+
+## Push notifications
+
+`expo-notifications`, no Expo/Apple/Firebase account in the code: the app asks the OS for the native device token (`getDevicePushTokenAsync`) and registers it with `POST /v1/push/devices`. The permission is requested only from **Mais → Notificações push**; on sign-in the phone is re-registered silently when the permission was already granted. Sign-out revokes the registration first (`DELETE /v1/push/devices/{id}`), then ends the session. The app stores only the device id the API returned (Keychain/Keystore), never the token. Pushes carry `digitalbank://notifications/<id>`; tapping one opens the notifications screen. Real delivery needs a development build and APNs/FCM credentials (not part of this change).

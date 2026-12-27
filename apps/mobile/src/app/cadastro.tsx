@@ -7,7 +7,8 @@ import { View } from 'react-native'
 import Animated, { FadeInDown } from 'react-native-reanimated'
 import { Button, Card, Field, IconTile, Loading, Muted, Notice, Sandbox, Screen, Txt } from '../components/ui'
 import { font, useTheme } from '../lib/theme'
-import { api, client } from '../lib/client'
+import { api } from '../lib/client'
+import { signOut } from '../lib/push'
 import { useAccounts, useProfile } from '../lib/queries'
 
 const maskCPF = (v: string) =>
@@ -104,7 +105,7 @@ export default function Onboarding() {
           <Button title="Abrir minha conta" loading={open.isPending} onPress={() => open.mutate(accountKey.forSubmission('open-account'))} />
         </Card>
       )}
-      <Button title="Sair" variant="ghost" icon={LogOut} onPress={() => client.logout()} />
+      <Button title="Sair" variant="ghost" icon={LogOut} onPress={() => signOut()} />
     </Screen>
   )
 }
