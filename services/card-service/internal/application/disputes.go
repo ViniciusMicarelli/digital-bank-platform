@@ -179,7 +179,8 @@ func (s *Service) settleRefund(ctx context.Context, r domain.Refund) (domain.Ref
 func disputePayload(d domain.Dispute) map[string]any {
 	return map[string]any{"dispute_id": d.ID, "authorization_id": d.AuthorizationID, "card_id": d.CardID,
 		"account_id": d.AccountID, "reason": string(d.Reason), "amount_minor": d.Amount, "merchant_name": d.MerchantName,
-		"status": string(d.Status), "decision_reason": d.DecisionReason, "decided_by": d.DecidedBy}
+		"status": string(d.Status), "decision_reason": d.DecisionReason, "decided_by": d.DecidedBy,
+		"case_stage": string(d.CaseStage), "final_outcome": string(d.FinalOutcome)}
 }
 
 // OpenDispute starts a customer's dispute. A purchase the customer does not

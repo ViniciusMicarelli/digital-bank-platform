@@ -1,5 +1,7 @@
 # DB-49: card representment and arbitration
 
+> The decision is recorded in [ADR-0019](../decisions/0019-card-representment-arbitration.md) and the product summary is Phase 47 of the roadmap. Customer notifications and screens were added there; the sections below keep the original design record.
+
 Status: **Implemented (CTO Policy 2 — Bank Absorbs Loss)**.
 Only synthetic data and simulated network events are in scope. No UI, merge,
 production deployment or real money movement is authorized.

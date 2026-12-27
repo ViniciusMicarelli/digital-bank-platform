@@ -282,6 +282,36 @@ export interface Dispute {
   decided_at?: string
   merchant_name: string
   purchased_at: string
+  /** After an accepted dispute: the merchant may re-present it and the network arbitrates (absent before that). */
+  case_stage?: DisputeCaseStage
+  final_outcome?: 'WON' | 'LOST'
+  representment_by?: string
+  representment_reason?: string
+  representment_at?: string
+  arbitrated_at?: string
+  final_decision_reason?: string
+  final_decided_at?: string
+  version?: number
+}
+
+export type DisputeCaseStage = 'CHARGEBACK_DECIDED' | 'REPRESENTMENT' | 'ARBITRATION' | 'FINAL'
+
+/** How a dispute reads to the customer: a badge tone, a short status and one sentence about the money. */
+export function disputeProgress(d: Pick<Dispute, 'status' | 'case_stage' | 'final_outcome'>): { tone: 'amber' | 'green' | 'red'; label: string; note: string } {
+  if (d.status === 'OPEN') return { tone: 'amber', label: 'em análise', note: 'Avisamos quando ela for analisada.' }
+  if (d.status === 'LOST') return { tone: 'red', label: 'recusada', note: '' }
+  switch (d.case_stage) {
+    case 'REPRESENTMENT':
+      return { tone: 'amber', label: 'reapresentada pelo estabelecimento', note: 'O estabelecimento contestou o estorno. O valor estornado continua com você enquanto a bandeira analisa.' }
+    case 'ARBITRATION':
+      return { tone: 'amber', label: 'em arbitragem', note: 'A bandeira decide o caso. O valor estornado continua com você.' }
+    case 'FINAL':
+      return d.final_outcome === 'LOST'
+        ? { tone: 'green', label: 'estorno mantido', note: 'A arbitragem não foi favorável, mas o banco assumiu o prejuízo: o valor estornado é seu.' }
+        : { tone: 'green', label: 'estorno definitivo', note: 'A decisão final foi a seu favor.' }
+    default:
+      return { tone: 'green', label: 'estornada', note: '' }
+  }
 }
 
 export interface CardPurchase {

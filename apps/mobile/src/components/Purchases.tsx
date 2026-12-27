@@ -1,4 +1,4 @@
-import { disputeReasons, errorMessage, formatBRL, type Card as CardT, type CardPurchase, type DisputeReason } from '@bank/core'
+import { disputeProgress, disputeReasons, errorMessage, formatBRL, type Card as CardT, type CardPurchase, type DisputeReason } from '@bank/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Receipt, ShieldAlert } from 'lucide-react-native'
 import { useState } from 'react'
@@ -8,7 +8,8 @@ import { dateTime } from '../lib/queries'
 import { useTheme } from '../lib/theme'
 import { Button, Card, Field, Muted, Notice, Press, Row, Txt } from './ui'
 
-const statusLabel = { OPEN: 'Contestação em análise', WON: 'Contestação aceita', LOST: 'Contestação recusada' } as const
+const statusLabel = (d: NonNullable<CardPurchase['dispute']>) =>
+  d.status === 'WON' && (!d.case_stage || d.case_stage === 'CHARGEBACK_DECIDED') ? 'Contestação aceita' : `Contestação ${disputeProgress(d).label}`
 
 function DisputeForm({ base, purchase, onDone }: { base: string; purchase: CardPurchase; onDone: () => void }) {
   const { c } = useTheme()
@@ -59,12 +60,13 @@ export function Purchases({ accountId, card }: { accountId: string; card: CardT 
         return (
           <View key={p.id}>
             <Row title={p.merchant_name}
-              subtitle={`${p.function === 'CREDIT' ? 'Crédito' : 'Débito'}${(p.installments ?? 1) > 1 ? ` em ${p.installments}x` : ''} · ${dateTime(p.created_at)}${p.dispute ? ` · ${statusLabel[p.dispute.status]}` : ''}`}
+              subtitle={`${p.function === 'CREDIT' ? 'Crédito' : 'Débito'}${(p.installments ?? 1) > 1 ? ` em ${p.installments}x` : ''} · ${dateTime(p.created_at)}${p.dispute ? ` · ${statusLabel(p.dispute)}` : ''}`}
               onPress={disputable ? () => setDisputing(disputing === p.id ? null : p.id) : undefined}
               right={<View style={{ alignItems: 'flex-end' }}>
                 <Txt variant="label" style={{ fontVariant: ['tabular-nums'] }}>{formatBRL(p.status === 'CLEARED' ? p.cleared_amount : p.amount)}</Txt>
                 {disputable && <Txt variant="caption" tone="brandStrong">Contestar</Txt>}
               </View>} />
+            {p.dispute?.case_stage && p.dispute.case_stage !== 'CHARGEBACK_DECIDED' && <Muted>{disputeProgress(p.dispute).note}</Muted>}
             {disputing === p.id && <DisputeForm base={base} purchase={p} onDone={() => {
               setDisputing(null)
               qc.invalidateQueries({ queryKey: ['purchases', card.id] })

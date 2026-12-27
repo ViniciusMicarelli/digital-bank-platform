@@ -111,6 +111,25 @@ test('a customer disputes a card purchase and an analyst refunds it', async ({ p
 
   await page.reload()
   await expect(page.getByRole('listitem').filter({ hasText: merchant }).getByText('Contestação estornada')).toBeVisible()
+
+  // The merchant re-presents the charge and staff take it to arbitration; the customer follows and keeps the money.
+  const again = await browser.newContext()
+  const staff2 = await again.newPage()
+  await staffLogin(staff2, REVIEWER)
+  await staff2.getByRole('button', { name: 'Ver aceitas (reapresentação)' }).click()
+  const accepted = staff2.getByRole('listitem').filter({ hasText: merchant })
+  await accepted.getByLabel(/Motivo/).fill('Entrega comprovada pelo estabelecimento')
+  await accepted.getByRole('button', { name: 'Registrar reapresentação' }).click()
+  const moving = staff2.getByRole('listitem').filter({ hasText: merchant }).filter({ has: staff2.getByRole('button', { name: 'Levar à arbitragem' }) })
+  await moving.getByLabel(/Motivo/).fill('Cliente mantém a contestação')
+  await moving.getByRole('button', { name: 'Levar à arbitragem' }).click()
+  await expect(staff2.getByRole('listitem').filter({ hasText: merchant }).getByRole('button', { name: /Decidir contra/ })).toBeVisible()
+  await again.close()
+
+  await page.reload()
+  const mine = page.getByRole('listitem').filter({ hasText: merchant })
+  await expect(mine.getByText('Contestação em arbitragem')).toBeVisible()
+  await expect(mine.getByText(/O valor estornado continua com você/)).toBeVisible()
 })
 
 test('customers cannot open the back office', async ({ page, request }) => {

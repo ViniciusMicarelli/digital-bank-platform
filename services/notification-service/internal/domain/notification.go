@@ -136,6 +136,7 @@ type payload struct {
 	FromAccountID   string            `json:"from_account_id"`
 	Metadata        map[string]string `json:"metadata"`
 	DecisionReason  string            `json:"decision_reason"`
+	FinalOutcome    string            `json:"final_outcome"`
 	Installments    int               `json:"installments"`
 	Granted         int64             `json:"granted"`
 	Requested       int64             `json:"requested"`
@@ -283,6 +284,21 @@ func FromEvent(ev Event, now time.Time) ([]Draft, error) {
 		} else {
 			d.Title = "Contestação recusada"
 			d.Body = fmt.Sprintf("Sua contestação de %s em %s foi recusada: %s.", BRL(p.AmountMinor), p.MerchantName, p.DecisionReason)
+		}
+	case "card.dispute.representment_submitted":
+		d.Category, d.Title, d.Important = CategoryCard, "Estabelecimento reapresentou a cobrança", true
+		d.Body = fmt.Sprintf("O estabelecimento %s contestou o estorno de %s. Seu dinheiro continua com você enquanto a bandeira analisa o caso.", p.MerchantName, BRL(p.AmountMinor))
+	case "card.dispute.arbitration_started":
+		d.Category, d.Title = CategoryCard, "Contestação em arbitragem"
+		d.Body = fmt.Sprintf("O caso de %s em %s foi para a arbitragem da bandeira. Avisamos quando houver a decisão final.", BRL(p.AmountMinor), p.MerchantName)
+	case "card.dispute.arbitration_decided":
+		d.Category, d.Important = CategoryCard, true
+		if p.FinalOutcome == "WON" {
+			d.Title = "Arbitragem a seu favor"
+			d.Body = fmt.Sprintf("A decisão final foi a seu favor: os %s de %s estão definitivamente estornados.", BRL(p.AmountMinor), p.MerchantName)
+		} else {
+			d.Title = "Arbitragem decidida contra a contestação"
+			d.Body = fmt.Sprintf("A decisão final de %s em %s não foi favorável, mas o banco assumiu o prejuízo: o valor estornado continua com você.", BRL(p.AmountMinor), p.MerchantName)
 		}
 	case "card.purchase.refunded":
 		d.Category, d.Title = CategoryCard, "Estorno recebido"

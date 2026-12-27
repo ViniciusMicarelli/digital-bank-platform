@@ -22,6 +22,7 @@ Each ADR records one significant decision: the context, the decision, the altern
 | [0016](0016-idempotency.md) | Idempotency keys with request fingerprints | Accepted |
 | [0017](0017-simulated-consents.md) | Simulated data-sharing consents | Accepted |
 | [0018](0018-backoffice-passkeys.md) | Back Office passkeys and authenticated session issuance | Proposed (CTO approved scope; independent review pending) |
+| [0019](0019-card-representment-arbitration.md) | Card representment and arbitration (the bank absorbs the loss) | Accepted |
 
 ## Lifecycle
 

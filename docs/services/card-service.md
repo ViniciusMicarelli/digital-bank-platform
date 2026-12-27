@@ -21,7 +21,8 @@ Debit cards: issuing, controls and real-time **purchase authorization**, then cl
 | Disputes (chargebacks): the customer disputes a cleared purchase within 90 days (not recognized, not received, duplicate, wrong amount, cancelled), all or part of it; one open dispute per purchase; an analyst decides in the back office, a won dispute refunds the amount | ✅ |
 | "Not recognized" is fraud: the card is blocked in the same transaction (`FRAUD_SUSPECTED`) and the customer cannot unblock it (`CARD_COMPROMISED`, a new card is needed) | ✅ |
 | Refunds are recorded with the purchase locked (never more than was cleared, never into an amount under dispute), the money moves after the commit and a worker retries refunds left `PENDING` | ✅ |
-| Representment (the merchant contests the chargeback), network arbitration, 3-D Secure | planned |
+| Representment (the merchant contests the chargeback) and network arbitration, with the bank absorbing a final loss ([ADR-0019](../decisions/0019-card-representment-arbitration.md)) | done |
+| 3-D Secure | planned |
 
 ## Disputes
 
@@ -78,6 +79,8 @@ Defined in [`contracts/proto/bank/card/v1/card.proto`](../../contracts/proto/ban
 | `Authorize` / `Clear` / `Reverse` / `Refund` | Network-facing |
 | `ListAuthorizations` | A card's purchases with refunded amount and latest dispute |
 | `OpenDispute` / `GetDispute` / `ListDisputes` / `DecideDispute` | Disputes (customer opens, analyst decides) |
+| `SubmitRepresentment` / `StartArbitration` / `DecideArbitration` | After an accepted dispute: re-presentation (with staff-only evidence), arbitration and the final decision. Idempotent by key and body; the final analyst must differ from the earlier ones |
+| `ListDisputeEvidence` / `GetDisputeEvidence` | Staff-only evidence of a representment |
 
 ## Events
 
@@ -85,7 +88,7 @@ Defined in [`contracts/proto/bank/card/v1/card.proto`](../../contracts/proto/ban
 |---|---|
 | `card.issued`, `card.blocked`, `card.unblocked`, `card.controls.changed`, `card.token.created`, `card.token.suspended`, `card.token.active`, `card.token.deleted` | `account.blocked`, `account.unblocked`, `account.closed` |
 | `card.authorization.approved`, `card.authorization.declined`, `card.authorization.reversed`, `card.purchase.cleared` | |
-| `card.purchase.refunded`, `card.refund.failed`, `card.dispute.opened`, `card.dispute.decided` | |
+| `card.purchase.refunded`, `card.refund.failed`, `card.dispute.opened`, `card.dispute.decided`, `card.dispute.representment_submitted`, `card.dispute.arbitration_started`, `card.dispute.arbitration_decided`, `card.dispute.loss_settled` | |
 
 ## Data
 
