@@ -129,14 +129,17 @@ func TestPushRegistrationIsRateLimitedPerCustomerAndPerIP(t *testing.T) {
 	if got := codes(a1, a2, a3); got[0] != 201 || got[1] != 201 || got[2] != http.StatusTooManyRequests {
 		t.Fatalf("ana: %v", got)
 	}
-	if a3.Header.Get("Retry-After") == "" {
-		t.Fatal("429 without Retry-After")
+	if got := a3.Header.Get("Retry-After"); got != "5" {
+		t.Fatalf("customer limit: Retry-After = %q, want 5", got)
 	}
 	// Per address: the same client address already used 2 of its 3 (ana's refused
 	// call did not spend it), so a second customer gets one more and then is refused.
 	b1, b2 := post("bia"), post("bia")
 	if got := codes(b1, b2); got[0] != 201 || got[1] != http.StatusTooManyRequests {
 		t.Fatalf("bia (address budget): %v", got)
+	}
+	if got := b2.Header.Get("Retry-After"); got != "1" {
+		t.Fatalf("address limit: Retry-After = %q, want 1", got)
 	}
 	// The other routes are not affected.
 	req, _ := http.NewRequest("GET", srv.URL+"/v1/push/devices", nil)

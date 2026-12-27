@@ -71,3 +71,17 @@ Defined in [`contracts/proto/bank/notification/v1/notification.proto`](../../con
 `notifications`, `deliveries`, `preferences`, `account_owners`, `inbox`.
 
 Consent events (`user.consent.granted|revoked|expired|access_summary`) become profile notifications to the customer ("PoupaMais leu seu saldo e seu extrato (7 consultas)"). The summary with zero reads is dropped.
+
+## Push token encryption: rollout and keys (DB-57)
+
+**Rollout (expand / contract).** The change is compatible with the previous version, so replicas can be replaced one by one.
+
+1. *Expand.* Deploy this version. Migrations `0006` to `0009` add the encrypted columns, make `token` optional and move its uniqueness to a concurrently built index. Old replicas keep working (they write clear tokens). Every new replica converts the clear tokens it finds at start and every 10 minutes (`EncryptExistingTokens`). A token that an old replica registered next to an encrypted copy is merged: the live row keeps it, the other is revoked and its queued pushes are cancelled.
+2. *Wait until no old replica is left*, then check that `SELECT count(*) FROM push_devices WHERE token IS NOT NULL` is `0`.
+3. *Contract.* In a later release, drop the `token` column and the `push_devices_token_plain` index (tracked in the roadmap and in the DB-57 follow-up issue). Do not drop it before step 2.
+
+**Keys.** The key-encryption key (KEK) comes from kms-service (`notification-service/push-tokens`) or, for local runs only, `PUSH_TOKEN_KEK`. It wraps the data keys in `push_data_keys`; each token is bound to its device row. The blind index (`token_idx`) is derived from the KEK.
+
+**Rotating the KEK.** A new KEK cannot open the old data keys and gives different `token_idx` values, so a rotation needs the old and the new KEK together: unwrap each data key with the old one and wrap it with the new one, then recompute `token_idx` for every device (decrypt, hash with the new KEK, update). That job does not exist yet; until it does, rotate the KEK only inside kms-service, which keeps the old versions readable. Rotating only the data key means adding a row to `push_data_keys` with a higher version: new tokens use it, old ones stay readable.
+
+**Last error.** `push_jobs.last_error` is one of `invalid_token`, `provider_error`, `timeout`, `canceled`, `worker_stopped`. A token that cannot be decrypted fails only its own job (`provider_error`, logged with the job and device ids) and never stops the queue.

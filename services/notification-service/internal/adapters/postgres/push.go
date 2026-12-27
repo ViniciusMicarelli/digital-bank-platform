@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -14,22 +15,17 @@ import (
 	"github.com/ViniciusMicarelli/digital-bank-platform/services/notification-service/internal/ports"
 )
 
-const deviceCols = `id, user_id, platform, token_enc, key_version, token, coalesce(session_id, ''), created_at, updated_at, revoked_at`
+// deviceCols deliberately has no token: only a push send needs it (ClaimPushJobs),
+// so a row whose ciphertext cannot be opened does not break registration or listing.
+const deviceCols = `id, user_id, platform, coalesce(session_id, ''), created_at, updated_at, revoked_at`
 
 func (s *Store) scanDevice(r pgx.Row) (domain.PushDevice, error) {
 	var (
 		d        domain.PushDevice
 		platform string
-		enc      []byte
-		version  *int32
-		legacy   *string
 	)
-	if err := r.Scan(&d.ID, &d.CustomerID, &platform, &enc, &version, &legacy, &d.SessionID, &d.CreatedAt, &d.UpdatedAt, &d.RevokedAt); err != nil {
-		return d, err
-	}
+	err := r.Scan(&d.ID, &d.CustomerID, &platform, &d.SessionID, &d.CreatedAt, &d.UpdatedAt, &d.RevokedAt)
 	d.Platform = domain.Platform(platform)
-	var err error
-	d.Token, err = s.token(d.ID, enc, version, legacy)
 	return d, err
 }
 
@@ -99,6 +95,7 @@ func (s *Store) registerDevice(ctx context.Context, in domain.PushDevice) (domai
 			VALUES ($1, $2, $3, $4, $5, $6, nullif($7, '')) RETURNING `+deviceCols, in.ID, in.CustomerID, string(in.Platform), enc, idx, ver, in.SessionID))
 		return err
 	})
+	dev.Token = in.Token // the caller already has it; it is not read back
 	return dev, created, err
 }
 
@@ -226,7 +223,8 @@ func (s *Store) ClaimPushJobs(ctx context.Context, now time.Time, lease time.Dur
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (ports.PushJob, error) {
+	var broken []ports.PushJob
+	jobs, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (ports.PushJob, error) {
 		var (
 			j        ports.PushJob
 			category string
@@ -244,9 +242,25 @@ func (s *Store) ClaimPushJobs(ctx context.Context, now time.Time, lease time.Dur
 			return j, err
 		}
 		n.Category, d.Platform = domain.Category(category), domain.Platform(platform)
-		d.Token, err = s.token(d.ID, enc, version, legacy)
-		return j, err
+		if d.Token, err = s.token(d.ID, enc, version, legacy); err != nil {
+			// One row that cannot be opened must not stop everybody else's pushes.
+			broken = append(broken, j)
+			s.logger().Error("push token cannot be decrypted, failing its job", "job_id", j.ID, "device_id", d.ID, "error", err)
+			return j, nil
+		}
+		return j, nil
 	})
+	if err != nil || len(broken) == 0 {
+		return jobs, err
+	}
+	bad := map[uuid.UUID]bool{}
+	for _, j := range broken {
+		bad[j.ID] = true
+		if _, err := s.pool.Exec(ctx, `UPDATE push_jobs SET status = 'FAILED', last_error = $2, updated_at = now() WHERE id = $1 AND status = 'PENDING'`, j.ID, domain.PushErrProvider); err != nil {
+			return nil, err
+		}
+	}
+	return slices.DeleteFunc(jobs, func(j ports.PushJob) bool { return bad[j.ID] }), nil
 }
 
 func (s *Store) FinishPushJob(ctx context.Context, id uuid.UUID, status string, attempts int, next time.Time, lastError string) error {

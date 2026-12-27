@@ -26,6 +26,20 @@ const (
 type Store struct {
 	pool  *pgxpool.Pool
 	crypt *TokenCrypto
+	log   *slog.Logger
+}
+
+// WithLogger sets where the store reports rows it had to skip or merge.
+func (s *Store) WithLogger(l *slog.Logger) *Store {
+	s.log = l
+	return s
+}
+
+func (s *Store) logger() *slog.Logger {
+	if s.log == nil {
+		return slog.Default()
+	}
+	return s.log
 }
 
 // NewStore keeps device tokens encrypted with crypt.

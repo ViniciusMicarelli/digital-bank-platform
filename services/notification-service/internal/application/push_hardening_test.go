@@ -51,7 +51,7 @@ func TestPushTokenIsEncryptedAtRestAndStillWorks(t *testing.T) {
 	if n := e.svc.DeliverPushOnce(ctx); n < 1 || e.attempts(tokA) == 0 {
 		t.Fatalf("push not delivered through the encrypted token (sent %d, calls %d)", n, e.attempts(tokA))
 	}
-	if list, err := e.svc.ListDevices(ctx, "cust-1"); err != nil || len(list) != 1 || list[0].Token != tokA {
+	if list, err := e.svc.ListDevices(ctx, "cust-1"); err != nil || len(list) != 1 {
 		t.Fatalf("list: %v %v", list, err)
 	}
 }
@@ -62,17 +62,62 @@ func TestPushTokenCiphertextIsBoundToItsRowAndKey(t *testing.T) {
 	a := e.register(t, "cust-1", tokA, "")
 	b := e.register(t, "cust-1", tokB, "")
 
-	// Copying one row's ciphertext to another row must not decrypt.
+	// Copying one row's ciphertext to another row must not decrypt (the claim
+	// below proves it: that row's push fails instead of going to the wrong token).
 	if _, err := e.pool.Exec(ctx, `UPDATE push_devices SET token_enc = (SELECT token_enc FROM push_devices WHERE id = $1) WHERE id = $2`, a.ID, b.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.svc.ListDevices(ctx, "cust-1"); err == nil {
-		t.Fatal("a ciphertext moved to another device was accepted")
+	e.pix(t)
+	e.svc.DeliverPushOnce(ctx)
+	if e.attempts(tokB) != 0 {
+		t.Fatal("a push was sent for a token that cannot be decrypted")
 	}
 
 	// The same database with another key-encryption key cannot read the data key.
 	if _, err := pgstore.NewTokenCrypto(ctx, e.pool, bytes.Repeat([]byte{9}, 32)); err == nil {
 		t.Fatal("data keys were unwrapped with the wrong key-encryption key")
+	}
+}
+
+// One row that cannot be decrypted fails its own job only: everybody else's
+// pushes go out, and the owner can still list and re-register.
+func TestUnreadableTokenDoesNotStopTheQueue(t *testing.T) {
+	ctx := context.Background()
+	e := newPushEnv(t)
+	acc2 := uuid.New()
+	e.accts.owners[acc2] = "cust-2"
+	e.accts.open["cust-2"] = true
+	bad := e.register(t, "cust-1", tokA, "")
+	e.register(t, "cust-2", tokB, "")
+	e.pix(t)
+	if err := e.svc.HandleEvent(ctx, event(t, "pix.transfer.received", map[string]any{"account_id": acc2, "amount_minor": 1, "counterparty_name": "x"})); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(ctx, `UPDATE push_devices SET token_enc = '\x0102030405'::bytea || token_enc WHERE id = $1`, bad.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	if n := e.svc.DeliverPushOnce(ctx); n == 0 || e.attempts(tokB) == 0 {
+		t.Fatalf("the other customer's push was not sent (sent %d, calls %d)", n, e.attempts(tokB))
+	}
+	if e.attempts(tokA) != 0 {
+		t.Fatal("a push was sent for an unreadable token")
+	}
+	var status, lastErr string
+	if err := e.pool.QueryRow(ctx, `SELECT status, last_error FROM push_jobs WHERE device_id = $1 ORDER BY created_at LIMIT 1`, bad.ID).Scan(&status, &lastErr); err != nil {
+		t.Fatal(err)
+	}
+	if status != "FAILED" || lastErr != domain.PushErrProvider {
+		t.Fatalf("broken job = %s/%s, want FAILED/%s", status, lastErr, domain.PushErrProvider)
+	}
+	// The next sweep does not trip over it again.
+	e.svc.DeliverPushOnce(ctx)
+
+	if list, err := e.svc.ListDevices(ctx, "cust-1"); err != nil || len(list) != 1 {
+		t.Fatalf("owner's list: %v %v", list, err)
+	}
+	if d, created, err := e.svc.RegisterDevice(ctx, "cust-1", "ios", tokA, "s"); err != nil || created || d.ID != bad.ID {
+		t.Fatalf("owner's re-register: %v created=%v", err, created)
 	}
 }
 
@@ -258,5 +303,79 @@ func TestPushRetryUsesJitterSoFailuresDoNotRetryTogether(t *testing.T) {
 		if w := at.Sub(e.clock.Now()); w < domain.PushBackoff(1)/2 || w > domain.PushBackoff(1)+time.Millisecond {
 			t.Fatalf("retry in %v, outside [%v, %v]", w, domain.PushBackoff(1)/2, domain.PushBackoff(1))
 		}
+	}
+}
+
+// A rolling deploy: an old replica registers, in clear, a token the new code
+// already stored encrypted. The conversion must not abort.
+func TestConversionMergesDuplicateTokens(t *testing.T) {
+	ctx := context.Background()
+	e := newPushEnv(t)
+	store := newStore(t, e.pool)
+	insertLegacy := func(id uuid.UUID, customer, token string, revoked bool) {
+		t.Helper()
+		if _, err := e.pool.Exec(ctx, `INSERT INTO push_devices (id, user_id, platform, token, revoked_at) VALUES ($1, $2, 'ios', $3, CASE WHEN $4 THEN now() END)`,
+			id, customer, token, revoked); err != nil {
+			t.Fatal(err)
+		}
+	}
+	state := func(id uuid.UUID) (revoked, hasIdx, clear bool) {
+		t.Helper()
+		if err := e.pool.QueryRow(ctx, `SELECT revoked_at IS NOT NULL, token_idx IS NOT NULL, token IS NOT NULL FROM push_devices WHERE id = $1`, id).Scan(&revoked, &hasIdx, &clear); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+
+	// 1. The encrypted row is active: the late clear row is retired and its pushes are cancelled.
+	live := e.register(t, "cust-1", tokA, "")
+	dup := uuid.New()
+	insertLegacy(dup, "cust-1", tokA, false)
+	if _, err := e.pool.Exec(ctx, `INSERT INTO push_jobs (id, notification_id, device_id) SELECT $1, n.id, $2 FROM notifications n LIMIT 1`, uuid.New(), dup); err != nil {
+		// no notification yet: create one through an event
+		e.pix(t)
+		if _, err := e.pool.Exec(ctx, `INSERT INTO push_jobs (id, notification_id, device_id) SELECT $1, n.id, $2 FROM notifications n LIMIT 1`, uuid.New(), dup); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n, err := store.EncryptExistingTokens(ctx, 10); err != nil || n != 1 {
+		t.Fatalf("conversion with a duplicate: n=%d err=%v", n, err)
+	}
+	if rev, idx, clear := state(dup); !rev || idx || clear {
+		t.Fatalf("duplicate: revoked=%v idx=%v clear=%v, want revoked, no idx, no clear token", rev, idx, clear)
+	}
+	if rev, idx, _ := state(live.ID); rev || !idx {
+		t.Fatalf("the live row lost its token (revoked=%v idx=%v)", rev, idx)
+	}
+	var pending int
+	if err := e.pool.QueryRow(ctx, `SELECT count(*) FROM push_jobs WHERE device_id = $1 AND status = 'PENDING'`, dup).Scan(&pending); err != nil || pending != 0 {
+		t.Fatalf("the retired duplicate still has %d pending pushes (%v)", pending, err)
+	}
+	if again, created, err := e.svc.RegisterDevice(ctx, "cust-1", "ios", tokA, ""); err != nil || created || again.ID != live.ID {
+		t.Fatalf("the token no longer resolves to the live device: %v created=%v", err, created)
+	}
+
+	// 2. The encrypted row is revoked and the late clear row is live: the live one keeps the token.
+	old := e.register(t, "cust-1", tokB, "")
+	if err := e.svc.RevokeDevice(ctx, "cust-1", old.ID); err != nil {
+		t.Fatal(err)
+	}
+	fresh := uuid.New()
+	insertLegacy(fresh, "cust-1", tokB, false)
+	if n, err := store.EncryptExistingTokens(ctx, 10); err != nil || n != 1 {
+		t.Fatalf("second conversion: n=%d err=%v", n, err)
+	}
+	if rev, idx, _ := state(fresh); rev || !idx {
+		t.Fatalf("the live legacy row did not get the token (revoked=%v idx=%v)", rev, idx)
+	}
+	if rev, idx, _ := state(old.ID); !rev || idx {
+		t.Fatalf("the revoked row kept the token (revoked=%v idx=%v)", rev, idx)
+	}
+	if again, created, err := e.svc.RegisterDevice(ctx, "cust-1", "ios", tokB, ""); err != nil || created || again.ID != fresh {
+		t.Fatalf("the token does not resolve to the live device: %v created=%v", err, created)
+	}
+	// Nothing is left in clear and a rerun has nothing to do.
+	if n, err := store.EncryptExistingTokens(ctx, 10); err != nil || n != 0 {
+		t.Fatalf("rerun: n=%d err=%v", n, err)
 	}
 }

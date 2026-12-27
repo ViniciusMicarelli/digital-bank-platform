@@ -65,13 +65,30 @@ func main() {
 		log.Error("push token crypto", "error", err)
 		os.Exit(1)
 	}
-	store := pgstore.NewStore(pool, tokens)
+	store := pgstore.NewStore(pool, tokens).WithLogger(log)
 	if n, err := store.EncryptExistingTokens(ctx, 500); err != nil {
 		log.Error("encrypt existing push tokens", "error", err)
 		os.Exit(1)
 	} else if n > 0 {
 		log.Info("existing push tokens encrypted", "devices", n)
 	}
+	// During a rolling deploy an old replica can still write a clear token: convert those too.
+	go func() {
+		t := time.NewTicker(10 * time.Minute)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				if n, err := store.EncryptExistingTokens(ctx, 500); err != nil {
+					log.Error("encrypt existing push tokens", "error", err)
+				} else if n > 0 {
+					log.Info("existing push tokens encrypted", "devices", n)
+				}
+			}
+		}
+	}()
 	// Pushes go to a sandbox provider: there is no APNs / FCM integration and no provider key.
 	app := application.New(store, clients.NewAccounts(accountv1.NewAccountServiceClient(accountConn)), application.LogSender{Log: log}, log).
 		WithPush(&push.Fake{Log: log})

@@ -310,6 +310,7 @@ The source of truth for money ([ADR-0005](decisions/0005-double-entry-ledger.md)
 - Logout (identity-service publishes `identity.session.ended`) and closing the last account revoke the tokens.
 - Contract for the mobile app: `docs/api/README.md` (there is no separate OpenAPI file).
 - Hardening after review: a live token of another customer is refused (not taken over), preferences update atomically per group, `security` pushes cannot be turned off, attempts are counted at claim, and old revoked devices and finished jobs are purged (`PUSH_RETENTION`).
+- DB-57: device tokens encrypted at rest (envelope, KMS key, blind index; existing rows converted at start), `last_error` reduced to fixed codes, `POST /v1/push/devices` rate limited per customer and IP, retry jitter. Follow-ups: drop the clear `token` column once no old replica is left, and a KEK rotation job that re-indexes (see the notification-service doc).
 
 ## Next
 

@@ -13,14 +13,19 @@ ALTER TABLE push_devices
     ADD COLUMN key_version INT REFERENCES push_data_keys (version);
 
 -- The plaintext column stays only until the service re-encrypts the rows it
--- finds at startup (EncryptExistingTokens); a later migration drops it.
+-- finds (EncryptExistingTokens); a later release drops it (see the rollout
+-- notes in docs/services/notification-service.md).
 ALTER TABLE push_devices ALTER COLUMN token DROP NOT NULL;
-ALTER TABLE push_devices DROP CONSTRAINT IF EXISTS push_devices_token_check;
-ALTER TABLE push_devices DROP CONSTRAINT push_devices_token_key;
-CREATE UNIQUE INDEX push_devices_token_plain ON push_devices (token) WHERE token IS NOT NULL;
-CREATE UNIQUE INDEX push_devices_token_idx ON push_devices (token_idx) WHERE token_idx IS NOT NULL;
+-- (The old CHECK on the length of the clear token stays.) A row either still has
+-- its clear token or has the ciphertext. token_idx is empty only on a duplicate
+-- that was revoked while converting (see EncryptExistingTokens).
 ALTER TABLE push_devices ADD CONSTRAINT push_devices_token_stored CHECK (
-    token IS NOT NULL OR (token_enc IS NOT NULL AND token_idx IS NOT NULL AND key_version IS NOT NULL));
+    token IS NOT NULL OR (token_enc IS NOT NULL AND key_version IS NOT NULL));
+-- AES-GCM: 1 version byte + 12 nonce + 16..4096 token + 16 tag.
+ALTER TABLE push_devices ADD CONSTRAINT push_devices_token_enc_size CHECK (token_enc IS NULL OR length(token_enc) BETWEEN 45 AND 4125);
+ALTER TABLE push_devices ADD CONSTRAINT push_devices_token_idx_size CHECK (token_idx IS NULL OR length(token_idx) = 32);
+-- The unique indexes that replace UNIQUE (token) are 0007 and 0008 (built
+-- concurrently); the old constraint goes in 0009, after them.
 
 -- last_error holds a short fixed code, never the provider's text (which can
 -- carry the token, device data or PII).

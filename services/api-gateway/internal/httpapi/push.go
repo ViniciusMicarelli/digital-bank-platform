@@ -20,11 +20,19 @@ func pushPreferencesJSON(p *notificationv1.PushPreferences) map[string]bool {
 // address, after authentication. The customer is checked first, so one noisy
 // customer does not spend the shared address's budget with refused calls.
 func (a *API) pushRegisterLimited(next http.HandlerFunc) http.HandlerFunc {
+	refuse := func(w http.ResponseWriter, r *http.Request, retryAfter string) {
+		w.Header().Set("Retry-After", retryAfter)
+		writeError(w, r.Context(), http.StatusTooManyRequests, "RATE_LIMITED", "too many device registrations, try again shortly")
+	}
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !a.opts.PushUserLimiter.Allow(r.Context(), "pushreg:cust:"+customerID(r.Context())) ||
-			!a.opts.PushIPLimiter.Allow(r.Context(), "pushreg:ip:"+a.clientIP(r)) {
-			w.Header().Set("Retry-After", "5")
-			writeError(w, r.Context(), http.StatusTooManyRequests, "RATE_LIMITED", "too many device registrations, try again shortly")
+		// Retry-After matches the bucket that ran out: the customer's refills one
+		// token every 5 s, the address's every second.
+		if !a.opts.PushUserLimiter.Allow(r.Context(), "pushreg:cust:"+customerID(r.Context())) {
+			refuse(w, r, "5")
+			return
+		}
+		if !a.opts.PushIPLimiter.Allow(r.Context(), "pushreg:ip:"+a.clientIP(r)) {
+			refuse(w, r, "1")
 			return
 		}
 		next(w, r)
