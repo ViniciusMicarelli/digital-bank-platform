@@ -330,8 +330,8 @@ func (d *Dispute) DecideArbitration(analyst string, won bool, reason string, now
 	if d.CaseStage != StageArbitration {
 		return Refuse("INVALID_STAGE", "final decision requires a dispute in ARBITRATION stage")
 	}
-	if analyst == d.DecidedBy || analyst == d.RepresentmentBy {
-		return Refuse("SEGREGATION_OF_DUTIES", "final arbitration analyst must differ from initial decision and representment analysts")
+	if analyst == d.DecidedBy || analyst == d.RepresentmentBy || analyst == d.ArbitrationBy {
+		return Refuse("SEGREGATION_OF_DUTIES", "final arbitration analyst must differ from the initial decision, representment and arbitration-escalation analysts")
 	}
 	d.CaseStage = StageFinal
 	d.FinalOutcome = OutcomeLost

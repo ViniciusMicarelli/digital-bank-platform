@@ -324,7 +324,7 @@ function DisputeCaseActions({ item }: { item: DisputeRow }) {
           <Button size="sm" variant="danger" icon={X} disabled={!reason.trim()} loading={step.isPending} onClick={() => run('arbitration/decide', { won: false })}>Decidir contra (banco absorve)</Button>
         </>}
       </div>
-      {stage === 'ARBITRATION' && <p className="text-xs text-muted">A decisão final precisa de um analista diferente dos que decidiram, reapresentaram ou escalaram. O estorno do cliente é mantido; se perdermos, o prejuízo vai para a conta do banco, uma única vez.</p>}
+      {stage === 'ARBITRATION' && <p className="text-xs text-muted">A decisão final precisa de um analista diferente de quem aceitou, reapresentou ou levou o caso à arbitragem. O estorno do cliente é mantido; se perdermos, o prejuízo vai para a conta do banco, uma única vez.</p>}
       <Alert>{error}</Alert>
     </div>
   )
@@ -357,6 +357,8 @@ export function DisputeItem({ item, onOpen }: { item: DisputeRow; onOpen: () => 
           <DisputeCaseActions item={item} />
           {item.customer_id && <Button size="sm" variant="ghost" onClick={onOpen}>Ver cliente</Button>}
         </>
+      ) : item.status !== 'OPEN' ? (
+        item.customer_id ? <Button size="sm" variant="ghost" onClick={onOpen}>Ver cliente</Button> : null
       ) : rejecting ? (
         <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); decide.mutate(false) }}>
           <div className="flex-1"><Field label="Motivo da recusa" value={reason} onChange={(e) => setReason(e.target.value)} /></div>
@@ -452,14 +454,21 @@ function DisputesPanel({ onOpenCustomer }: { onOpenCustomer: (customerId: string
   // Waiting for an analyst: open ones, and accepted ones the merchant re-presented or that went to arbitration.
   const disputes = useQuery({
     queryKey: ['backoffice', 'disputes'],
-    queryFn: async () => (await Promise.all(['status=OPEN', 'stage=REPRESENTMENT', 'stage=ARBITRATION'].map(get))).flat(),
+    queryFn: async () => {
+      // One failing list must not blank the others: show what loaded and flag the rest.
+      const parts = await Promise.allSettled(['status=OPEN', 'stage=REPRESENTMENT', 'stage=ARBITRATION'].map(get))
+      const ok = parts.flatMap((p) => (p.status === 'fulfilled' ? [p.value] : []))
+      if (!ok.length) throw (parts[0] as PromiseRejectedResult).reason
+      return { rows: ok.flat(), partial: ok.length < parts.length }
+    },
     refetchInterval: 15_000,
   })
   // Accepted and not re-presented (yet): only fetched when asked for, they stay there for good.
   const accepted = useQuery({ queryKey: ['backoffice', 'disputes', 'accepted'], queryFn: () => get('stage=CHARGEBACK_DECIDED'), enabled: showAccepted })
-  const list = disputes.data ?? []
+  const list = disputes.data?.rows ?? []
   return (
     <Panel title={`Contestações · ${list.length}`} icon={CreditCard}>
+      {disputes.data?.partial && <p className="text-xs text-danger" role="alert">Parte da lista não carregou; tentando de novo em instantes.</p>}
       {disputes.isLoading ? <Loading /> : !list.length ? <Empty icon={CreditCard}>Nenhuma compra contestada esperando análise.</Empty> : (
         <ul className="-mx-2 space-y-1">{list.map((d) => <DisputeItem key={d.id} item={d} onOpen={() => d.customer_id && onOpenCustomer(d.customer_id)} />)}</ul>
       )}

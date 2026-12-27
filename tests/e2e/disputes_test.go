@@ -3,11 +3,47 @@
 package e2e
 
 import (
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+
+	ledgerv1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/ledger/v1"
 )
+
+const (
+	cardClearingAccount    = "00000000-0000-0000-0000-000000000003"
+	cardDisputeLossAccount = "00000000-0000-0000-0000-000000000009"
+)
+
+// disputeLossEntries returns the ledger entries of the bank's loss account for one dispute.
+func disputeLossEntries(t *testing.T, disputeID string) []*ledgerv1.JournalEntry {
+	t.Helper()
+	s := connect(t)
+	var out []*ledgerv1.JournalEntry
+	cursor := ""
+	for range 200 {
+		resp, err := s.ledger.ListPostings(ctx(t), &ledgerv1.ListPostingsRequest{AccountId: cardDisputeLossAccount, PageSize: 100, PageToken: cursor})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range resp.GetPostings() {
+			e, err := s.ledger.GetEntry(ctx(t), &ledgerv1.GetEntryRequest{Id: p.GetEntryId()})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(e.GetEntry().GetDescription(), disputeID) {
+				out = append(out, e.GetEntry())
+			}
+		}
+		if cursor = resp.GetNextPageToken(); cursor == "" {
+			return out
+		}
+	}
+	t.Fatal("ledger pagination did not terminate")
+	return nil
+}
 
 func TestCardRefundsAndDisputes(t *testing.T) {
 	ana := login(t, "ana-disputa-"+uuid.NewString()[:8])
@@ -252,7 +288,31 @@ func TestDisputeRepresentmentAndArbitration(t *testing.T) {
 	if got := available(); got != "200.00" {
 		t.Fatalf("balance after a lost arbitration = %s", got)
 	}
+	// The bank absorbed the loss: exactly one balanced entry, card-dispute-loss -> card-clearing.
+	entries := disputeLossEntries(t, id)
+	if len(entries) != 1 || !strings.HasPrefix(entries[0].GetIdempotencyKey(), "card-dispute-loss:") || len(entries[0].GetPostings()) != 2 {
+		t.Fatalf("loss entries = %v", entries)
+	}
+	for _, p := range entries[0].GetPostings() {
+		switch p.GetAccountId() {
+		case cardDisputeLossAccount:
+			if p.GetAmount().GetMinorUnits() != -8000 {
+				t.Fatalf("loss posting = %v", p)
+			}
+		case cardClearingAccount:
+			if p.GetAmount().GetMinorUnits() != 8000 {
+				t.Fatalf("clearing posting = %v", p)
+			}
+		default:
+			t.Fatalf("unexpected account in loss entry: %v", p)
+		}
+	}
 	_, mine := ana.call("GET", base+"/disputes", nil, nil)
+	for _, k := range []string{"decided_by", "representment_by", "arbitration_by", "final_decided_by", "final_decision_reason"} {
+		if _, leaked := mine["disputes"].([]any)[0].(map[string]any)[k]; leaked {
+			t.Fatalf("customer dispute list leaks %s", k)
+		}
+	}
 	if list := mine["disputes"].([]any); len(list) != 1 || list[0].(map[string]any)["case_stage"] != "FINAL" || list[0].(map[string]any)["final_outcome"] != "LOST" {
 		t.Fatalf("customer disputes = %v", mine)
 	}

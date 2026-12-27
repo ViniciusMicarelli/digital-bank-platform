@@ -46,7 +46,7 @@ func TestDisputeRepresentmentStateMachineAndSoD(t *testing.T) {
 	if d.CaseStage != StageRepresentment {
 		t.Fatalf("CaseStage = %q, want REPRESENTMENT", d.CaseStage)
 	}
-	if err := d.StartArbitration("analyst-2", "lojista contestou", now); err != nil {
+	if err := d.StartArbitration("analyst-5", "lojista contestou", now); err != nil {
 		t.Fatalf("StartArbitration: %v", err)
 	}
 	if d.CaseStage != StageArbitration {
@@ -54,7 +54,7 @@ func TestDisputeRepresentmentStateMachineAndSoD(t *testing.T) {
 	}
 
 	// Segregation of duties: initial decision analyst and representment analyst cannot decide arbitration.
-	for _, forbidden := range []string{"analyst-1", "analyst-2"} {
+	for _, forbidden := range []string{"analyst-1", "analyst-2", "analyst-5"} {
 		err := d.DecideArbitration(forbidden, false, "decisao", now)
 		r, ok := AsRefused(err)
 		if !ok || r.Reason != "SEGREGATION_OF_DUTIES" {

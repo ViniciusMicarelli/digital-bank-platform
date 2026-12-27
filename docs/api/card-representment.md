@@ -252,8 +252,8 @@ review a concrete design with CTO/Security before implementing it. This draft
 does not claim the baseline already has that end-user propagation.
 
 Proposed SoD rule, pending CTO confirmation: the final arbitration analyst must
-be different from both the initial decision analyst and the representment
-submitter. Starting arbitration is not final approval; the final command checks
+be different from the initial decision analyst, the representment
+submitter and the analyst who started arbitration. Starting arbitration is not final approval; the final command checks
 persisted actors under the dispute lock. Enforce this in the application/gRPC
 path, not only in the UI. Record the analyst who performed each step; do not
 invent an external merchant or network identity for a simulated staff command.

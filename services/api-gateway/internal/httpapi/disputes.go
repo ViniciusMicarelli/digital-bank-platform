@@ -55,6 +55,18 @@ func disputeJSON(d *cardv1.Dispute) map[string]any {
 	return out
 }
 
+// customerDisputeJSON is the dispute as the account holder sees it: status,
+// stage and outcome, never who in the bank acted or the internal reasons for
+// representment, arbitration or the final decision.
+func customerDisputeJSON(d *cardv1.Dispute) map[string]any {
+	out := disputeJSON(d)
+	for _, k := range []string{"decided_by", "representment_by", "representment_reason", "representment_at",
+		"arbitration_by", "arbitration_reason", "arbitrated_at", "final_decided_by", "final_decision_reason", "final_decided_at", "version"} {
+		delete(out, k)
+	}
+	return out
+}
+
 func evidenceJSON(e *cardv1.DisputeEvidence) map[string]any {
 	return map[string]any{
 		"id":          e.GetId(),
@@ -75,7 +87,7 @@ func purchaseJSON(a *cardv1.Authorization) map[string]any {
 	out["refunded_amount"] = moneyJSON(a.GetRefundedAmount())
 	out["created_at"] = ts(a.GetCreatedAt())
 	if a.GetDispute() != nil {
-		out["dispute"] = disputeJSON(a.GetDispute())
+		out["dispute"] = customerDisputeJSON(a.GetDispute())
 	}
 	return out
 }
@@ -124,7 +136,7 @@ func (a *API) openDispute(w http.ResponseWriter, r *http.Request, c *cardv1.Card
 		writeGRPCError(w, r.Context(), err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, disputeJSON(resp.GetDispute()))
+	writeJSON(w, http.StatusCreated, customerDisputeJSON(resp.GetDispute()))
 }
 
 // accountDisputes lists the account's disputes, newest first.
@@ -142,8 +154,9 @@ func (a *API) writeDisputes(w http.ResponseWriter, r *http.Request, req *cardv1.
 	}
 	out := []map[string]any{}
 	for _, d := range resp.GetDisputes() {
-		item := disputeJSON(d)
+		item := customerDisputeJSON(d)
 		if staff {
+			item = disputeJSON(d)
 			if acc, err := a.c.Accounts.GetAccount(r.Context(), &accountv1.GetAccountRequest{Id: d.GetAccountId()}); err == nil {
 				item["customer_id"], item["holder_name"] = acc.GetAccount().GetCustomerId(), acc.GetAccount().GetHolderName()
 			}

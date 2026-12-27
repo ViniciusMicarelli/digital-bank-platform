@@ -55,4 +55,12 @@ describe('back office dispute steps', () => {
     expect(screen.getByRole('button', { name: /Aceitar e estornar/ })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Levar à arbitragem' })).toBeNull()
   })
+
+  it('a settled dispute offers neither accept/reject nor case steps', () => {
+    renderItem({ ...base, status: 'LOST', case_stage: undefined })
+    expect(screen.queryByRole('button', { name: /Aceitar e estornar/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Recusar' })).toBeNull()
+    renderItem({ ...base, case_stage: 'FINAL', final_outcome: 'LOST' })
+    expect(screen.queryByRole('button', { name: 'Levar à arbitragem' })).toBeNull()
+  })
 })
