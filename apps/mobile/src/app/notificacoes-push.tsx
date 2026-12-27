@@ -36,7 +36,10 @@ export default function PushPreferences() {
         {result?.status === 'error' && <Notice>{`Não foi possível registrar este celular: ${result.message}`}</Notice>}
       </Card>
       <Card title="O que avisar" index={1}>
-        {prefs.isLoading ? <Loading /> : prefs.isError || !prefs.data ? <Notice>Não foi possível carregar suas preferências.</Notice> : groups.map(([key, label, description]) => (
+        {prefs.isLoading ? <Loading /> : prefs.isError || !prefs.data ? <Notice>Não foi possível carregar suas preferências.</Notice> : groups.map(([key, label, description]) => key === 'security' ? (
+          // Always on: the API refuses to turn it off, so the value it sends is ignored and never written back.
+          <Toggle key={key} label={label} description={`Sempre ativa. ${description}`} value disabled onChange={() => {}} />
+        ) : (
           <Toggle key={key} label={label} description={description} value={(prefs.data as PushPrefs)[key]} onChange={(v) => save.mutate({ [key]: v })} />
         ))}
         {save.isError && <Notice>Não foi possível salvar. Tente de novo.</Notice>}

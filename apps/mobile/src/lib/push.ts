@@ -82,7 +82,11 @@ export async function signOut(): Promise<void> {
 }
 
 export const fetchPushPrefs = () => api<PushPrefs>('GET', '/v1/push/preferences')
-export const savePushPrefs = (p: Partial<PushPrefs>) => api<PushPrefs>('PUT', '/v1/push/preferences', { body: p })
+/** Security is always on (the API answers 400 otherwise): it is never sent. */
+export const savePushPrefs = (p: Partial<Omit<PushPrefs, 'security'>>) => {
+  const { transactions, billing } = p
+  return api<PushPrefs>('PUT', '/v1/push/preferences', { body: { transactions, billing } })
+}
 
 /** `digitalbank://notifications/<id>` → the screen that shows it. Anything else is ignored. */
 export function routeForDeepLink(link: unknown): '/notificacoes' | null {

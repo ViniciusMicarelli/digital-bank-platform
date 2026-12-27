@@ -86,6 +86,16 @@ describe('push preferences screen', () => {
     for (const label of ['Transações', 'Segurança', 'Cobranças']) expect(html).toContain(label)
   })
 
+  it('shows security on and disabled as "Sempre ativa", whatever the API says', () => {
+    mockUseQuery.mockReturnValue({ isLoading: false, isError: false, data: { transactions: true, security: false, billing: true } })
+    mockUseMutation.mockReturnValue(mutation())
+    const html = renderToStaticMarkup(<PushPreferences />)
+    expect(html).toContain('Sempre ativa')
+    const security = html.slice(html.indexOf('Segurança'), html.indexOf('Cobranças'))
+    expect(security).toContain('value="true"')
+    expect(security).toContain('disabled=""')
+  })
+
   it('explains a denied permission', () => {
     mockUseQuery.mockReturnValue({ isLoading: false, isError: false, data: { transactions: true, security: true, billing: true } })
     mockUseMutation.mockReturnValue(mutation({ data: { status: 'denied' } }))

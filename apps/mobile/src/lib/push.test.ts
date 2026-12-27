@@ -2,7 +2,7 @@ import * as Notifications from 'expo-notifications'
 import * as SecureStore from 'expo-secure-store'
 import { ApiError } from '@bank/core'
 import { api, client } from './client'
-import { disablePush, enablePush, routeForDeepLink, signOut, syncPush } from './push'
+import { savePushPrefs, disablePush, enablePush, routeForDeepLink, signOut, syncPush } from './push'
 
 jest.mock('./client', () => ({ api: jest.fn(), client: { logout: jest.fn() } }))
 jest.mock('expo-notifications', () => ({
@@ -124,6 +124,15 @@ describe('disablePush / signOut', () => {
     mockApi.mockRejectedValue(new Error('offline'))
     await signOut()
     expect(client.logout).toHaveBeenCalled()
+  })
+})
+
+describe('savePushPrefs', () => {
+  it('never sends security, even if a caller passes it', async () => {
+    mockApi.mockResolvedValue({})
+    await savePushPrefs({ billing: false, security: false } as never)
+    expect(mockApi).toHaveBeenCalledWith('PUT', '/v1/push/preferences', { body: { transactions: undefined, billing: false } })
+    expect(JSON.stringify(mockApi.mock.calls[0][2])).not.toContain('security')
   })
 })
 
