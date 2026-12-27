@@ -261,3 +261,34 @@ func TestBackofficeDB49RoutesAndSecurity(t *testing.T) {
 		t.Fatalf("unexpected security headers: %v", dl.Header())
 	}
 }
+
+func TestCustomerDisputeJSONHidesStaffFields(t *testing.T) {
+	now := timestamppb.Now()
+	d := &cardv1.Dispute{
+		Id: "d1", Status: cardv1.DisputeStatus_DISPUTE_STATUS_WON, DecidedBy: "staff-1", DecisionReason: "ok",
+		CaseStage: cardv1.DisputeCaseStage_DISPUTE_CASE_STAGE_FINAL, FinalOutcome: cardv1.DisputeFinalOutcome_DISPUTE_FINAL_OUTCOME_LOST,
+		RepresentmentBy: "staff-2", RepresentmentReason: "nf", RepresentmentAt: now,
+		ArbitrationBy: "staff-3", ArbitrationReason: "escalar", ArbitratedAt: now,
+		FinalDecidedBy: "staff-4", FinalDecisionReason: "interno", FinalDecidedAt: now, Version: 5,
+	}
+	cust := customerDisputeJSON(d)
+	for _, k := range []string{"decided_by", "representment_by", "representment_reason", "arbitration_by", "arbitration_reason",
+		"final_decided_by", "final_decision_reason", "final_decided_at", "version"} {
+		if _, ok := cust[k]; ok {
+			t.Errorf("customer JSON leaks %q", k)
+		}
+	}
+	if cust["case_stage"] != "FINAL" || cust["final_outcome"] != "LOST" || cust["status"] != "WON" {
+		t.Fatalf("customer JSON lost public fields: %v", cust)
+	}
+	staff := disputeJSON(d)
+	for _, k := range []string{"decided_by", "representment_by", "arbitration_by", "final_decided_by", "final_decision_reason"} {
+		if _, ok := staff[k]; !ok {
+			t.Errorf("staff JSON missing %q", k)
+		}
+	}
+	p := purchaseJSON(&cardv1.Authorization{Dispute: d})
+	if _, ok := p["dispute"].(map[string]any)["final_decided_by"]; ok {
+		t.Fatal("purchase JSON leaks final_decided_by")
+	}
+}

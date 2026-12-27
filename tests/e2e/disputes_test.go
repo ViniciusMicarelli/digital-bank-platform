@@ -3,11 +3,47 @@
 package e2e
 
 import (
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+
+	ledgerv1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/ledger/v1"
 )
+
+const (
+	cardClearingAccount    = "00000000-0000-0000-0000-000000000003"
+	cardDisputeLossAccount = "00000000-0000-0000-0000-000000000009"
+)
+
+// disputeLossEntries returns the ledger entries of the bank's loss account for one dispute.
+func disputeLossEntries(t *testing.T, disputeID string) []*ledgerv1.JournalEntry {
+	t.Helper()
+	s := connect(t)
+	var out []*ledgerv1.JournalEntry
+	cursor := ""
+	for range 200 {
+		resp, err := s.ledger.ListPostings(ctx(t), &ledgerv1.ListPostingsRequest{AccountId: cardDisputeLossAccount, PageSize: 100, PageToken: cursor})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range resp.GetPostings() {
+			e, err := s.ledger.GetEntry(ctx(t), &ledgerv1.GetEntryRequest{Id: p.GetEntryId()})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(e.GetEntry().GetDescription(), disputeID) {
+				out = append(out, e.GetEntry())
+			}
+		}
+		if cursor = resp.GetNextPageToken(); cursor == "" {
+			return out
+		}
+	}
+	t.Fatal("ledger pagination did not terminate")
+	return nil
+}
 
 func TestCardRefundsAndDisputes(t *testing.T) {
 	ana := login(t, "ana-disputa-"+uuid.NewString()[:8])
@@ -161,5 +197,157 @@ func TestCreditCardDispute(t *testing.T) {
 	inv := invoices["invoices"].([]any)[0].(map[string]any)
 	if amountOf(inv["total"]) != "80.00" {
 		t.Fatalf("invoice after the refund = %v", inv)
+	}
+}
+
+// A dispute the bank accepted can be re-presented by the merchant, go to
+// arbitration and be decided once; the customer keeps the money either way
+// (the bank absorbs a loss) and no replay moves money again.
+func TestDisputeRepresentmentAndArbitration(t *testing.T) {
+	ana := login(t, "ana-reapresenta-"+uuid.NewString()[:8])
+	_, acc := ana.call("POST", "/v1/accounts", map[string]string{"holder_name": "Ana Souza"}, idem())
+	accID := acc["id"].(string)
+	base := "/v1/accounts/" + accID
+	key := "ana." + uuid.NewString()[:8] + "@example.com"
+	ana.call("POST", base+"/pix/keys", map[string]string{"type": "EMAIL", "value": key}, nil)
+	ana.call("POST", "/v1/sandbox/pix-in", map[string]string{"key": key, "amount": "200.00"}, nil)
+	_, card := ana.call("POST", base+"/cards", map[string]string{"kind": "VIRTUAL"}, idem())
+	cardBase := base + "/cards/" + card["id"].(string)
+	_, d := ana.call("POST", cardBase+"/reveal", nil, ana.stepUp())
+	_, a := ana.call("POST", "/v1/sandbox/card-network/authorizations", map[string]any{
+		"pan": d["pan"], "expiry_month": d["expiry_month"], "expiry_year": d["expiry_year"], "cvv": d["cvv"],
+		"amount": "80.00", "merchant_name": "LOJA REAPRESENTA", "mcc": "5732", "country": "BR", "channel": "ONLINE", "function": "DEBIT",
+	}, nil)
+	purchase := a["id"].(string)
+	ana.call("POST", "/v1/sandbox/card-network/authorizations/"+purchase+"/clear", map[string]any{}, nil)
+	available := func() string {
+		_, bal := ana.call("GET", base+"/balance", nil, nil)
+		return amountOf(bal["available"])
+	}
+
+	_, dispute := ana.call("POST", cardBase+"/purchases/"+purchase+"/disputes", map[string]string{"reason": "NOT_RECEIVED"}, nil)
+	id := dispute["id"].(string)
+	path := "/v1/backoffice/disputes/" + id
+	staff := analyst(t, analystEmail, analystSecret)
+	reviewer := analyst(t, reviewerEmail, reviewerSecret)
+	if status, won := staff.call("POST", path+"/decide", map[string]any{"won": true}, nil); status != 200 || won["case_stage"] != "CHARGEBACK_DECIDED" {
+		t.Fatalf("accept: %d %v", status, won)
+	}
+	if got := available(); got != "200.00" {
+		t.Fatalf("balance after the accepted dispute = %s", got)
+	}
+	hdr := func() map[string]string { return map[string]string{"Idempotency-Key": uuid.NewString()} }
+
+	// Customers cannot move the case; every write needs an Idempotency-Key and a reason.
+	if status, _ := ana.call("POST", path+"/representment", map[string]any{"reason": "x"}, hdr()); status != 403 {
+		t.Fatalf("customer representment: %d", status)
+	}
+	if status, body := staff.call("POST", path+"/representment", map[string]any{"reason": "Entrega comprovada"}, nil); status != 400 || errCode(body) != "IDEMPOTENCY_KEY_REQUIRED" {
+		t.Fatalf("representment without a key: %d %v", status, body)
+	}
+	if status, _ := staff.call("POST", path+"/arbitration", map[string]any{"reason": "cedo demais"}, hdr()); status != 422 {
+		t.Fatalf("arbitration before representment: %d", status)
+	}
+
+	// Representment, replayed with the same key and body: one transition, same answer.
+	repKey := map[string]string{"Idempotency-Key": "rep-" + uuid.NewString()}
+	status, rep := staff.call("POST", path+"/representment", map[string]any{"reason": "Entrega comprovada"}, repKey)
+	if status != 200 || rep["dispute"].(map[string]any)["case_stage"] != "REPRESENTMENT" {
+		t.Fatalf("representment: %d %v", status, rep)
+	}
+	if status, again := staff.call("POST", path+"/representment", map[string]any{"reason": "Entrega comprovada"}, repKey); status != 200 || again["dispute"].(map[string]any)["version"] != rep["dispute"].(map[string]any)["version"] {
+		t.Fatalf("representment replay: %d %v", status, again)
+	}
+	if status, body := staff.call("POST", path+"/representment", map[string]any{"reason": "Outro motivo"}, repKey); status != 409 || errCode(body) != "IDEMPOTENCY_CONFLICT" {
+		t.Fatalf("same key, other body: %d %v", status, body)
+	}
+	if got := available(); got != "200.00" {
+		t.Fatalf("balance during representment = %s", got)
+	}
+
+	// Arbitration, then the final decision by someone who did not decide or re-present.
+	arbKey := map[string]string{"Idempotency-Key": "arb-" + uuid.NewString()}
+	if status, arb := staff.call("POST", path+"/arbitration", map[string]any{"reason": "Cliente mantém a versão"}, arbKey); status != 200 || arb["case_stage"] != "ARBITRATION" {
+		t.Fatalf("arbitration: %d %v", status, arb)
+	}
+	finalKey := map[string]string{"Idempotency-Key": "fin-" + uuid.NewString()}
+	if status, body := staff.call("POST", path+"/arbitration/decide", map[string]any{"won": false, "reason": "mesma pessoa"}, hdr()); status != 422 || errCode(body) != "SEGREGATION_OF_DUTIES" {
+		t.Fatalf("same analyst deciding: %d %v", status, body)
+	}
+	for i := range 2 { // the second call is a replay
+		status, final := reviewer.call("POST", path+"/arbitration/decide", map[string]any{"won": false, "reason": "Rede deu razão ao estabelecimento"}, finalKey)
+		if status != 200 || final["case_stage"] != "FINAL" || final["final_outcome"] != "LOST" {
+			t.Fatalf("final decision (call %d): %d %v", i, status, final)
+		}
+	}
+	// A different key after the case is final is refused, not applied again.
+	if status, _ := reviewer.call("POST", path+"/arbitration/decide", map[string]any{"won": true, "reason": "tarde"}, hdr()); status != 422 {
+		t.Fatalf("decision after final: %d", status)
+	}
+	// The customer keeps the refund exactly once, whatever the outcome.
+	if got := available(); got != "200.00" {
+		t.Fatalf("balance after a lost arbitration = %s", got)
+	}
+	// The bank absorbed the loss: exactly one balanced entry, card-dispute-loss -> card-clearing.
+	entries := disputeLossEntries(t, id)
+	if len(entries) != 1 || !strings.HasPrefix(entries[0].GetIdempotencyKey(), "card-dispute-loss:") || len(entries[0].GetPostings()) != 2 {
+		t.Fatalf("loss entries = %v", entries)
+	}
+	for _, p := range entries[0].GetPostings() {
+		switch p.GetAccountId() {
+		case cardDisputeLossAccount:
+			if p.GetAmount().GetMinorUnits() != -8000 {
+				t.Fatalf("loss posting = %v", p)
+			}
+		case cardClearingAccount:
+			if p.GetAmount().GetMinorUnits() != 8000 {
+				t.Fatalf("clearing posting = %v", p)
+			}
+		default:
+			t.Fatalf("unexpected account in loss entry: %v", p)
+		}
+	}
+	_, mine := ana.call("GET", base+"/disputes", nil, nil)
+	for _, k := range []string{"decided_by", "representment_by", "arbitration_by", "final_decided_by", "final_decision_reason"} {
+		if _, leaked := mine["disputes"].([]any)[0].(map[string]any)[k]; leaked {
+			t.Fatalf("customer dispute list leaks %s", k)
+		}
+	}
+	if list := mine["disputes"].([]any); len(list) != 1 || list[0].(map[string]any)["case_stage"] != "FINAL" || list[0].(map[string]any)["final_outcome"] != "LOST" {
+		t.Fatalf("customer disputes = %v", mine)
+	}
+	got := actions(staff, accID)
+	want := []string{"DISPUTE_ACCEPT", "DISPUTE_REPRESENTMENT", "DISPUTE_ARBITRATION_START"}
+	for _, w := range want {
+		found := false
+		for _, g := range got {
+			found = found || g == w
+		}
+		if !found {
+			t.Fatalf("account trail %v lacks %s", got, w)
+		}
+	}
+
+	// The customer was told, in Portuguese, at each step.
+	wantTitles := map[string]bool{"Estabelecimento reapresentou a cobrança": false, "Contestação em arbitragem": false, "Arbitragem decidida contra a contestação": false}
+	deadline := time.Now().Add(15 * time.Second)
+	for {
+		_, list := ana.call("GET", "/v1/notifications", nil, nil)
+		for _, n := range list["notifications"].([]any) {
+			if _, ok := wantTitles[n.(map[string]any)["title"].(string)]; ok {
+				wantTitles[n.(map[string]any)["title"].(string)] = true
+			}
+		}
+		all := true
+		for _, ok := range wantTitles {
+			all = all && ok
+		}
+		if all {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("notifications missing: %v", wantTitles)
+		}
+		time.Sleep(200 * time.Millisecond)
 	}
 }

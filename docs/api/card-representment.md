@@ -1,5 +1,7 @@
 # DB-49: card representment and arbitration
 
+> The decision is recorded in [ADR-0019](../decisions/0019-card-representment-arbitration.md) and the product summary is Phase 47 of the roadmap. Customer notifications and screens were added there; the sections below keep the original design record.
+
 Status: **Implemented (CTO Policy 2 — Bank Absorbs Loss)**.
 Only synthetic data and simulated network events are in scope. No UI, merge,
 production deployment or real money movement is authorized.
@@ -250,8 +252,8 @@ review a concrete design with CTO/Security before implementing it. This draft
 does not claim the baseline already has that end-user propagation.
 
 Proposed SoD rule, pending CTO confirmation: the final arbitration analyst must
-be different from both the initial decision analyst and the representment
-submitter. Starting arbitration is not final approval; the final command checks
+be different from the initial decision analyst, the representment
+submitter and the analyst who started arbitration. Starting arbitration is not final approval; the final command checks
 persisted actors under the dispute lock. Enforce this in the application/gRPC
 path, not only in the UI. Record the analyst who performed each step; do not
 invent an external merchant or network identity for a simulated staff command.

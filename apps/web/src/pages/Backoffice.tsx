@@ -1,4 +1,4 @@
-import { contestationReasons, contestationTextMax, disputeReasons, errorMessage, formatBRL, type Account, type Dispute, type LimitRequest, type Money, type PixContestation, type Profile } from '@bank/core'
+import { contestationReasons, contestationTextMax, disputeProgress, disputeReasons, errorMessage, formatBRL, type Account, type Dispute, type LimitRequest, type Money, type PixContestation, type Profile } from '@bank/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, CreditCard, FileClock, Gauge, HandCoins, Inbox, Landmark, Lock, LockOpen, LogOut, Search, ShieldAlert, ShieldCheck, UserRound, Users, X } from 'lucide-react'
 import { useState } from 'react'
@@ -7,7 +7,7 @@ import { Brand } from '../components/Brand'
 import { ThemeSwitch } from '../components/ThemeSwitch'
 import { MoneyField } from '../components/MoneyField'
 import { Alert, Badge, Button, Empty, Field, IconTile, Loading, Panel, Select } from '../components/ui'
-import { api, logout } from '../lib/api'
+import { api, logout, newIdempotencyKey } from '../lib/api'
 import { cx, dateTimeBR } from '../lib/format'
 import { useReveal } from '../lib/motion'
 import { TOTP } from './Settings'
@@ -36,6 +36,7 @@ const actionLabels: Record<string, string> = {
   ACCOUNT_BLOCK: 'Conta bloqueada', APPROVAL_REQUESTED: 'Desbloqueio solicitado', APPROVAL_APPROVED: 'Desbloqueio aprovado',
   APPROVAL_REJECTED: 'Desbloqueio recusado', APPROVAL_EXECUTED: 'Conta desbloqueada', APPROVAL_FAILED: 'Desbloqueio falhou',
   APPROVAL_EXPIRED: 'Pedido expirado', DISPUTE_ACCEPT: 'Contestação aceita (estorno)', DISPUTE_REJECT: 'Contestação recusada',
+  DISPUTE_REPRESENTMENT: 'Reapresentação registrada', DISPUTE_ARBITRATION_START: 'Arbitragem iniciada', DISPUTE_ARBITRATION_WON: 'Arbitragem a favor do cliente', DISPUTE_ARBITRATION_LOST: 'Arbitragem contra o cliente (banco absorve)',
   PIX_CONTESTATION_ACCEPT: 'Contestação de Pix aceita (devolução)', PIX_CONTESTATION_REJECT: 'Contestação de Pix recusada',
   PIX_CONTESTATION_REQUESTED: 'Decisão de contestação de Pix solicitada',
   LIMIT_APPROVE: 'Aumento de limite aprovado', LIMIT_REJECT: 'Aumento de limite recusado',
@@ -297,7 +298,39 @@ function ApprovalsPanel({ me, onOpenCustomer }: { me?: string; onOpenCustomer: (
   )
 }
 
-function DisputeItem({ item, onOpen }: { item: Dispute & { customer_id?: string; holder_name?: string }; onOpen: () => void }) {
+type DisputeRow = Dispute & { customer_id?: string; holder_name?: string }
+
+/** Staff steps after an accepted dispute: representment, arbitration, final decision. Each write carries a stable Idempotency-Key, so a retry never moves money twice. */
+function DisputeCaseActions({ item }: { item: DisputeRow }) {
+  const qc = useQueryClient()
+  const [reason, setReason] = useState('')
+  const [error, setError] = useState('')
+  const [idem, setIdem] = useState(newIdempotencyKey)
+  const step = useMutation({
+    mutationFn: ({ path, body }: { path: string; body: Record<string, unknown> }) => api('POST', `/v1/backoffice/disputes/${item.id}/${path}`, { body, idempotent: idem }),
+    onSuccess: () => { setReason(''); setError(''); setIdem(newIdempotencyKey()); qc.invalidateQueries({ queryKey: ['backoffice'] }) },
+    onError: (e) => setError(errorMessage(e)),
+  })
+  const stage = item.case_stage
+  const run = (path: string, body: Record<string, unknown>) => step.mutate({ path, body: { reason, ...body } })
+  return (
+    <div className="space-y-2">
+      <Field label={stage === 'ARBITRATION' ? 'Motivo da decisão final' : 'Motivo (obrigatório)'} value={reason} onChange={(e) => { setReason(e.target.value); setIdem(newIdempotencyKey()) }} />
+      <div className="flex flex-wrap gap-2">
+        {stage === 'CHARGEBACK_DECIDED' && <Button size="sm" variant="secondary" disabled={!reason.trim()} loading={step.isPending} onClick={() => run('representment', {})}>Registrar reapresentação</Button>}
+        {stage === 'REPRESENTMENT' && <Button size="sm" variant="secondary" disabled={!reason.trim()} loading={step.isPending} onClick={() => run('arbitration', {})}>Levar à arbitragem</Button>}
+        {stage === 'ARBITRATION' && <>
+          <Button size="sm" icon={Check} disabled={!reason.trim()} loading={step.isPending} onClick={() => run('arbitration/decide', { won: true })}>Decidir a favor do cliente</Button>
+          <Button size="sm" variant="danger" icon={X} disabled={!reason.trim()} loading={step.isPending} onClick={() => run('arbitration/decide', { won: false })}>Decidir contra (banco absorve)</Button>
+        </>}
+      </div>
+      {stage === 'ARBITRATION' && <p className="text-xs text-muted">A decisão final precisa de um analista diferente de quem aceitou, reapresentou ou levou o caso à arbitragem. O estorno do cliente é mantido; se perdermos, o prejuízo vai para a conta do banco, uma única vez.</p>}
+      <Alert>{error}</Alert>
+    </div>
+  )
+}
+
+export function DisputeItem({ item, onOpen }: { item: DisputeRow; onOpen: () => void }) {
   const qc = useQueryClient()
   const [rejecting, setRejecting] = useState(false)
   const [reason, setReason] = useState('')
@@ -307,17 +340,26 @@ function DisputeItem({ item, onOpen }: { item: Dispute & { customer_id?: string;
     onSuccess: () => qc.invalidateQueries({ queryKey: ['backoffice'] }),
     onError: (e) => setError(errorMessage(e)),
   })
+  const progress = disputeProgress(item)
   return (
     <li className="space-y-3 rounded-2xl px-3 py-3 hover:bg-surface-2">
       <div className="flex items-start gap-3">
         <IconTile icon={CreditCard} tone={item.reason === 'NOT_RECOGNIZED' ? 'red' : 'amber'} />
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-fg">{item.merchant_name} · {formatBRL(item.amount)}</p>
+          <p className="text-sm font-semibold text-fg">{item.merchant_name} · {formatBRL(item.amount)} {item.status !== 'OPEN' && <Badge tone={progress.tone}>{progress.label}</Badge>}</p>
           <p className="text-xs text-muted">{disputeReasons[item.reason]}{item.holder_name ? ` · ${item.holder_name}` : ''} · compra em {dateTimeBR(item.purchased_at)}</p>
           {item.description && <p className="mt-1 text-xs text-fg-2">“{item.description}”</p>}
+          {item.representment_reason && <p className="mt-1 text-xs text-fg-2">Reapresentação ({item.representment_by}): {item.representment_reason}</p>}
         </div>
       </div>
-      {rejecting ? (
+      {item.status === 'WON' && item.case_stage && item.case_stage !== 'FINAL' ? (
+        <>
+          <DisputeCaseActions item={item} />
+          {item.customer_id && <Button size="sm" variant="ghost" onClick={onOpen}>Ver cliente</Button>}
+        </>
+      ) : item.status !== 'OPEN' ? (
+        item.customer_id ? <Button size="sm" variant="ghost" onClick={onOpen}>Ver cliente</Button> : null
+      ) : rejecting ? (
         <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); decide.mutate(false) }}>
           <div className="flex-1"><Field label="Motivo da recusa" value={reason} onChange={(e) => setReason(e.target.value)} /></div>
           <Button type="submit" variant="danger" size="sm" disabled={!reason.trim()} loading={decide.isPending}>Recusar</Button>
@@ -407,17 +449,33 @@ function LimitsPanel({ onOpenCustomer }: { onOpenCustomer: (customerId: string) 
 }
 
 function DisputesPanel({ onOpenCustomer }: { onOpenCustomer: (customerId: string) => void }) {
+  const [showAccepted, setShowAccepted] = useState(false)
+  const get = async (q: string) => (await api<{ disputes: DisputeRow[] }>('GET', `/v1/backoffice/disputes?${q}`)).disputes
+  // Waiting for an analyst: open ones, and accepted ones the merchant re-presented or that went to arbitration.
   const disputes = useQuery({
     queryKey: ['backoffice', 'disputes'],
-    queryFn: async () => (await api<{ disputes: (Dispute & { customer_id?: string; holder_name?: string })[] }>('GET', '/v1/backoffice/disputes')).disputes,
+    queryFn: async () => {
+      // One failing list must not blank the others: show what loaded and flag the rest.
+      const parts = await Promise.allSettled(['status=OPEN', 'stage=REPRESENTMENT', 'stage=ARBITRATION'].map(get))
+      const ok = parts.flatMap((p) => (p.status === 'fulfilled' ? [p.value] : []))
+      if (!ok.length) throw (parts[0] as PromiseRejectedResult).reason
+      return { rows: ok.flat(), partial: ok.length < parts.length }
+    },
     refetchInterval: 15_000,
   })
-  const list = disputes.data ?? []
+  // Accepted and not re-presented (yet): only fetched when asked for, they stay there for good.
+  const accepted = useQuery({ queryKey: ['backoffice', 'disputes', 'accepted'], queryFn: () => get('stage=CHARGEBACK_DECIDED'), enabled: showAccepted })
+  const list = disputes.data?.rows ?? []
   return (
     <Panel title={`Contestações · ${list.length}`} icon={CreditCard}>
+      {disputes.data?.partial && <p className="text-xs text-danger" role="alert">Parte da lista não carregou; tentando de novo em instantes.</p>}
       {disputes.isLoading ? <Loading /> : !list.length ? <Empty icon={CreditCard}>Nenhuma compra contestada esperando análise.</Empty> : (
         <ul className="-mx-2 space-y-1">{list.map((d) => <DisputeItem key={d.id} item={d} onOpen={() => d.customer_id && onOpenCustomer(d.customer_id)} />)}</ul>
       )}
+      <Button size="sm" variant="ghost" onClick={() => setShowAccepted((v) => !v)}>{showAccepted ? 'Esconder aceitas' : 'Ver aceitas (reapresentação)'}</Button>
+      {showAccepted && (accepted.isLoading ? <Loading /> : !(accepted.data ?? []).length ? <Empty icon={CreditCard}>Nenhuma contestação aceita sem reapresentação.</Empty> : (
+        <ul className="-mx-2 space-y-1">{(accepted.data ?? []).map((d) => <DisputeItem key={d.id} item={d} onOpen={() => d.customer_id && onOpenCustomer(d.customer_id)} />)}</ul>
+      ))}
     </Panel>
   )
 }

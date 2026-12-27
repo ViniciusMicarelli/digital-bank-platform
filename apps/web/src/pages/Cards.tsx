@@ -11,7 +11,7 @@ import { cx, dateTimeBR } from '../lib/format'
 import { api } from '../lib/api'
 import { createSubmissionKey } from '../lib/idempotency'
 import { withMinDuration } from '../lib/actionTiming'
-import { declineReasonText, disputeReasons, errorMessage, formatBRL, parseBRL, type Card, type CardControlsPatch, type CardDetails, type CardPurchase, type CardSecurityControls, type CardToken, type DisputeReason } from '@bank/core'
+import { declineReasonText, disputeProgress, disputeReasons, errorMessage, formatBRL, parseBRL, type Card, type CardControlsPatch, type CardDetails, type CardPurchase, type CardSecurityControls, type CardToken, type DisputeReason } from '@bank/core'
 import { normalizeMonthlyLimitCents, resolveCardSecurityControls, updateCardControls } from '../lib/cards'
 
 const wallets: Record<string, string> = { APPLE_PAY: 'Apple Pay', GOOGLE_PAY: 'Google Pay', SAMSUNG_PAY: 'Samsung Pay', MERCHANT: 'Loja' }
@@ -327,8 +327,6 @@ function SimulatePurchase({ card, reveal }: { card: Card; reveal: () => Promise<
   )
 }
 
-const disputeStatus = { OPEN: ['amber', 'Em análise'], WON: ['green', 'Estornada'], LOST: ['red', 'Recusada'] } as const
-
 function DisputeForm({ base, purchase, onDone }: { base: string; purchase: CardPurchase; onDone: () => void }) {
   const [reason, setReason] = useState<DisputeReason>('NOT_RECEIVED')
   const [amount, setAmount] = useState<string | null>(null)
@@ -379,10 +377,11 @@ function Purchases({ accountId, card }: { accountId: string; card: Card }) {
                     {p.function === 'CREDIT' ? 'Crédito' : 'Débito'}{(p.installments ?? 1) > 1 && ` em ${p.installments}x`} · {dateTimeBR(p.created_at)}
                     {refunded && ` · estornado ${formatBRL(p.refunded_amount)}`}
                   </p>
+                  {d?.case_stage && d.case_stage !== 'CHARGEBACK_DECIDED' && <p className="mt-0.5 text-xs text-fg-2">{disputeProgress(d).note}</p>}
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1">
                   <span className="text-sm font-semibold tabular-nums text-fg">{formatBRL(p.status === 'CLEARED' ? p.cleared_amount : p.amount)}</span>
-                  {d ? <Badge tone={disputeStatus[d.status][0]}>Contestação {disputeStatus[d.status][1].toLowerCase()}</Badge>
+                  {d ? <Badge tone={disputeProgress(d).tone}>Contestação {disputeProgress(d).label}</Badge>
                     : p.status === 'CLEARED' && Number(p.refunded_amount.amount) < Number(p.cleared_amount.amount)
                       ? <Button variant="ghost" size="sm" onClick={() => setDisputing(p)}>Contestar</Button>
                       : p.status === 'APPROVED' && <Badge tone="slate">Pendente</Badge>}

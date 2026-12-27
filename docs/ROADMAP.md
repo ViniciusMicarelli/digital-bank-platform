@@ -296,6 +296,13 @@ The source of truth for money ([ADR-0005](decisions/0005-double-entry-ledger.md)
 - A back-office queue lets an analyst accept (the blocked amount goes back to the payer through the usual refund flow, exactly once) or reject (the hold is released). Above R$ 10.000,00 a second, different analyst must approve (four-eyes, like phases 38 and 40); every decision is in the chained audit trail.
 - The deadlines (80 days to open, 7 days of analysis) and the monthly limit of contestations per customer are configurable and are a **simulation, not the official Central Bank rules**. An expired contestation releases its hold. No new service and no new custody account: the block reuses a ledger hold.
 
+## Phase 47 — Card representment and arbitration ✅
+
+- After an accepted dispute (Phase 24) the simulated merchant can re-present the charge with a reason; staff then take it to arbitration and a **different** analyst decides it. The customer's refund is never taken back: a final loss is absorbed by the bank with one balanced ledger entry (`card-dispute-loss` to `card-clearing`), posted once even if the call is retried ([ADR-0019](decisions/0019-card-representment-arbitration.md)).
+- Every step needs an `Idempotency-Key`; the same key and body replays the stored answer and a different body is a conflict. Steps are audited and written before they run.
+- The customer gets Portuguese notifications for the re-presentation, the arbitration and the final decision, and the status (with one sentence about the money) shows on the card purchases on the web and mobile. The back office lists accepted cases still moving and has the next step as a button.
+- A simulation: no real network, no deadlines, no fees. Evidence upload exists on the API (staff only); the web back office sends the reason only.
+
 ## Next
 
 - Store builds (EAS) with push notifications (APNs / FCM) for the notification-service.
