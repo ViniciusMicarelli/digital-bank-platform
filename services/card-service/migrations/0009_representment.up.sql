@@ -17,12 +17,10 @@ ALTER TABLE disputes
     ADD COLUMN final_decided_at      TIMESTAMPTZ,
     ADD COLUMN version               BIGINT NOT NULL DEFAULT 1;
 
--- Replace the open-only uniqueness invariant so post-chargeback active stages
--- also prevent competing disputes on the same authorization.
-DROP INDEX IF EXISTS disputes_one_open;
-CREATE UNIQUE INDEX disputes_one_active ON disputes (authorization_id)
-    WHERE status = 'OPEN' OR case_stage IN ('CHARGEBACK_DECIDED', 'REPRESENTMENT', 'ARBITRATION');
-CREATE INDEX disputes_case_stage ON disputes (case_stage, created_at);
+-- The disputes_one_active and disputes_case_stage indexes (and the drop of
+-- disputes_one_open) live in 0010-0012 as CREATE/DROP INDEX CONCURRENTLY, because
+-- disputes already exists. Databases that applied the earlier 0009 already have
+-- them; the IF [NOT] EXISTS forms make 0010-0012 no-ops there.
 
 CREATE TABLE dispute_evidence (
     id          UUID PRIMARY KEY,
