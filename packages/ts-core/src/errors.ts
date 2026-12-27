@@ -71,6 +71,7 @@ const messages: Record<string, string> = {
   CONTESTATION_EXPIRED: 'O prazo de análise desta contestação acabou.',
   CONTESTATION_NOT_PENDING: 'Esta contestação não está esperando decisão.',
   SECOND_ANALYST_REQUIRED: 'Acima de R$ 10.000,00 um segundo analista precisa confirmar.',
+  SEGREGATION_OF_DUTIES: 'A decisão final precisa de um analista diferente de quem aceitou, reapresentou ou levou o caso à arbitragem.',
   IDEMPOTENCY_CONFLICT: 'Esta tentativa foi enviada com outros dados. Comece de novo.',
   REASON_REQUIRED: 'Escreva o motivo da decisão.',
   GATEWAY_DOWN: 'O servidor do banco está desligado. Rode make up no computador.',
