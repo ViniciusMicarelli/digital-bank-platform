@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, type Page } from '@playwright/test'
@@ -89,14 +89,47 @@ export function totp(secret: string, step: number): string {
 }
 
 /**
+ * Takes a per-user lock (a directory: mkdir is atomic) and returns its
+ * release. The server accepts a TOTP step only if it is newer than the last
+ * one it accepted, so two logins of the same user must not overlap at all:
+ * picking distinct steps is not enough, they must also be submitted in order.
+ * A lock older than 2 minutes is taken to be left by a crashed run.
+ */
+async function lockUser(file: string): Promise<() => void> {
+  const lock = `${file}.lock`
+  for (let tries = 0; ; tries++) {
+    try {
+      mkdirSync(lock)
+      return () => rmSync(lock, { recursive: true, force: true })
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e
+      try { if (Date.now() - statSync(lock).mtimeMs > 120_000) rmSync(lock, { recursive: true, force: true }) } catch { /* released meanwhile */ }
+      if (tries > 4800) throw new Error(`could not lock ${lock}`)
+      await new Promise((r) => setTimeout(r, 25 + Math.random() * 50))
+    }
+  }
+}
+
+/**
  * Signs an analyst in with password and TOTP. A code is accepted once and
  * refused codes count towards the account lockout, so the last step used per
  * analyst is kept in a file (shared by the light and dark runs) and a fresh
  * step is always used: this one, the next (the server allows one step of
- * drift), or the one after once it is close enough.
+ * drift), or the one after once it is close enough. The whole login runs
+ * under a per-user lock so parallel workers signing in as the same analyst
+ * take turns instead of colliding (see lockUser).
  */
 export async function staffLogin(page: Page, who: { email: string; secret: string }) {
   const file = join(tmpdir(), `digital-bank-totp-${who.email}`)
+  const release = await lockUser(file)
+  try {
+    await signIn(page, who, file)
+  } finally {
+    release()
+  }
+}
+
+async function signIn(page: Page, who: { email: string; secret: string }, file: string) {
   let last = 0
   try { last = Number(readFileSync(file, 'utf8')) || 0 } catch { /* first login */ }
   let now = Math.floor(Date.now() / 30_000)

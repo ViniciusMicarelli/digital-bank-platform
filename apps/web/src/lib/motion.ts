@@ -24,21 +24,29 @@ export function useReveal<T extends HTMLElement>(deps: unknown[] = []): RefObjec
   return scope
 }
 
-/** Animates a number between values (display only; the exact value comes from the API). */
+/**
+ * Animates a number between values (display only; the exact value comes from
+ * the API). Whatever happens (target changes mid-animation, the element is
+ * unmounted and mounted again, reduced motion), the text ends on the exact
+ * target: a previous tween is always killed so it can never write an old
+ * value over a newer one.
+ */
 export function useCountUp(target: number, format: (n: number) => string): RefObject<HTMLSpanElement | null> {
   const el = useRef<HTMLSpanElement>(null)
   const last = useRef(0)
+  const running = useRef<gsap.core.Tween | null>(null)
   useGSAP(() => {
-    if (!el.current) return
-    if (reducedMotion() || !Number.isFinite(target)) {
-      el.current.textContent = format(target)
+    running.current?.kill()
+    running.current = null
+    if (!el.current || reducedMotion() || !Number.isFinite(target)) {
+      if (el.current) el.current.textContent = format(target)
       last.current = target
       return
     }
     const box = { v: last.current }
-    gsap.to(box, {
+    running.current = gsap.to(box, {
       v: target, duration: 1.1, ease: 'power3.out',
-      onUpdate: () => { if (el.current) el.current.textContent = format(box.v) },
+      onUpdate: () => { last.current = box.v; if (el.current) el.current.textContent = format(box.v) },
       onComplete: () => { last.current = target; if (el.current) el.current.textContent = format(target) },
     })
   }, { dependencies: [target] })
