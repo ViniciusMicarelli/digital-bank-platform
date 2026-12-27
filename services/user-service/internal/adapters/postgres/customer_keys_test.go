@@ -35,21 +35,21 @@ func piiFixture(id string) domain.Profile {
 }
 func assertPII(t *testing.T, got, want domain.Profile) {
 	t.Helper()
-	if got.CustomerID != want.CustomerID || got.CPF != want.CPF || got.Phone != want.Phone || got.Address != want.Address || got.FullName != want.FullName || got.KYCStatus != want.KYCStatus {
+	if got.CustomerID != want.CustomerID || got.CPF != want.CPF || got.Phone != want.Phone || got.Address != want.Address || got.FullName != want.FullName || !got.BirthDate.Equal(want.BirthDate) || got.KYCStatus != want.KYCStatus {
 		t.Fatal("profile fields changed")
 	}
 }
 
 type piiState struct {
-	version                             int64
-	wrapped, cpf, phone, address, index []byte
-	updated                             time.Time
+	version                                       int64
+	wrapped, cpf, phone, address, identity, index []byte
+	updated                                       time.Time
 }
 
 func stateOf(t *testing.T, pool *pgxpool.Pool, id string) piiState {
 	t.Helper()
 	var s piiState
-	if err := pool.QueryRow(context.Background(), `SELECT k.version,k.wrapped_dek,p.cpf_enc,p.phone_enc,p.address_enc,p.cpf_index,p.updated_at FROM profiles p JOIN customer_data_keys k USING(customer_id) WHERE customer_id=$1`, id).Scan(&s.version, &s.wrapped, &s.cpf, &s.phone, &s.address, &s.index, &s.updated); err != nil {
+	if err := pool.QueryRow(context.Background(), `SELECT k.version,k.wrapped_dek,p.cpf_enc,p.phone_enc,p.address_enc,p.identity_enc,p.cpf_index,p.updated_at FROM profiles p JOIN customer_data_keys k USING(customer_id) WHERE customer_id=$1`, id).Scan(&s.version, &s.wrapped, &s.cpf, &s.phone, &s.address, &s.identity, &s.index, &s.updated); err != nil {
 		t.Fatal(err)
 	}
 	return s
@@ -81,8 +81,8 @@ func TestCustomerEncryptionRoundTripRotationAndNoPlaintext(t *testing.T) {
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM profiles WHERE phone<>'' OR btrim(postal_code)<>'' OR street<>'' OR number<>'' OR complement<>'' OR district<>'' OR city<>'' OR btrim(state)<>''`).Scan(&plainCount); err != nil || plainCount != 0 {
 		t.Fatal("legacy plaintext remains")
 	}
-	for _, enc := range [][]byte{first.cpf, first.phone, first.address, first.wrapped} {
-		for _, pt := range []string{a.CPF, a.Phone, a.Address.Street, a.Address.Complement} {
+	for _, enc := range [][]byte{first.cpf, first.phone, first.address, first.identity, first.wrapped} {
+		for _, pt := range []string{a.CPF, a.Phone, a.Address.Street, a.Address.Complement, a.FullName, a.BirthDate.Format("2006-01-02")} {
 			if bytes.Contains(enc, []byte(pt)) {
 				t.Fatal("plaintext remains in encrypted storage")
 			}
@@ -92,7 +92,7 @@ func TestCustomerEncryptionRoundTripRotationAndNoPlaintext(t *testing.T) {
 		t.Fatal(err)
 	}
 	rotated := stateOf(t, pool, a.CustomerID)
-	if rotated.version != 2 || bytes.Equal(first.wrapped, rotated.wrapped) || bytes.Equal(first.cpf, rotated.cpf) || bytes.Equal(first.phone, rotated.phone) || bytes.Equal(first.address, rotated.address) {
+	if rotated.version != 2 || bytes.Equal(first.wrapped, rotated.wrapped) || bytes.Equal(first.cpf, rotated.cpf) || bytes.Equal(first.phone, rotated.phone) || bytes.Equal(first.address, rotated.address) || bytes.Equal(first.identity, rotated.identity) {
 		t.Fatal("rotation did not replace all encryption state")
 	}
 	if !bytes.Equal(first.index, rotated.index) || !first.updated.Equal(rotated.updated) {

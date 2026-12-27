@@ -80,13 +80,15 @@ existing KMS identity, master-key rewrapping and consent key derivation intact.
 The three logical fields are encrypted separately: `cpf_enc` (document),
 `phone_enc`, and `address_enc` (the complete structured address). Authenticated
 context binds the key to customer/version, and each ciphertext to
-customer/version/field. Name, birth date and KYC metadata are outside this slice.
+customer/version/field. DB-58 adds a fourth field, `identity_enc`, containing
+name and birth date. Its expand phase still retains their plaintext copies for
+rolling compatibility (see below). KYC metadata remains outside this slice.
 The keyed CPF duplicate index is independent of the customer DEK, so rotating a
 customer does not weaken duplicate-document checks or alter consent tokens.
 
 Reads join profile and wrapped key in one PostgreSQL snapshot. Save, migration
 and rotation serialize on a per-customer transaction lock across service
-replicas. Rotation creates a fresh DEK, reencrypts all three fields and replaces
+replicas. Rotation creates a fresh DEK, reencrypts all four logical fields and replaces
 the wrapped key/version in one transaction. It does not change KYC, business
 `updated_at`, the CPF index or outbox events. Failed decryption returns no partial
 profile. Database error details are not propagated to retry logs; key holder
@@ -128,3 +130,42 @@ On success it emits a generic confirmation and exits. On failure it emits a
 generic failure and exits nonzero; it does not print the customer or key. Profile
 API fields remain unchanged. The web privacy indicator is a separate frontend
 change, not a new key-management API.
+
+
+### DB-58 identity expansion (partial delivery)
+
+Migrations `0008`/`0009` add nullable `identity_enc`, a compatibility trigger,
+and a concurrent partial backfill index. Name and birth date use the customer's
+existing DEK with the authenticated field label `identity`; no new key source or
+external dependency is introduced. There is no name/birth-date lookup or unique
+constraint, so they need no new blind index. The CPF index is unchanged.
+
+New writes atomically update encrypted identity and the original `full_name` and
+`birth_date` columns. Readers prefer ciphertext and use those original columns
+only when `identity_enc IS NULL`. A present ciphertext that cannot be decrypted
+fails closed without returning a partial profile or falling back to plaintext.
+The trigger invalidates identity ciphertext if a preceding DB-52 binary changes
+name/birth date or rewrites CPF without replacing `identity_enc`. This includes
+its key-rotation command, preventing reads of identity under a discarded DEK.
+
+The startup backfill also finds rows without `identity_enc`, in batches of 100,
+committing one customer at a time. An identity-only upgrade preserves existing
+ciphertexts, wrapped key/version, business timestamps and outbox. It takes the
+customer advisory lock and row lock; repeat runs skip completed rows. After all
+old binaries have drained, rerun the same startup backfill to cover their final
+writes. Readiness still waits for backfill; large datasets need rollout sizing.
+
+Rolling compatibility applies to the already converted DB-52 schema and its
+preceding binary. It does not make the earlier DB-52 CPF format conversion safe
+for pre-DB-52 binaries. No plaintext columns are dropped or cleared by the new
+identity expansion. A later contract phase must stop plaintext identity writes
+and remove/clear those copies before key deletion can erase the identity.
+
+This is **not completion of DB-58 or a crypto-shredding guarantee**. It does not
+change identity-service email/name, account-service holder name/document, prior
+outbox payloads, logs, backups or ledger data. Cross-service key ownership,
+retention duration/start event, coordinated shred with four-eyes authorization,
+removed-data API/UI states and the back-office e2e still need implementation
+following the CTO's policy/architecture decision. There is no shred endpoint,
+job or automatic deletion in this partial delivery. Existing log-redaction
+behavior is retained; no new identity data is logged or published.
