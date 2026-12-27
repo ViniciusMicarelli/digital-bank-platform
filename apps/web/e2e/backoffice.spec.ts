@@ -3,8 +3,9 @@ import { ANALYST, confirmMoneyAction, fund, onboard, PASSWORD, randomCPF, REVIEW
 
 const api = (path: string) => `http://127.0.0.1:8000${path}`
 
-// Analyst logins share TOTP codes (one use each): run these one at a time.
-test.describe.configure({ mode: 'serial', timeout: 150_000 })
+// Analyst logins share TOTP codes (one use each): staffLogin takes a per-user
+// lock so parallel workers take turns, which can add ~30 s per login to the wait.
+test.describe.configure({ mode: 'serial', timeout: 300_000 })
 
 test('an analyst approves a manual KYC review from the queue', async ({ page, request }) => {
   // A politically exposed customer (CPF prefix 222) waits for an analyst.
