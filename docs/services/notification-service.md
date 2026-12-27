@@ -76,9 +76,13 @@ Consent events (`user.consent.granted|revoked|expired|access_summary`) become pr
 
 **Rollout (expand / contract).** The change is compatible with the previous version, so replicas can be replaced one by one.
 
-1. *Expand.* Deploy this version. Migrations `0006` to `0009` add the encrypted columns, make `token` optional and move its uniqueness to a concurrently built index. Old replicas keep working (they write clear tokens). Every new replica converts the clear tokens it finds at start and every 10 minutes (`EncryptExistingTokens`). A token that an old replica registered next to an encrypted copy is merged: the live row keeps it, the other is revoked and its queued pushes are cancelled.
+1. *Expand.* Deploy this version. Migrations `0006` to `0009` add the encrypted columns, make `token` optional and move its uniqueness to a concurrently built index. Old replicas are tolerated during the rollout, not supported: they still write clear tokens, but they look tokens up in the old column, so on them pushes and device listing can fail for converted rows until they are gone. Keep that window short (replace them all in one rollout). Every new replica converts the clear tokens it finds at start and every 10 minutes (`EncryptExistingTokens`). A token that an old replica registered next to an encrypted copy is merged: the active row keeps it (with two active rows, the most recently registered one, because that customer holds the phone now), the other is revoked and its queued pushes are cancelled.
 2. *Wait until no old replica is left*, then check that `SELECT count(*) FROM push_devices WHERE token IS NOT NULL` is `0`.
 3. *Contract.* In a later release, drop the `token` column and the `push_devices_token_plain` index (tracked in the roadmap and in the DB-57 follow-up issue). Do not drop it before step 2.
+
+**Interrupted index builds.** A `CREATE UNIQUE INDEX CONCURRENTLY` (migrations `0007`, `0008`) that is interrupted or fails leaves an INVALID index that still exists, so a retry with `IF NOT EXISTS` skips it and the uniqueness is not enforced. After the rollout (and after any failed run) check `SELECT c.relname FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid WHERE NOT i.indisvalid AND c.relname IN ('push_devices_token_plain', 'push_devices_token_idx')` returns no rows; if it does, `DROP INDEX CONCURRENTLY` the invalid one and run the migration again.
+
+**Self-repair.** Registering the same token again seals it anew, so a row whose ciphertext was damaged repairs itself.
 
 **Keys.** The key-encryption key (KEK) comes from kms-service (`notification-service/push-tokens`) or, for local runs only, `PUSH_TOKEN_KEK`. It wraps the data keys in `push_data_keys`; each token is bound to its device row. The blind index (`token_idx`) is derived from the KEK.
 

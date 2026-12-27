@@ -62,8 +62,11 @@ func (s *Store) registerDevice(ctx context.Context, in domain.PushDevice) (domai
 		}
 		if found && existing.CustomerID == in.CustomerID && existing.RevokedAt == nil {
 			// Same customer, same token: the same device.
-			dev, err = s.scanDevice(tx.QueryRow(ctx, `UPDATE push_devices SET platform = $2, session_id = nullif($3, ''), updated_at = now()
-				WHERE id = $1 RETURNING `+deviceCols, existing.ID, string(in.Platform), in.SessionID))
+			// The token is sealed again: a row whose ciphertext was damaged repairs itself.
+			enc, idx, ver := s.crypt.seal(existing.ID, in.Token)
+			dev, err = s.scanDevice(tx.QueryRow(ctx, `UPDATE push_devices SET platform = $2, session_id = nullif($3, ''), updated_at = now(),
+				token_enc = $4, token_idx = $5, key_version = $6, token = NULL
+				WHERE id = $1 RETURNING `+deviceCols, existing.ID, string(in.Platform), in.SessionID, enc, idx, ver))
 			return err
 		}
 		if found && existing.CustomerID != in.CustomerID && existing.RevokedAt == nil {
@@ -86,8 +89,10 @@ func (s *Store) registerDevice(ctx context.Context, in domain.PushDevice) (domai
 			if _, err := tx.Exec(ctx, `UPDATE push_jobs SET status = 'CANCELLED', updated_at = now() WHERE device_id = $1 AND status = 'PENDING'`, existing.ID); err != nil {
 				return err
 			}
+			enc, idx, ver := s.crypt.seal(existing.ID, in.Token)
 			dev, err = s.scanDevice(tx.QueryRow(ctx, `UPDATE push_devices SET user_id = $2, platform = $3, session_id = nullif($4, ''),
-				revoked_at = NULL, updated_at = now() WHERE id = $1 RETURNING `+deviceCols, existing.ID, in.CustomerID, string(in.Platform), in.SessionID))
+				token_enc = $5, token_idx = $6, key_version = $7, token = NULL,
+				revoked_at = NULL, updated_at = now() WHERE id = $1 RETURNING `+deviceCols, existing.ID, in.CustomerID, string(in.Platform), in.SessionID, enc, idx, ver))
 			return err
 		}
 		enc, idx, ver := s.crypt.seal(in.ID, in.Token)

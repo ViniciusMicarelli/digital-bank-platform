@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -110,10 +111,13 @@ func (c *TokenCrypto) open(device uuid.UUID, version int64, enc []byte) (string,
 // deploy), and erases the clear text. It is safe to run on every start and from
 // several replicas at once, and returns how many it converted.
 //
-// When the same token already has an encrypted row (an old replica registered it
-// in clear next to the new one), exactly one row keeps it: the active one. The
-// other is revoked, its queued pushes are cancelled, and it loses its index
-// entry, so the conversion never aborts on the unique index.
+// When the same token already has an encrypted row (an old replica registered
+// it in clear next to the new one), exactly one row keeps it, so the conversion
+// never aborts on the unique index: the active one over a revoked one; between
+// two active rows (possibly of different customers) the one registered most
+// recently, because it is the customer who holds the phone now; with the same
+// owner or a tie, the encrypted one. The other row is revoked, its queued
+// pushes are cancelled, and it loses its index entry.
 func (s *Store) EncryptExistingTokens(ctx context.Context, batch int) (int, error) {
 	total := 0
 	for {
@@ -141,18 +145,20 @@ func (s *Store) EncryptExistingTokens(ctx context.Context, batch int) (int, erro
 func (s *Store) encryptBatch(ctx context.Context, batch int) (int, error) {
 	n := 0
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT id, token, revoked_at IS NOT NULL FROM push_devices WHERE token IS NOT NULL ORDER BY id LIMIT $1 FOR UPDATE SKIP LOCKED`, batch)
+		rows, err := tx.Query(ctx, `SELECT id, user_id, token, revoked_at IS NOT NULL, updated_at FROM push_devices WHERE token IS NOT NULL ORDER BY id LIMIT $1 FOR UPDATE SKIP LOCKED`, batch)
 		if err != nil {
 			return err
 		}
 		type row struct {
-			id      uuid.UUID
-			token   string
-			revoked bool
+			id       uuid.UUID
+			customer string
+			token    string
+			revoked  bool
+			updated  time.Time
 		}
 		todo, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (row, error) {
 			var x row
-			return x, r.Scan(&x.id, &x.token, &x.revoked)
+			return x, r.Scan(&x.id, &x.customer, &x.token, &x.revoked, &x.updated)
 		})
 		if err != nil {
 			return err
@@ -160,18 +166,21 @@ func (s *Store) encryptBatch(ctx context.Context, batch int) (int, error) {
 		for _, x := range todo {
 			enc, idx, ver := s.crypt.seal(x.id, x.token)
 			var (
-				otherID      uuid.UUID
-				otherRevoked bool
+				otherID       uuid.UUID
+				otherCustomer string
+				otherRevoked  bool
+				otherUpdated  time.Time
 			)
-			err := tx.QueryRow(ctx, `SELECT id, revoked_at IS NOT NULL FROM push_devices WHERE token_idx = $1 AND id <> $2 FOR UPDATE`, idx, x.id).Scan(&otherID, &otherRevoked)
+			err := tx.QueryRow(ctx, `SELECT id, user_id, revoked_at IS NOT NULL, updated_at FROM push_devices WHERE token_idx = $1 AND id <> $2 FOR UPDATE`, idx, x.id).
+				Scan(&otherID, &otherCustomer, &otherRevoked, &otherUpdated)
 			switch {
 			case errors.Is(err, pgx.ErrNoRows):
 				// No conflict.
 			case err != nil:
 				return err
-			case x.revoked || !otherRevoked:
-				// The encrypted row keeps the token; this one is retired.
-				s.logger().Warn("duplicate push token found while encrypting: revoking the older row", "device_id", x.id, "kept_device_id", otherID)
+			case keepEncrypted(x.revoked, otherRevoked, x.customer == otherCustomer, x.updated, otherUpdated):
+				s.logger().Warn("duplicate push token found while encrypting: retiring the clear-token row",
+					"retired_device_id", x.id, "kept_device_id", otherID)
 				if _, err := tx.Exec(ctx, `UPDATE push_devices SET token_enc = $2, key_version = $3, token = NULL, token_idx = NULL,
 					revoked_at = coalesce(revoked_at, now()), updated_at = now() WHERE id = $1`, x.id, enc, ver); err != nil {
 					return fmt.Errorf("retire duplicate push device %s: %w", x.id, err)
@@ -181,9 +190,12 @@ func (s *Store) encryptBatch(ctx context.Context, batch int) (int, error) {
 				}
 				continue
 			default:
-				// This row is the live one and the encrypted row is revoked: it gives the token up.
-				s.logger().Warn("duplicate push token found while encrypting: the revoked encrypted row gives up the token", "device_id", x.id, "retired_device_id", otherID)
-				if _, err := tx.Exec(ctx, `UPDATE push_devices SET token_idx = NULL WHERE id = $1`, otherID); err != nil {
+				s.logger().Warn("duplicate push token found while encrypting: retiring the encrypted row",
+					"retired_device_id", otherID, "kept_device_id", x.id)
+				if _, err := tx.Exec(ctx, `UPDATE push_devices SET token_idx = NULL, revoked_at = coalesce(revoked_at, now()), updated_at = now() WHERE id = $1`, otherID); err != nil {
+					return err
+				}
+				if err := cancelJobs(ctx, tx, otherID); err != nil {
 					return err
 				}
 			}
@@ -195,6 +207,18 @@ func (s *Store) encryptBatch(ctx context.Context, batch int) (int, error) {
 		return nil
 	})
 	return n, err
+}
+
+// keepEncrypted says whether the already encrypted row wins over the clear-token
+// row that is being converted.
+func keepEncrypted(clearRevoked, encRevoked, sameOwner bool, clearUpdated, encUpdated time.Time) bool {
+	switch {
+	case clearRevoked != encRevoked:
+		return clearRevoked // the active one wins
+	case clearRevoked || sameOwner:
+		return true // both revoked, or the same customer: any, so the encrypted one
+	}
+	return !clearUpdated.After(encUpdated) // two live customers: the most recent registration
 }
 
 var errNoToken = errors.New("push device has no token")

@@ -119,6 +119,12 @@ func TestUnreadableTokenDoesNotStopTheQueue(t *testing.T) {
 	if d, created, err := e.svc.RegisterDevice(ctx, "cust-1", "ios", tokA, "s"); err != nil || created || d.ID != bad.ID {
 		t.Fatalf("owner's re-register: %v created=%v", err, created)
 	}
+	// Registering the same token again sealed it anew: the row repaired itself.
+	e.pix(t)
+	e.svc.DeliverPushOnce(ctx)
+	if e.attempts(tokA) == 0 {
+		t.Fatal("the repaired device did not receive pushes")
+	}
 }
 
 func TestExistingClearTokensAreMigrated(t *testing.T) {
@@ -137,9 +143,10 @@ func TestExistingClearTokensAreMigrated(t *testing.T) {
 		t.Fatalf("legacy row not found: %v created=%v", err, created)
 	}
 
+	// Registering a legacy token again already sealed that row (see self-repair), so one is left.
 	n, err := store.EncryptExistingTokens(ctx, 1) // batch of one: exercises the loop
-	if err != nil || n != 2 {
-		t.Fatalf("converted %d (%v), want 2", n, err)
+	if err != nil || n != 1 {
+		t.Fatalf("converted %d (%v), want 1", n, err)
 	}
 	if n, err := store.EncryptExistingTokens(ctx, 10); err != nil || n != 0 {
 		t.Fatalf("second run converted %d (%v), want 0", n, err)
@@ -377,5 +384,67 @@ func TestConversionMergesDuplicateTokens(t *testing.T) {
 	// Nothing is left in clear and a rerun has nothing to do.
 	if n, err := store.EncryptExistingTokens(ctx, 10); err != nil || n != 0 {
 		t.Fatalf("rerun: n=%d err=%v", n, err)
+	}
+}
+
+// Two live customers with the same token: the one registered most recently holds
+// the phone now, whichever row happens to be the encrypted one.
+func TestConversionKeepsTheMostRecentlyRegisteredCustomer(t *testing.T) {
+	ctx := context.Background()
+	e := newPushEnv(t)
+	store := newStore(t, e.pool)
+	owner := func(token string) (customer string, revoked bool) {
+		t.Helper()
+		if err := e.pool.QueryRow(ctx, `SELECT user_id, revoked_at IS NOT NULL FROM push_devices WHERE token_idx = $1`, store.TokenLookup(token)).Scan(&customer, &revoked); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	revokedCount := func(customer string) (n int) {
+		t.Helper()
+		if err := e.pool.QueryRow(ctx, `SELECT count(*) FROM push_devices WHERE user_id = $1 AND revoked_at IS NOT NULL AND token_idx IS NULL AND token IS NULL`, customer).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+
+	// cust-1 encrypted first, then an old replica registers cust-2 in clear: cust-2 wins.
+	first := e.register(t, "cust-1", tokA, "")
+	e.pix(t) // a pending push of cust-1's device, which must be cancelled
+	if _, err := e.pool.Exec(ctx, `INSERT INTO push_devices (id, user_id, platform, token, updated_at) VALUES ($1, 'cust-2', 'ios', $2, now() + interval '1 second')`, uuid.New(), tokA); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := store.EncryptExistingTokens(ctx, 10); err != nil || n != 1 {
+		t.Fatalf("conversion: n=%d err=%v", n, err)
+	}
+	if c, rev := owner(tokA); c != "cust-2" || rev {
+		t.Fatalf("token owner = %s revoked=%v, want cust-2 active", c, rev)
+	}
+	var revoked bool
+	if err := e.pool.QueryRow(ctx, `SELECT revoked_at IS NOT NULL FROM push_devices WHERE id = $1`, first.ID).Scan(&revoked); err != nil || !revoked {
+		t.Fatalf("cust-1's device revoked=%v (%v), want true", revoked, err)
+	}
+	var pending int
+	if err := e.pool.QueryRow(ctx, `SELECT count(*) FROM push_jobs WHERE device_id = $1 AND status = 'PENDING'`, first.ID).Scan(&pending); err != nil || pending != 0 {
+		t.Fatalf("cust-1's retired device still has %d pending pushes (%v)", pending, err)
+	}
+	if list, _ := e.svc.ListDevices(ctx, "cust-1"); len(list) != 0 {
+		t.Fatalf("cust-1 still lists %d devices", len(list))
+	}
+
+	// The reverse: the clear row is the older registration, so the encrypted one stays.
+	second := e.register(t, "cust-1", tokB, "")
+	if _, err := e.pool.Exec(ctx, `INSERT INTO push_devices (id, user_id, platform, token, updated_at) VALUES ($1, 'cust-2', 'ios', $2, now() - interval '1 hour')`, uuid.New(), tokB); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := store.EncryptExistingTokens(ctx, 10); err != nil || n != 1 {
+		t.Fatalf("second conversion: n=%d err=%v", n, err)
+	}
+	if c, rev := owner(tokB); c != "cust-1" || rev {
+		t.Fatalf("token owner = %s revoked=%v, want cust-1 active", c, rev)
+	}
+	_ = second
+	if got := revokedCount("cust-2"); got != 1 {
+		t.Fatalf("cust-2's older duplicate: %d retired rows, want 1", got)
 	}
 }
