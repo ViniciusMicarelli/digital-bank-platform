@@ -674,6 +674,637 @@ func (x *SubscribeResponse) GetNotification() *Notification {
 	return nil
 }
 
+type PushDevice struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// ios or android.
+	Platform  string                 `protobuf:"bytes,2,opt,name=platform,proto3" json:"platform,omitempty"`
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// Last time the app registered this token.
+	LastSeenAt    *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=last_seen_at,json=lastSeenAt,proto3" json:"last_seen_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PushDevice) Reset() {
+	*x = PushDevice{}
+	mi := &file_bank_notification_v1_notification_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PushDevice) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PushDevice) ProtoMessage() {}
+
+func (x *PushDevice) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_notification_v1_notification_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PushDevice.ProtoReflect.Descriptor instead.
+func (*PushDevice) Descriptor() ([]byte, []int) {
+	return file_bank_notification_v1_notification_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *PushDevice) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *PushDevice) GetPlatform() string {
+	if x != nil {
+		return x.Platform
+	}
+	return ""
+}
+
+func (x *PushDevice) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *PushDevice) GetLastSeenAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastSeenAt
+	}
+	return nil
+}
+
+type RegisterPushDeviceRequest struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	CustomerId string                 `protobuf:"bytes,1,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
+	Platform   string                 `protobuf:"bytes,2,opt,name=platform,proto3" json:"platform,omitempty"`
+	Token      string                 `protobuf:"bytes,3,opt,name=token,proto3" json:"token,omitempty"`
+	// Login the app is using (the access token's sid), so that signing out of it
+	// revokes the token. May be empty.
+	SessionId     string `protobuf:"bytes,4,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RegisterPushDeviceRequest) Reset() {
+	*x = RegisterPushDeviceRequest{}
+	mi := &file_bank_notification_v1_notification_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RegisterPushDeviceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RegisterPushDeviceRequest) ProtoMessage() {}
+
+func (x *RegisterPushDeviceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_notification_v1_notification_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RegisterPushDeviceRequest.ProtoReflect.Descriptor instead.
+func (*RegisterPushDeviceRequest) Descriptor() ([]byte, []int) {
+	return file_bank_notification_v1_notification_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *RegisterPushDeviceRequest) GetCustomerId() string {
+	if x != nil {
+		return x.CustomerId
+	}
+	return ""
+}
+
+func (x *RegisterPushDeviceRequest) GetPlatform() string {
+	if x != nil {
+		return x.Platform
+	}
+	return ""
+}
+
+func (x *RegisterPushDeviceRequest) GetToken() string {
+	if x != nil {
+		return x.Token
+	}
+	return ""
+}
+
+func (x *RegisterPushDeviceRequest) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+type RegisterPushDeviceResponse struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Device *PushDevice            `protobuf:"bytes,1,opt,name=device,proto3" json:"device,omitempty"`
+	// False when the token was already registered.
+	Created       bool `protobuf:"varint,2,opt,name=created,proto3" json:"created,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RegisterPushDeviceResponse) Reset() {
+	*x = RegisterPushDeviceResponse{}
+	mi := &file_bank_notification_v1_notification_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RegisterPushDeviceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RegisterPushDeviceResponse) ProtoMessage() {}
+
+func (x *RegisterPushDeviceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_notification_v1_notification_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RegisterPushDeviceResponse.ProtoReflect.Descriptor instead.
+func (*RegisterPushDeviceResponse) Descriptor() ([]byte, []int) {
+	return file_bank_notification_v1_notification_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *RegisterPushDeviceResponse) GetDevice() *PushDevice {
+	if x != nil {
+		return x.Device
+	}
+	return nil
+}
+
+func (x *RegisterPushDeviceResponse) GetCreated() bool {
+	if x != nil {
+		return x.Created
+	}
+	return false
+}
+
+type ListPushDevicesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CustomerId    string                 `protobuf:"bytes,1,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPushDevicesRequest) Reset() {
+	*x = ListPushDevicesRequest{}
+	mi := &file_bank_notification_v1_notification_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPushDevicesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPushDevicesRequest) ProtoMessage() {}
+
+func (x *ListPushDevicesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_notification_v1_notification_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPushDevicesRequest.ProtoReflect.Descriptor instead.
+func (*ListPushDevicesRequest) Descriptor() ([]byte, []int) {
+	return file_bank_notification_v1_notification_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *ListPushDevicesRequest) GetCustomerId() string {
+	if x != nil {
+		return x.CustomerId
+	}
+	return ""
+}
+
+type ListPushDevicesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Devices       []*PushDevice          `protobuf:"bytes,1,rep,name=devices,proto3" json:"devices,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPushDevicesResponse) Reset() {
+	*x = ListPushDevicesResponse{}
+	mi := &file_bank_notification_v1_notification_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPushDevicesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPushDevicesResponse) ProtoMessage() {}
+
+func (x *ListPushDevicesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_notification_v1_notification_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPushDevicesResponse.ProtoReflect.Descriptor instead.
+func (*ListPushDevicesResponse) Descriptor() ([]byte, []int) {
+	return file_bank_notification_v1_notification_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *ListPushDevicesResponse) GetDevices() []*PushDevice {
+	if x != nil {
+		return x.Devices
+	}
+	return nil
+}
+
+type RevokePushDeviceRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CustomerId    string                 `protobuf:"bytes,1,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
+	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RevokePushDeviceRequest) Reset() {
+	*x = RevokePushDeviceRequest{}
+	mi := &file_bank_notification_v1_notification_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevokePushDeviceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevokePushDeviceRequest) ProtoMessage() {}
+
+func (x *RevokePushDeviceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_notification_v1_notification_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevokePushDeviceRequest.ProtoReflect.Descriptor instead.
+func (*RevokePushDeviceRequest) Descriptor() ([]byte, []int) {
+	return file_bank_notification_v1_notification_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *RevokePushDeviceRequest) GetCustomerId() string {
+	if x != nil {
+		return x.CustomerId
+	}
+	return ""
+}
+
+func (x *RevokePushDeviceRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type RevokePushDeviceResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RevokePushDeviceResponse) Reset() {
+	*x = RevokePushDeviceResponse{}
+	mi := &file_bank_notification_v1_notification_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevokePushDeviceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevokePushDeviceResponse) ProtoMessage() {}
+
+func (x *RevokePushDeviceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_notification_v1_notification_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevokePushDeviceResponse.ProtoReflect.Descriptor instead.
+func (*RevokePushDeviceResponse) Descriptor() ([]byte, []int) {
+	return file_bank_notification_v1_notification_proto_rawDescGZIP(), []int{18}
+}
+
+// What may be pushed, by group: transactions (Pix, transfers, card),
+// security (new access, account status, profile) and billing (credit, boletos).
+type PushPreferences struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Transactions  bool                   `protobuf:"varint,1,opt,name=transactions,proto3" json:"transactions,omitempty"`
+	Security      bool                   `protobuf:"varint,2,opt,name=security,proto3" json:"security,omitempty"`
+	Billing       bool                   `protobuf:"varint,3,opt,name=billing,proto3" json:"billing,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PushPreferences) Reset() {
+	*x = PushPreferences{}
+	mi := &file_bank_notification_v1_notification_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PushPreferences) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PushPreferences) ProtoMessage() {}
+
+func (x *PushPreferences) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_notification_v1_notification_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PushPreferences.ProtoReflect.Descriptor instead.
+func (*PushPreferences) Descriptor() ([]byte, []int) {
+	return file_bank_notification_v1_notification_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *PushPreferences) GetTransactions() bool {
+	if x != nil {
+		return x.Transactions
+	}
+	return false
+}
+
+func (x *PushPreferences) GetSecurity() bool {
+	if x != nil {
+		return x.Security
+	}
+	return false
+}
+
+func (x *PushPreferences) GetBilling() bool {
+	if x != nil {
+		return x.Billing
+	}
+	return false
+}
+
+type GetPushPreferencesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CustomerId    string                 `protobuf:"bytes,1,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetPushPreferencesRequest) Reset() {
+	*x = GetPushPreferencesRequest{}
+	mi := &file_bank_notification_v1_notification_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetPushPreferencesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetPushPreferencesRequest) ProtoMessage() {}
+
+func (x *GetPushPreferencesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_notification_v1_notification_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetPushPreferencesRequest.ProtoReflect.Descriptor instead.
+func (*GetPushPreferencesRequest) Descriptor() ([]byte, []int) {
+	return file_bank_notification_v1_notification_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *GetPushPreferencesRequest) GetCustomerId() string {
+	if x != nil {
+		return x.CustomerId
+	}
+	return ""
+}
+
+type GetPushPreferencesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Preferences   *PushPreferences       `protobuf:"bytes,1,opt,name=preferences,proto3" json:"preferences,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetPushPreferencesResponse) Reset() {
+	*x = GetPushPreferencesResponse{}
+	mi := &file_bank_notification_v1_notification_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetPushPreferencesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetPushPreferencesResponse) ProtoMessage() {}
+
+func (x *GetPushPreferencesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_notification_v1_notification_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetPushPreferencesResponse.ProtoReflect.Descriptor instead.
+func (*GetPushPreferencesResponse) Descriptor() ([]byte, []int) {
+	return file_bank_notification_v1_notification_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *GetPushPreferencesResponse) GetPreferences() *PushPreferences {
+	if x != nil {
+		return x.Preferences
+	}
+	return nil
+}
+
+type UpdatePushPreferencesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CustomerId    string                 `protobuf:"bytes,1,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
+	Transactions  *bool                  `protobuf:"varint,2,opt,name=transactions,proto3,oneof" json:"transactions,omitempty"`
+	Security      *bool                  `protobuf:"varint,3,opt,name=security,proto3,oneof" json:"security,omitempty"`
+	Billing       *bool                  `protobuf:"varint,4,opt,name=billing,proto3,oneof" json:"billing,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdatePushPreferencesRequest) Reset() {
+	*x = UpdatePushPreferencesRequest{}
+	mi := &file_bank_notification_v1_notification_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdatePushPreferencesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdatePushPreferencesRequest) ProtoMessage() {}
+
+func (x *UpdatePushPreferencesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_notification_v1_notification_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdatePushPreferencesRequest.ProtoReflect.Descriptor instead.
+func (*UpdatePushPreferencesRequest) Descriptor() ([]byte, []int) {
+	return file_bank_notification_v1_notification_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *UpdatePushPreferencesRequest) GetCustomerId() string {
+	if x != nil {
+		return x.CustomerId
+	}
+	return ""
+}
+
+func (x *UpdatePushPreferencesRequest) GetTransactions() bool {
+	if x != nil && x.Transactions != nil {
+		return *x.Transactions
+	}
+	return false
+}
+
+func (x *UpdatePushPreferencesRequest) GetSecurity() bool {
+	if x != nil && x.Security != nil {
+		return *x.Security
+	}
+	return false
+}
+
+func (x *UpdatePushPreferencesRequest) GetBilling() bool {
+	if x != nil && x.Billing != nil {
+		return *x.Billing
+	}
+	return false
+}
+
+type UpdatePushPreferencesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Preferences   *PushPreferences       `protobuf:"bytes,1,opt,name=preferences,proto3" json:"preferences,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdatePushPreferencesResponse) Reset() {
+	*x = UpdatePushPreferencesResponse{}
+	mi := &file_bank_notification_v1_notification_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdatePushPreferencesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdatePushPreferencesResponse) ProtoMessage() {}
+
+func (x *UpdatePushPreferencesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_notification_v1_notification_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdatePushPreferencesResponse.ProtoReflect.Descriptor instead.
+func (*UpdatePushPreferencesResponse) Descriptor() ([]byte, []int) {
+	return file_bank_notification_v1_notification_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *UpdatePushPreferencesResponse) GetPreferences() *PushPreferences {
+	if x != nil {
+		return x.Preferences
+	}
+	return nil
+}
+
 var File_bank_notification_v1_notification_proto protoreflect.FileDescriptor
 
 const file_bank_notification_v1_notification_proto_rawDesc = "" +
@@ -725,13 +1356,67 @@ const file_bank_notification_v1_notification_proto_rawDesc = "" +
 	"customerId\x12\x19\n" +
 	"\bafter_id\x18\x02 \x01(\tR\aafterId\"[\n" +
 	"\x11SubscribeResponse\x12F\n" +
-	"\fnotification\x18\x01 \x01(\v2\".bank.notification.v1.NotificationR\fnotification2\xa9\x04\n" +
+	"\fnotification\x18\x01 \x01(\v2\".bank.notification.v1.NotificationR\fnotification\"\xb1\x01\n" +
+	"\n" +
+	"PushDevice\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
+	"\bplatform\x18\x02 \x01(\tR\bplatform\x129\n" +
+	"\n" +
+	"created_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12<\n" +
+	"\flast_seen_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"lastSeenAt\"\x8d\x01\n" +
+	"\x19RegisterPushDeviceRequest\x12\x1f\n" +
+	"\vcustomer_id\x18\x01 \x01(\tR\n" +
+	"customerId\x12\x1a\n" +
+	"\bplatform\x18\x02 \x01(\tR\bplatform\x12\x14\n" +
+	"\x05token\x18\x03 \x01(\tR\x05token\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x04 \x01(\tR\tsessionId\"p\n" +
+	"\x1aRegisterPushDeviceResponse\x128\n" +
+	"\x06device\x18\x01 \x01(\v2 .bank.notification.v1.PushDeviceR\x06device\x12\x18\n" +
+	"\acreated\x18\x02 \x01(\bR\acreated\"9\n" +
+	"\x16ListPushDevicesRequest\x12\x1f\n" +
+	"\vcustomer_id\x18\x01 \x01(\tR\n" +
+	"customerId\"U\n" +
+	"\x17ListPushDevicesResponse\x12:\n" +
+	"\adevices\x18\x01 \x03(\v2 .bank.notification.v1.PushDeviceR\adevices\"J\n" +
+	"\x17RevokePushDeviceRequest\x12\x1f\n" +
+	"\vcustomer_id\x18\x01 \x01(\tR\n" +
+	"customerId\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\"\x1a\n" +
+	"\x18RevokePushDeviceResponse\"k\n" +
+	"\x0fPushPreferences\x12\"\n" +
+	"\ftransactions\x18\x01 \x01(\bR\ftransactions\x12\x1a\n" +
+	"\bsecurity\x18\x02 \x01(\bR\bsecurity\x12\x18\n" +
+	"\abilling\x18\x03 \x01(\bR\abilling\"<\n" +
+	"\x19GetPushPreferencesRequest\x12\x1f\n" +
+	"\vcustomer_id\x18\x01 \x01(\tR\n" +
+	"customerId\"e\n" +
+	"\x1aGetPushPreferencesResponse\x12G\n" +
+	"\vpreferences\x18\x01 \x01(\v2%.bank.notification.v1.PushPreferencesR\vpreferences\"\xd2\x01\n" +
+	"\x1cUpdatePushPreferencesRequest\x12\x1f\n" +
+	"\vcustomer_id\x18\x01 \x01(\tR\n" +
+	"customerId\x12'\n" +
+	"\ftransactions\x18\x02 \x01(\bH\x00R\ftransactions\x88\x01\x01\x12\x1f\n" +
+	"\bsecurity\x18\x03 \x01(\bH\x01R\bsecurity\x88\x01\x01\x12\x1d\n" +
+	"\abilling\x18\x04 \x01(\bH\x02R\abilling\x88\x01\x01B\x0f\n" +
+	"\r_transactionsB\v\n" +
+	"\t_securityB\n" +
+	"\n" +
+	"\b_billing\"h\n" +
+	"\x1dUpdatePushPreferencesResponse\x12G\n" +
+	"\vpreferences\x18\x01 \x01(\v2%.bank.notification.v1.PushPreferencesR\vpreferences2\x81\t\n" +
 	"\x13NotificationService\x12t\n" +
 	"\x11ListNotifications\x12..bank.notification.v1.ListNotificationsRequest\x1a/.bank.notification.v1.ListNotificationsResponse\x12Y\n" +
 	"\bMarkRead\x12%.bank.notification.v1.MarkReadRequest\x1a&.bank.notification.v1.MarkReadResponse\x12k\n" +
 	"\x0eGetPreferences\x12+.bank.notification.v1.GetPreferencesRequest\x1a,.bank.notification.v1.GetPreferencesResponse\x12t\n" +
 	"\x11UpdatePreferences\x12..bank.notification.v1.UpdatePreferencesRequest\x1a/.bank.notification.v1.UpdatePreferencesResponse\x12^\n" +
-	"\tSubscribe\x12&.bank.notification.v1.SubscribeRequest\x1a'.bank.notification.v1.SubscribeResponse0\x01B\x88\x02\n" +
+	"\tSubscribe\x12&.bank.notification.v1.SubscribeRequest\x1a'.bank.notification.v1.SubscribeResponse0\x01\x12w\n" +
+	"\x12RegisterPushDevice\x12/.bank.notification.v1.RegisterPushDeviceRequest\x1a0.bank.notification.v1.RegisterPushDeviceResponse\x12n\n" +
+	"\x0fListPushDevices\x12,.bank.notification.v1.ListPushDevicesRequest\x1a-.bank.notification.v1.ListPushDevicesResponse\x12q\n" +
+	"\x10RevokePushDevice\x12-.bank.notification.v1.RevokePushDeviceRequest\x1a..bank.notification.v1.RevokePushDeviceResponse\x12w\n" +
+	"\x12GetPushPreferences\x12/.bank.notification.v1.GetPushPreferencesRequest\x1a0.bank.notification.v1.GetPushPreferencesResponse\x12\x80\x01\n" +
+	"\x15UpdatePushPreferences\x122.bank.notification.v1.UpdatePushPreferencesRequest\x1a3.bank.notification.v1.UpdatePushPreferencesResponseB\x88\x02\n" +
 	"\x18com.bank.notification.v1B\x11NotificationProtoP\x01Zggithub.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/notification/v1;notificationv1\xa2\x02\x03BNX\xaa\x02\x14Bank.Notification.V1\xca\x02\x14Bank\\Notification\\V1\xe2\x02 Bank\\Notification\\V1\\GPBMetadata\xea\x02\x16Bank::Notification::V1b\x06proto3"
 
 var (
@@ -746,44 +1431,72 @@ func file_bank_notification_v1_notification_proto_rawDescGZIP() []byte {
 	return file_bank_notification_v1_notification_proto_rawDescData
 }
 
-var file_bank_notification_v1_notification_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_bank_notification_v1_notification_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
 var file_bank_notification_v1_notification_proto_goTypes = []any{
-	(*Notification)(nil),              // 0: bank.notification.v1.Notification
-	(*Preferences)(nil),               // 1: bank.notification.v1.Preferences
-	(*ListNotificationsRequest)(nil),  // 2: bank.notification.v1.ListNotificationsRequest
-	(*ListNotificationsResponse)(nil), // 3: bank.notification.v1.ListNotificationsResponse
-	(*MarkReadRequest)(nil),           // 4: bank.notification.v1.MarkReadRequest
-	(*MarkReadResponse)(nil),          // 5: bank.notification.v1.MarkReadResponse
-	(*GetPreferencesRequest)(nil),     // 6: bank.notification.v1.GetPreferencesRequest
-	(*GetPreferencesResponse)(nil),    // 7: bank.notification.v1.GetPreferencesResponse
-	(*UpdatePreferencesRequest)(nil),  // 8: bank.notification.v1.UpdatePreferencesRequest
-	(*UpdatePreferencesResponse)(nil), // 9: bank.notification.v1.UpdatePreferencesResponse
-	(*SubscribeRequest)(nil),          // 10: bank.notification.v1.SubscribeRequest
-	(*SubscribeResponse)(nil),         // 11: bank.notification.v1.SubscribeResponse
-	(*timestamppb.Timestamp)(nil),     // 12: google.protobuf.Timestamp
+	(*Notification)(nil),                  // 0: bank.notification.v1.Notification
+	(*Preferences)(nil),                   // 1: bank.notification.v1.Preferences
+	(*ListNotificationsRequest)(nil),      // 2: bank.notification.v1.ListNotificationsRequest
+	(*ListNotificationsResponse)(nil),     // 3: bank.notification.v1.ListNotificationsResponse
+	(*MarkReadRequest)(nil),               // 4: bank.notification.v1.MarkReadRequest
+	(*MarkReadResponse)(nil),              // 5: bank.notification.v1.MarkReadResponse
+	(*GetPreferencesRequest)(nil),         // 6: bank.notification.v1.GetPreferencesRequest
+	(*GetPreferencesResponse)(nil),        // 7: bank.notification.v1.GetPreferencesResponse
+	(*UpdatePreferencesRequest)(nil),      // 8: bank.notification.v1.UpdatePreferencesRequest
+	(*UpdatePreferencesResponse)(nil),     // 9: bank.notification.v1.UpdatePreferencesResponse
+	(*SubscribeRequest)(nil),              // 10: bank.notification.v1.SubscribeRequest
+	(*SubscribeResponse)(nil),             // 11: bank.notification.v1.SubscribeResponse
+	(*PushDevice)(nil),                    // 12: bank.notification.v1.PushDevice
+	(*RegisterPushDeviceRequest)(nil),     // 13: bank.notification.v1.RegisterPushDeviceRequest
+	(*RegisterPushDeviceResponse)(nil),    // 14: bank.notification.v1.RegisterPushDeviceResponse
+	(*ListPushDevicesRequest)(nil),        // 15: bank.notification.v1.ListPushDevicesRequest
+	(*ListPushDevicesResponse)(nil),       // 16: bank.notification.v1.ListPushDevicesResponse
+	(*RevokePushDeviceRequest)(nil),       // 17: bank.notification.v1.RevokePushDeviceRequest
+	(*RevokePushDeviceResponse)(nil),      // 18: bank.notification.v1.RevokePushDeviceResponse
+	(*PushPreferences)(nil),               // 19: bank.notification.v1.PushPreferences
+	(*GetPushPreferencesRequest)(nil),     // 20: bank.notification.v1.GetPushPreferencesRequest
+	(*GetPushPreferencesResponse)(nil),    // 21: bank.notification.v1.GetPushPreferencesResponse
+	(*UpdatePushPreferencesRequest)(nil),  // 22: bank.notification.v1.UpdatePushPreferencesRequest
+	(*UpdatePushPreferencesResponse)(nil), // 23: bank.notification.v1.UpdatePushPreferencesResponse
+	(*timestamppb.Timestamp)(nil),         // 24: google.protobuf.Timestamp
 }
 var file_bank_notification_v1_notification_proto_depIdxs = []int32{
-	12, // 0: bank.notification.v1.Notification.occurred_at:type_name -> google.protobuf.Timestamp
+	24, // 0: bank.notification.v1.Notification.occurred_at:type_name -> google.protobuf.Timestamp
 	0,  // 1: bank.notification.v1.ListNotificationsResponse.notifications:type_name -> bank.notification.v1.Notification
 	1,  // 2: bank.notification.v1.GetPreferencesResponse.preferences:type_name -> bank.notification.v1.Preferences
 	1,  // 3: bank.notification.v1.UpdatePreferencesRequest.preferences:type_name -> bank.notification.v1.Preferences
 	1,  // 4: bank.notification.v1.UpdatePreferencesResponse.preferences:type_name -> bank.notification.v1.Preferences
 	0,  // 5: bank.notification.v1.SubscribeResponse.notification:type_name -> bank.notification.v1.Notification
-	2,  // 6: bank.notification.v1.NotificationService.ListNotifications:input_type -> bank.notification.v1.ListNotificationsRequest
-	4,  // 7: bank.notification.v1.NotificationService.MarkRead:input_type -> bank.notification.v1.MarkReadRequest
-	6,  // 8: bank.notification.v1.NotificationService.GetPreferences:input_type -> bank.notification.v1.GetPreferencesRequest
-	8,  // 9: bank.notification.v1.NotificationService.UpdatePreferences:input_type -> bank.notification.v1.UpdatePreferencesRequest
-	10, // 10: bank.notification.v1.NotificationService.Subscribe:input_type -> bank.notification.v1.SubscribeRequest
-	3,  // 11: bank.notification.v1.NotificationService.ListNotifications:output_type -> bank.notification.v1.ListNotificationsResponse
-	5,  // 12: bank.notification.v1.NotificationService.MarkRead:output_type -> bank.notification.v1.MarkReadResponse
-	7,  // 13: bank.notification.v1.NotificationService.GetPreferences:output_type -> bank.notification.v1.GetPreferencesResponse
-	9,  // 14: bank.notification.v1.NotificationService.UpdatePreferences:output_type -> bank.notification.v1.UpdatePreferencesResponse
-	11, // 15: bank.notification.v1.NotificationService.Subscribe:output_type -> bank.notification.v1.SubscribeResponse
-	11, // [11:16] is the sub-list for method output_type
-	6,  // [6:11] is the sub-list for method input_type
-	6,  // [6:6] is the sub-list for extension type_name
-	6,  // [6:6] is the sub-list for extension extendee
-	0,  // [0:6] is the sub-list for field type_name
+	24, // 6: bank.notification.v1.PushDevice.created_at:type_name -> google.protobuf.Timestamp
+	24, // 7: bank.notification.v1.PushDevice.last_seen_at:type_name -> google.protobuf.Timestamp
+	12, // 8: bank.notification.v1.RegisterPushDeviceResponse.device:type_name -> bank.notification.v1.PushDevice
+	12, // 9: bank.notification.v1.ListPushDevicesResponse.devices:type_name -> bank.notification.v1.PushDevice
+	19, // 10: bank.notification.v1.GetPushPreferencesResponse.preferences:type_name -> bank.notification.v1.PushPreferences
+	19, // 11: bank.notification.v1.UpdatePushPreferencesResponse.preferences:type_name -> bank.notification.v1.PushPreferences
+	2,  // 12: bank.notification.v1.NotificationService.ListNotifications:input_type -> bank.notification.v1.ListNotificationsRequest
+	4,  // 13: bank.notification.v1.NotificationService.MarkRead:input_type -> bank.notification.v1.MarkReadRequest
+	6,  // 14: bank.notification.v1.NotificationService.GetPreferences:input_type -> bank.notification.v1.GetPreferencesRequest
+	8,  // 15: bank.notification.v1.NotificationService.UpdatePreferences:input_type -> bank.notification.v1.UpdatePreferencesRequest
+	10, // 16: bank.notification.v1.NotificationService.Subscribe:input_type -> bank.notification.v1.SubscribeRequest
+	13, // 17: bank.notification.v1.NotificationService.RegisterPushDevice:input_type -> bank.notification.v1.RegisterPushDeviceRequest
+	15, // 18: bank.notification.v1.NotificationService.ListPushDevices:input_type -> bank.notification.v1.ListPushDevicesRequest
+	17, // 19: bank.notification.v1.NotificationService.RevokePushDevice:input_type -> bank.notification.v1.RevokePushDeviceRequest
+	20, // 20: bank.notification.v1.NotificationService.GetPushPreferences:input_type -> bank.notification.v1.GetPushPreferencesRequest
+	22, // 21: bank.notification.v1.NotificationService.UpdatePushPreferences:input_type -> bank.notification.v1.UpdatePushPreferencesRequest
+	3,  // 22: bank.notification.v1.NotificationService.ListNotifications:output_type -> bank.notification.v1.ListNotificationsResponse
+	5,  // 23: bank.notification.v1.NotificationService.MarkRead:output_type -> bank.notification.v1.MarkReadResponse
+	7,  // 24: bank.notification.v1.NotificationService.GetPreferences:output_type -> bank.notification.v1.GetPreferencesResponse
+	9,  // 25: bank.notification.v1.NotificationService.UpdatePreferences:output_type -> bank.notification.v1.UpdatePreferencesResponse
+	11, // 26: bank.notification.v1.NotificationService.Subscribe:output_type -> bank.notification.v1.SubscribeResponse
+	14, // 27: bank.notification.v1.NotificationService.RegisterPushDevice:output_type -> bank.notification.v1.RegisterPushDeviceResponse
+	16, // 28: bank.notification.v1.NotificationService.ListPushDevices:output_type -> bank.notification.v1.ListPushDevicesResponse
+	18, // 29: bank.notification.v1.NotificationService.RevokePushDevice:output_type -> bank.notification.v1.RevokePushDeviceResponse
+	21, // 30: bank.notification.v1.NotificationService.GetPushPreferences:output_type -> bank.notification.v1.GetPushPreferencesResponse
+	23, // 31: bank.notification.v1.NotificationService.UpdatePushPreferences:output_type -> bank.notification.v1.UpdatePushPreferencesResponse
+	22, // [22:32] is the sub-list for method output_type
+	12, // [12:22] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_bank_notification_v1_notification_proto_init() }
@@ -791,13 +1504,14 @@ func file_bank_notification_v1_notification_proto_init() {
 	if File_bank_notification_v1_notification_proto != nil {
 		return
 	}
+	file_bank_notification_v1_notification_proto_msgTypes[22].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_bank_notification_v1_notification_proto_rawDesc), len(file_bank_notification_v1_notification_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   12,
+			NumMessages:   24,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -29,6 +29,9 @@ func (f fakeAccounts) Customer(_ context.Context, id uuid.UUID) (string, error) 
 	return c, nil
 }
 
+// Nobody has an open account unless a test says so (see pushAccounts).
+func (f fakeAccounts) HasOpenAccount(context.Context, string) (bool, error) { return false, nil }
+
 type fakeSender struct {
 	mu   sync.Mutex
 	sent []domain.Channel
@@ -72,11 +75,9 @@ func TestNotifications(t *testing.T) {
 	if err != nil || len(list) != 1 || unread != 1 || list[0].Body != "Você recebeu R$ 50,00 de Bruno." || len(list[0].Channels) != 2 {
 		t.Fatalf("list = %+v unread %d %v", list, unread, err)
 	}
-	if svc.DeliverOnce(ctx); len(sender.sent) != 1 || sender.sent[0] != domain.Push {
+	// Push no longer goes through the legacy sender (see push_test.go); e-mail still does.
+	if svc.DeliverOnce(ctx); len(sender.sent) != 0 {
 		t.Fatalf("deliveries = %v", sender.sent)
-	}
-	if svc.DeliverOnce(ctx); len(sender.sent) != 1 {
-		t.Fatal("a delivery is sent once")
 	}
 
 	// The account's owner is asked to account-service when unknown.

@@ -22,7 +22,7 @@
 | 403 | Sensitive action without a fresh step-up token | `STEP_UP_REQUIRED` |
 | 404 | Not found, or not yours | `NOT_FOUND` |
 | 409 | Same key, different request; or still processing | `IDEMPOTENCY_CONFLICT`, `IN_PROGRESS` |
-| 422 | Business refusal | `INSUFFICIENT_FUNDS`, `LIMIT_EXCEEDED`, `ACCOUNT_NOT_ACTIVE`, `RECEIVER_BANK_REJECTED`, `TOO_MANY_KEYS`, `QR_CODE_UNAVAILABLE`, `REFUND_TOO_LARGE`, `NOT_REFUNDABLE`, `CHARGE_NOT_ALLOWED`, `MANDATE_NOT_ACTIVE`, `CREDIT_LINE_EXISTS`, `PAYMENT_TOO_LARGE`, `INVOICE_NOT_PAYABLE`, `BOLETO_ALREADY_PAID`, `BOLETO_EXPIRED`, `DUPLICATE_PAYMENT`, `SETTLEMENT_REJECTED`, `SCHEDULE_AFTER_DUE_DATE`, `KYC_REQUIRED`, `DOCUMENT_MISMATCH`, `DOCUMENT_IN_USE`, `IDENTITY_LOCKED` |
+| 422 | Business refusal | `INSUFFICIENT_FUNDS`, `LIMIT_EXCEEDED`, `ACCOUNT_NOT_ACTIVE`, `RECEIVER_BANK_REJECTED`, `TOO_MANY_KEYS`, `TOO_MANY_DEVICES`, `QR_CODE_UNAVAILABLE`, `REFUND_TOO_LARGE`, `NOT_REFUNDABLE`, `CHARGE_NOT_ALLOWED`, `MANDATE_NOT_ACTIVE`, `CREDIT_LINE_EXISTS`, `PAYMENT_TOO_LARGE`, `INVOICE_NOT_PAYABLE`, `BOLETO_ALREADY_PAID`, `BOLETO_EXPIRED`, `DUPLICATE_PAYMENT`, `SETTLEMENT_REJECTED`, `SCHEDULE_AFTER_DUE_DATE`, `KYC_REQUIRED`, `DOCUMENT_MISMATCH`, `DOCUMENT_IN_USE`, `IDENTITY_LOCKED` |
 | 429 | Rate limited | `RATE_LIMITED` |
 | 503 | A dependency is down or answered with a transient error (for example a contested lock on the ledger while two decisions on one contestation race); retry with the same key | `RETRY_LATER` |
 
@@ -118,6 +118,12 @@
 | `POST` | `/v1/notifications/read` | `{ids?}` mark read (all unread when empty) |
 | `GET` · `PUT` | `/v1/notifications/preferences` | `{push, email}` |
 | `GET` | `/v1/notifications/stream` | Live notifications as Server-Sent Events (`id`, `event: notification`, JSON `data`); send `Last-Event-ID` to resume |
+| `POST` | `/v1/push/devices` | Register the phone `{platform: "ios"\|"android", token}` (16 to 4096 chars). Idempotent by token: 201 the first time, 200 with the **same `id`** after. Returns `{id, platform, created_at, last_seen_at}`, never the token. Signing out of that login revokes it. 422 `TOO_MANY_DEVICES` (10 active per customer) |
+| `GET` | `/v1/push/devices` | `{devices: [...]}` the caller's active devices only |
+| `DELETE` | `/v1/push/devices/{id}` | Revoke → 204; 404 `NOT_FOUND` for an unknown id **or another customer's device** |
+| `GET` · `PUT` | `/v1/push/preferences` | `{transactions, security, billing}` (all on by default). `PUT` is partial: only the groups sent change. Transactions: Pix, transfers, card, manual credits, budget alerts. Billing: credit and boletos. Security: account status and profile |
+
+**Push payload.** A push carries only `{title, deep_link}`: a generic title (`Digital Bank: você tem uma novidade`) and `digitalbank://notifications/<notification id>`. It never has an amount, CPF or Pix key; the app opens the deep link and loads the details over the authenticated API. A token the provider reports as invalid revokes its device, and a transient failure is retried with backoff (30 s doubling to 1 h, 5 attempts). Providers are a sandbox for now (no APNs / FCM).
 | `POST` | `/v1/boletos/lookup` | `{line}` → payee, due date, amount with charges if overdue |
 | `POST` | `/v1/accounts/{id}/boleto-payments` | Pay `{line, amount?, scheduled_for?}` (Idempotency-Key); refusals are 422 with the reason |
 | `GET` | `/v1/accounts/{id}/boleto-payments` | Payments, newest first |

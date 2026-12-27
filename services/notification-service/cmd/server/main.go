@@ -21,6 +21,7 @@ import (
 	"github.com/ViniciusMicarelli/digital-bank-platform/services/notification-service/internal/adapters/clients"
 	"github.com/ViniciusMicarelli/digital-bank-platform/services/notification-service/internal/adapters/grpcapi"
 	pgstore "github.com/ViniciusMicarelli/digital-bank-platform/services/notification-service/internal/adapters/postgres"
+	"github.com/ViniciusMicarelli/digital-bank-platform/services/notification-service/internal/adapters/push"
 	"github.com/ViniciusMicarelli/digital-bank-platform/services/notification-service/internal/application"
 	"github.com/ViniciusMicarelli/digital-bank-platform/services/notification-service/migrations"
 )
@@ -52,7 +53,9 @@ func main() {
 	defer accountConn.Close()
 
 	store := pgstore.NewStore(pool)
-	app := application.New(store, clients.NewAccounts(accountv1.NewAccountServiceClient(accountConn)), application.LogSender{Log: log}, log)
+	// Pushes go to a sandbox provider: there is no APNs / FCM integration and no provider key.
+	app := application.New(store, clients.NewAccounts(accountv1.NewAccountServiceClient(accountConn)), application.LogSender{Log: log}, log).
+		WithPush(&push.Fake{Log: log})
 
 	if brokers := kafka.Brokers(config.String("KAFKA_BROKERS", "")); len(brokers) > 0 {
 		defer kafka.Start(ctx, kafka.ConsumerConfig{
