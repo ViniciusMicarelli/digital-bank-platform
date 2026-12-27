@@ -60,6 +60,11 @@ type Options struct {
 	// default to in-memory limiters; use ratelimit.Redis to share them
 	// across replicas.
 	Limiter, AuthLimiter ratelimit.Limiter
+	// PushUserLimiter and PushIPLimiter limit POST /v1/push/devices per
+	// customer and per client IP, on top of Limiter: registering a device is
+	// rare, and each call writes to the database (DB-57). Defaults are
+	// in-memory limiters (1 per 5 s, burst 5; 1 per s, burst 20).
+	PushUserLimiter, PushIPLimiter ratelimit.Limiter
 	// AllowedOrigins may call the API from a browser on another origin
 	// (CORS), e.g. the mobile app running on the web. Native apps and the
 	// web app (same origin) do not need it. Empty: none.
@@ -85,6 +90,12 @@ func New(c Clients, v *auth.Verifier, log *slog.Logger, opts Options) *API {
 	}
 	if opts.AuthLimiter == nil {
 		opts.AuthLimiter = ratelimit.NewMemory(2, 10)
+	}
+	if opts.PushUserLimiter == nil {
+		opts.PushUserLimiter = ratelimit.NewMemory(0.2, 5)
+	}
+	if opts.PushIPLimiter == nil {
+		opts.PushIPLimiter = ratelimit.NewMemory(1, 20) // a shared NAT address has many customers
 	}
 	return &API{c: c, auth: v, log: log, opts: opts, limiter: opts.Limiter, authLimiter: opts.AuthLimiter}
 }
@@ -166,7 +177,7 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/notifications/preferences", a.authenticated(a.notificationPreferences))
 	mux.HandleFunc("PUT /v1/notifications/preferences", a.authenticated(a.updateNotificationPreferences))
 	mux.HandleFunc("GET /v1/notifications/stream", a.authenticated(a.notificationStream))
-	mux.HandleFunc("POST /v1/push/devices", a.authenticated(a.registerPushDevice))
+	mux.HandleFunc("POST /v1/push/devices", a.authenticated(a.pushRegisterLimited(a.registerPushDevice)))
 	mux.HandleFunc("GET /v1/push/devices", a.authenticated(a.listPushDevices))
 	mux.HandleFunc("DELETE /v1/push/devices/{id}", a.authenticated(a.revokePushDevice))
 	mux.HandleFunc("GET /v1/push/preferences", a.authenticated(a.pushPreferences))

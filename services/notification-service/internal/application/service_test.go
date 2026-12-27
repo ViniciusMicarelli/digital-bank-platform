@@ -1,6 +1,7 @@
 package application_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/outbox"
 	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/pgtest"
@@ -53,11 +55,23 @@ func event(t *testing.T, typ string, p any) outbox.Event {
 	return outbox.Event{ID: uuid.NewString(), Type: typ, OccurredAt: time.Now(), Payload: raw}
 }
 
+var testKEK = bytes.Repeat([]byte{7}, 32)
+
+// newStore is a store that encrypts tokens with a fixed test key.
+func newStore(t testing.TB, pool *pgxpool.Pool) *pgstore.Store {
+	t.Helper()
+	tc, err := pgstore.NewTokenCrypto(context.Background(), pool, testKEK)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return pgstore.NewStore(pool, tc)
+}
+
 var quiet = slog.New(slog.NewTextHandler(io.Discard, nil))
 
 func TestNotifications(t *testing.T) {
 	ctx := context.Background()
-	store := pgstore.NewStore(pgtest.NewDB(t, migrations.FS, "."))
+	store := newStore(t, pgtest.NewDB(t, migrations.FS, "."))
 	acc, other := uuid.New(), uuid.New()
 	sender := &fakeSender{}
 	svc := application.New(store, fakeAccounts{other: "cust-2"}, sender, quiet)
@@ -109,8 +123,8 @@ func TestStreamAcrossReplicas(t *testing.T) {
 	defer cancel()
 	pool := pgtest.NewDB(t, migrations.FS, ".")
 	acc := uuid.New()
-	writer := application.New(pgstore.NewStore(pool), fakeAccounts{acc: "cust-1"}, &fakeSender{}, quiet)
-	readerStore := pgstore.NewStore(pool)
+	writer := application.New(newStore(t, pool), fakeAccounts{acc: "cust-1"}, &fakeSender{}, quiet)
+	readerStore := newStore(t, pool)
 	reader := application.New(readerStore, fakeAccounts{acc: "cust-1"}, &fakeSender{}, quiet)
 	go readerStore.Listen(ctx, quiet, reader.Wake)
 

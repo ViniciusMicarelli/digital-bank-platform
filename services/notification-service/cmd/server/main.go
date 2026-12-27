@@ -16,6 +16,7 @@ import (
 	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/config"
 	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/grpcserver"
 	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/kafka"
+	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/kms"
 	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/postgres"
 	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/telemetry"
 	"github.com/ViniciusMicarelli/digital-bank-platform/services/notification-service/internal/adapters/clients"
@@ -52,7 +53,25 @@ func main() {
 	}
 	defer accountConn.Close()
 
-	store := pgstore.NewStore(pool)
+	// Device tokens are encrypted at rest (envelope encryption): the key comes
+	// from kms-service (KMS_ADDR) or, for local development, PUSH_TOKEN_KEK.
+	kek, err := kms.MasterKey(ctx, log, pool, "notification-service/push-tokens", "PUSH_TOKEN_KEK")
+	if err != nil {
+		log.Error("push token key", "error", err)
+		os.Exit(1)
+	}
+	tokens, err := pgstore.NewTokenCrypto(ctx, pool, kek)
+	if err != nil {
+		log.Error("push token crypto", "error", err)
+		os.Exit(1)
+	}
+	store := pgstore.NewStore(pool, tokens)
+	if n, err := store.EncryptExistingTokens(ctx, 500); err != nil {
+		log.Error("encrypt existing push tokens", "error", err)
+		os.Exit(1)
+	} else if n > 0 {
+		log.Info("existing push tokens encrypted", "devices", n)
+	}
 	// Pushes go to a sandbox provider: there is no APNs / FCM integration and no provider key.
 	app := application.New(store, clients.NewAccounts(accountv1.NewAccountServiceClient(accountConn)), application.LogSender{Log: log}, log).
 		WithPush(&push.Fake{Log: log})

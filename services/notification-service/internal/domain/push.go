@@ -1,8 +1,10 @@
 package domain
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"strings"
 	"time"
 
@@ -142,4 +144,52 @@ func PushBackoff(attempt int) time.Duration {
 		d *= 2
 	}
 	return min(d, pushBackoffMax)
+}
+
+// PushBackoffJitter is PushBackoff with "equal jitter": between half the wait
+// and the whole wait, chosen by f in [0, 1). Without it, every push that failed
+// in the same provider outage would be retried at the same instant. The wait
+// never exceeds PushBackoff, so the cap holds.
+func PushBackoffJitter(attempt int, f float64) time.Duration {
+	f = min(max(f, 0), 1)
+	d := PushBackoff(attempt)
+	return d/2 + time.Duration(f*float64(d/2))
+}
+
+// RandomJitter is the production source of f for PushBackoffJitter.
+func RandomJitter() float64 { return rand.Float64() }
+
+// Codes kept in push_jobs.last_error. Only these are stored: the provider's
+// own error text can carry the token, device data or personal data.
+const (
+	PushErrInvalidToken  = "invalid_token"
+	PushErrProvider      = "provider_error"
+	PushErrTimeout       = "timeout"
+	PushErrCanceled      = "canceled"
+	PushErrWorkerStopped = "worker_stopped"
+)
+
+// PushErrorCode reduces a send error to one of the fixed codes.
+func PushErrorCode(err error) string {
+	switch {
+	case err == nil:
+		return ""
+	case errors.Is(err, ErrInvalidToken):
+		return PushErrInvalidToken
+	case errors.Is(err, context.DeadlineExceeded):
+		return PushErrTimeout
+	case errors.Is(err, context.Canceled):
+		return PushErrCanceled
+	}
+	return PushErrProvider
+}
+
+// SafePushError maps any text to a known code ("" stays empty), so nothing
+// but a code can reach the database.
+func SafePushError(s string) string {
+	switch s {
+	case "", PushErrInvalidToken, PushErrProvider, PushErrTimeout, PushErrCanceled, PushErrWorkerStopped:
+		return s
+	}
+	return PushErrProvider
 }

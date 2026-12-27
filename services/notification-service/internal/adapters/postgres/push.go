@@ -14,15 +14,22 @@ import (
 	"github.com/ViniciusMicarelli/digital-bank-platform/services/notification-service/internal/ports"
 )
 
-const deviceCols = `id, user_id, platform, token, coalesce(session_id, ''), created_at, updated_at, revoked_at`
+const deviceCols = `id, user_id, platform, token_enc, key_version, token, coalesce(session_id, ''), created_at, updated_at, revoked_at`
 
-func scanDevice(r pgx.Row) (domain.PushDevice, error) {
+func (s *Store) scanDevice(r pgx.Row) (domain.PushDevice, error) {
 	var (
 		d        domain.PushDevice
 		platform string
+		enc      []byte
+		version  *int32
+		legacy   *string
 	)
-	err := r.Scan(&d.ID, &d.CustomerID, &platform, &d.Token, &d.SessionID, &d.CreatedAt, &d.UpdatedAt, &d.RevokedAt)
+	if err := r.Scan(&d.ID, &d.CustomerID, &platform, &enc, &version, &legacy, &d.SessionID, &d.CreatedAt, &d.UpdatedAt, &d.RevokedAt); err != nil {
+		return d, err
+	}
 	d.Platform = domain.Platform(platform)
+	var err error
+	d.Token, err = s.token(d.ID, enc, version, legacy)
 	return d, err
 }
 
@@ -50,14 +57,16 @@ func (s *Store) registerDevice(ctx context.Context, in domain.PushDevice) (domai
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, "push-devices:"+in.CustomerID); err != nil {
 			return err
 		}
-		existing, err := scanDevice(tx.QueryRow(ctx, `SELECT `+deviceCols+` FROM push_devices WHERE token = $1 FOR UPDATE`, in.Token))
+		// Looked up by the blind index; a row not converted yet still has its clear token.
+		existing, err := s.scanDevice(tx.QueryRow(ctx, `SELECT `+deviceCols+` FROM push_devices
+			WHERE token_idx = $1 OR token = $2 ORDER BY token_idx NULLS LAST LIMIT 1 FOR UPDATE`, s.crypt.lookup(in.Token), in.Token))
 		found := err == nil
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
 		if found && existing.CustomerID == in.CustomerID && existing.RevokedAt == nil {
 			// Same customer, same token: the same device.
-			dev, err = scanDevice(tx.QueryRow(ctx, `UPDATE push_devices SET platform = $2, session_id = nullif($3, ''), updated_at = now()
+			dev, err = s.scanDevice(tx.QueryRow(ctx, `UPDATE push_devices SET platform = $2, session_id = nullif($3, ''), updated_at = now()
 				WHERE id = $1 RETURNING `+deviceCols, existing.ID, string(in.Platform), in.SessionID))
 			return err
 		}
@@ -81,12 +90,13 @@ func (s *Store) registerDevice(ctx context.Context, in domain.PushDevice) (domai
 			if _, err := tx.Exec(ctx, `UPDATE push_jobs SET status = 'CANCELLED', updated_at = now() WHERE device_id = $1 AND status = 'PENDING'`, existing.ID); err != nil {
 				return err
 			}
-			dev, err = scanDevice(tx.QueryRow(ctx, `UPDATE push_devices SET user_id = $2, platform = $3, session_id = nullif($4, ''),
+			dev, err = s.scanDevice(tx.QueryRow(ctx, `UPDATE push_devices SET user_id = $2, platform = $3, session_id = nullif($4, ''),
 				revoked_at = NULL, updated_at = now() WHERE id = $1 RETURNING `+deviceCols, existing.ID, in.CustomerID, string(in.Platform), in.SessionID))
 			return err
 		}
-		dev, err = scanDevice(tx.QueryRow(ctx, `INSERT INTO push_devices (id, user_id, platform, token, session_id)
-			VALUES ($1, $2, $3, $4, nullif($5, '')) RETURNING `+deviceCols, in.ID, in.CustomerID, string(in.Platform), in.Token, in.SessionID))
+		enc, idx, ver := s.crypt.seal(in.ID, in.Token)
+		dev, err = s.scanDevice(tx.QueryRow(ctx, `INSERT INTO push_devices (id, user_id, platform, token_enc, token_idx, key_version, session_id)
+			VALUES ($1, $2, $3, $4, $5, $6, nullif($7, '')) RETURNING `+deviceCols, in.ID, in.CustomerID, string(in.Platform), enc, idx, ver, in.SessionID))
 		return err
 	})
 	return dev, created, err
@@ -97,7 +107,7 @@ func (s *Store) ListDevices(ctx context.Context, customer string) ([]domain.Push
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (domain.PushDevice, error) { return scanDevice(r) })
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (domain.PushDevice, error) { return s.scanDevice(r) })
 }
 
 func (s *Store) RevokeDevice(ctx context.Context, customer string, id uuid.UUID) error {
@@ -198,7 +208,7 @@ func (s *Store) UpdatePushPreferences(ctx context.Context, customer string, tran
 // send that crashes the process still uses one of its attempts. A job that
 // already used them all (it crashed on the last one) is closed as FAILED.
 func (s *Store) ClaimPushJobs(ctx context.Context, now time.Time, lease time.Duration, limit int) ([]ports.PushJob, error) {
-	if _, err := s.pool.Exec(ctx, `UPDATE push_jobs SET status = 'FAILED', last_error = coalesce(last_error, 'gave up: the worker stopped during the last attempt'), updated_at = now()
+	if _, err := s.pool.Exec(ctx, `UPDATE push_jobs SET status = 'FAILED', last_error = coalesce(last_error, 'worker_stopped'), updated_at = now()
 		WHERE status = 'PENDING' AND attempts >= $2 AND next_attempt_at <= $1`, now, domain.MaxPushAttempts); err != nil {
 		return nil, err
 	}
@@ -210,7 +220,7 @@ func (s *Store) ClaimPushJobs(ctx context.Context, now time.Time, lease time.Dur
 			RETURNING id, attempts, notification_id, device_id)
 		SELECT c.id, c.attempts,
 			n.id, n.customer_id, n.account_id, n.event_id, n.category, n.title, n.body, n.important, n.channels, n.occurred_at, n.created_at, n.read_at,
-			d.id, d.user_id, d.platform, d.token, coalesce(d.session_id, ''), d.created_at, d.updated_at, d.revoked_at
+			d.id, d.user_id, d.platform, d.token_enc, d.key_version, d.token, coalesce(d.session_id, ''), d.created_at, d.updated_at, d.revoked_at
 		FROM claimed c JOIN notifications n ON n.id = c.notification_id JOIN push_devices d ON d.id = c.device_id
 		ORDER BY c.id`, now, now.Add(lease), limit)
 	if err != nil {
@@ -222,19 +232,26 @@ func (s *Store) ClaimPushJobs(ctx context.Context, now time.Time, lease time.Dur
 			category string
 			channels []string
 			platform string
+			enc      []byte
+			version  *int32
+			legacy   *string
 		)
 		n, d := &j.Notification, &j.Device
 		err := r.Scan(&j.ID, &j.Attempts,
 			&n.ID, &n.CustomerID, &n.AccountID, &n.EventID, &category, &n.Title, &n.Body, &n.Important, &channels, &n.OccurredAt, &n.Created, &n.ReadAt,
-			&d.ID, &d.CustomerID, &platform, &d.Token, &d.SessionID, &d.CreatedAt, &d.UpdatedAt, &d.RevokedAt)
+			&d.ID, &d.CustomerID, &platform, &enc, &version, &legacy, &d.SessionID, &d.CreatedAt, &d.UpdatedAt, &d.RevokedAt)
+		if err != nil {
+			return j, err
+		}
 		n.Category, d.Platform = domain.Category(category), domain.Platform(platform)
+		d.Token, err = s.token(d.ID, enc, version, legacy)
 		return j, err
 	})
 }
 
 func (s *Store) FinishPushJob(ctx context.Context, id uuid.UUID, status string, attempts int, next time.Time, lastError string) error {
 	_, err := s.pool.Exec(ctx, `UPDATE push_jobs SET status = $2, attempts = $3, next_attempt_at = $4, last_error = nullif($5, ''), updated_at = now()
-		WHERE id = $1 AND status = 'PENDING'`, id, status, attempts, next, lastError)
+		WHERE id = $1 AND status = 'PENDING'`, id, status, attempts, next, domain.SafePushError(lastError))
 	return err
 }
 

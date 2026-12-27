@@ -16,6 +16,21 @@ func pushPreferencesJSON(p *notificationv1.PushPreferences) map[string]bool {
 	return map[string]bool{"transactions": p.GetTransactions(), "security": p.GetSecurity(), "billing": p.GetBilling()}
 }
 
+// pushRegisterLimited limits device registration per customer and per client
+// address, after authentication. The customer is checked first, so one noisy
+// customer does not spend the shared address's budget with refused calls.
+func (a *API) pushRegisterLimited(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !a.opts.PushUserLimiter.Allow(r.Context(), "pushreg:cust:"+customerID(r.Context())) ||
+			!a.opts.PushIPLimiter.Allow(r.Context(), "pushreg:ip:"+a.clientIP(r)) {
+			w.Header().Set("Retry-After", "5")
+			writeError(w, r.Context(), http.StatusTooManyRequests, "RATE_LIMITED", "too many device registrations, try again shortly")
+			return
+		}
+		next(w, r)
+	}
+}
+
 // registerPushDevice is idempotent by token: 201 the first time, 200 (same id) after.
 func (a *API) registerPushDevice(w http.ResponseWriter, r *http.Request) {
 	var req struct {

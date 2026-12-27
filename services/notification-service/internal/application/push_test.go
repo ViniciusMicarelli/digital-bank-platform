@@ -82,7 +82,8 @@ func newPushEnv(t *testing.T) *pushEnv {
 		e.calls[d.Token]++
 		return nil
 	}}
-	e.svc = application.New(pgstore.NewStore(pool), e.accts, &fakeSender{}, quiet).WithPush(e.sender).WithClock(e.clock.Now)
+	e.svc = application.New(newStore(t, pool), e.accts, &fakeSender{}, quiet).WithPush(e.sender).WithClock(e.clock.Now).
+		WithJitter(func() float64 { return 1 }) // the full wait: the backoff tests are exact
 	return e
 }
 
@@ -112,7 +113,7 @@ func (e *pushEnv) pix(t *testing.T) {
 func (e *pushEnv) jobStatus(t *testing.T, token string) string {
 	t.Helper()
 	var s string
-	err := e.pool.QueryRow(context.Background(), `SELECT j.status FROM push_jobs j JOIN push_devices d ON d.id = j.device_id WHERE d.token = $1`, token).Scan(&s)
+	err := e.pool.QueryRow(context.Background(), `SELECT j.status FROM push_jobs j JOIN push_devices d ON d.id = j.device_id WHERE d.token_idx = $1`, newStore(t, e.pool).TokenLookup(token)).Scan(&s)
 	if err != nil {
 		t.Fatalf("job of %s: %v", token, err)
 	}
@@ -532,7 +533,7 @@ func TestPushSecurityIsAlwaysOn(t *testing.T) {
 func TestPushAttemptIsCountedAtClaim(t *testing.T) {
 	ctx := context.Background()
 	e := newPushEnv(t)
-	store := pgstore.NewStore(e.pool)
+	store := newStore(t, e.pool)
 	e.register(t, "cust-1", tokA, "")
 	e.pix(t)
 

@@ -20,6 +20,7 @@ Tells customers what happened to their money: turns the other services' events i
 | Push queue (`push_jobs`): one job per active device, sent by a `PushSender` port with a **sandbox implementation** (no APNs / FCM), retry with backoff, an invalid token revokes the device, payload is a generic title and a deep link only | ✅ |
 | Devices revoked on logout (`identity.session.ended`) and when the customer's last account closes (`account.closed`) | ✅ |
 | Push hardening: another customer's live token is never taken over; preferences updated atomically per group; `security` pushes always on; the attempt is counted when the job is claimed; finished pushes and revoked devices purged after `PUSH_RETENTION` (default 30 days) | ✅ |
+| Push hardening II (DB-57): device tokens encrypted at rest with envelope encryption (AES-GCM data key in `push_data_keys`, wrapped by a key from kms-service / `PUSH_TOKEN_KEK` for local runs; the ciphertext is bound to its device row), looked up by a keyed hash (`token_idx`); tokens saved in clear by DB-56 are converted at startup (`EncryptExistingTokens`) and a later migration drops the clear `token` column. `push_jobs.last_error` holds only a fixed code (`invalid_token`, `provider_error`, `timeout`, `canceled`, `worker_stopped`), enforced by a CHECK; retries wait between half and the whole backoff (jitter), so a provider outage is not retried all at once | ✅ |
 | Real APNs / FCM and e-mail providers, quiet hours | planned |
 
 ## Live Stream Across Replicas

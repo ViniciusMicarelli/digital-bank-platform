@@ -23,9 +23,13 @@ const (
 	channel  = "notifications"
 )
 
-type Store struct{ pool *pgxpool.Pool }
+type Store struct {
+	pool  *pgxpool.Pool
+	crypt *TokenCrypto
+}
 
-func NewStore(pool *pgxpool.Pool) *Store { return &Store{pool: pool} }
+// NewStore keeps device tokens encrypted with crypt.
+func NewStore(pool *pgxpool.Pool, crypt *TokenCrypto) *Store { return &Store{pool: pool, crypt: crypt} }
 
 var _ ports.Store = (*Store)(nil)
 

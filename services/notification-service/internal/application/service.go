@@ -24,6 +24,7 @@ type Service struct {
 	sender   ports.Sender
 	push     ports.PushSender
 	now      func() time.Time
+	jitter   func() float64
 	log      *slog.Logger
 
 	mu   sync.Mutex
@@ -31,7 +32,7 @@ type Service struct {
 }
 
 func New(store ports.Store, accounts ports.Accounts, sender ports.Sender, log *slog.Logger) *Service {
-	return &Service{store: store, accounts: accounts, sender: sender, now: time.Now, log: log, subs: map[string]map[chan struct{}]struct{}{}}
+	return &Service{store: store, accounts: accounts, sender: sender, now: time.Now, jitter: domain.RandomJitter, log: log, subs: map[string]map[chan struct{}]struct{}{}}
 }
 
 // WithPush sets the push provider; without one, queued pushes wait.
@@ -43,6 +44,12 @@ func (s *Service) WithPush(p ports.PushSender) *Service {
 // WithClock replaces the clock (tests).
 func (s *Service) WithClock(now func() time.Time) *Service {
 	s.now = now
+	return s
+}
+
+// WithJitter replaces the random source of the retry backoff (tests).
+func (s *Service) WithJitter(f func() float64) *Service {
+	s.jitter = f
 	return s
 }
 
@@ -340,12 +347,12 @@ func (s *Service) DeliverPushOnce(ctx context.Context) int {
 		case err == nil:
 			sent++
 		case errors.Is(err, domain.ErrInvalidToken):
-			status, msg = "REVOKED", err.Error()
+			status, msg = "REVOKED", domain.PushErrorCode(err)
 		case attempts >= domain.MaxPushAttempts:
-			status, msg = "FAILED", err.Error()
+			status, msg = "FAILED", domain.PushErrorCode(err)
 			s.log.WarnContext(ctx, "push gave up", "notification_id", j.Notification.ID, "device_id", j.Device.ID, "attempts", attempts)
 		default:
-			status, next, msg = "PENDING", now.Add(domain.PushBackoff(attempts)), err.Error()
+			status, next, msg = "PENDING", now.Add(domain.PushBackoffJitter(attempts, s.jitter())), domain.PushErrorCode(err)
 			s.log.WarnContext(ctx, "push failed, will retry", "notification_id", j.Notification.ID, "device_id", j.Device.ID, "attempts", attempts, "retry_at", next)
 		}
 		if err := s.store.FinishPushJob(ctx, j.ID, status, attempts, next, msg); err != nil {
