@@ -96,6 +96,13 @@ describe('push preferences screen', () => {
     expect(security).toContain('disabled=""')
   })
 
+  it('disables the toggles while a save is in flight', () => {
+    mockUseQuery.mockReturnValue({ isLoading: false, isError: false, data: { transactions: true, security: true, billing: true } })
+    mockUseMutation.mockReturnValue(mutation({ isPending: true }))
+    const html = renderToStaticMarkup(<PushPreferences />)
+    expect(html.match(/disabled=""/g)?.length).toBe(3)
+  })
+
   it('explains a denied permission', () => {
     mockUseQuery.mockReturnValue({ isLoading: false, isError: false, data: { transactions: true, security: true, billing: true } })
     mockUseMutation.mockReturnValue(mutation({ data: { status: 'denied' } }))

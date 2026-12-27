@@ -76,8 +76,14 @@ export async function disablePush(): Promise<void> {
 }
 
 /** Signs out: first removes the push registration (it needs the session), then ends the session even if that failed. */
+export const SIGN_OUT_PUSH_TIMEOUT_MS = 4000
+
 export async function signOut(): Promise<void> {
-  await disablePush().catch(() => {})
+  // On a bad network the revoke must not hold "Sair": give up after a few seconds (the server revokes it with the login anyway).
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<void>((resolve) => { timer = setTimeout(resolve, SIGN_OUT_PUSH_TIMEOUT_MS) })
+  await Promise.race([disablePush().catch(() => {}), timeout])
+  clearTimeout(timer)
   await client.logout()
 }
 

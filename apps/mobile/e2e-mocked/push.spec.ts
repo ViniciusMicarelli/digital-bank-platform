@@ -21,6 +21,8 @@ test('push preferences: web explains push is for the phone app, and saves one ca
   await page.goto('/notificacoes-push')
   await expect(page.getByText('só funcionam no app do iPhone ou Android').filter({ visible: true }).first()).toBeVisible()
   for (const label of ['Transações', 'Segurança', 'Cobranças']) await expect(page.getByLabel(label, { exact: true }).filter({ visible: true }).first()).toBeVisible()
+  await expect(page.getByText('Sempre ativa').filter({ visible: true }).first()).toBeVisible()
+  await expect(page.getByLabel('Segurança', { exact: true }).filter({ visible: true }).first()).toBeDisabled()
   await page.getByLabel('Cobranças', { exact: true }).filter({ visible: true }).first().click()
   await expect.poll(() => puts).toEqual([{ billing: false }])
 })

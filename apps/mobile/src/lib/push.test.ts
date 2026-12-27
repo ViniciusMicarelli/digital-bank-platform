@@ -119,6 +119,20 @@ describe('disablePush / signOut', () => {
     expect(order).toEqual(['delete', 'logout'])
   })
 
+  it('does not wait more than 4 s for a revoke that hangs', async () => {
+    jest.useFakeTimers()
+    try {
+      S.getItemAsync.mockResolvedValue('dev-1')
+      mockApi.mockReturnValue(new Promise(() => {}))
+      const done = signOut()
+      await jest.advanceTimersByTimeAsync(4000)
+      await done
+      expect(client.logout).toHaveBeenCalled()
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
   it('still logs out when the revoke fails', async () => {
     S.getItemAsync.mockResolvedValue('dev-1')
     mockApi.mockRejectedValue(new Error('offline'))
