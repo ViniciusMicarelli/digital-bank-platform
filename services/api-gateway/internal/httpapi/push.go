@@ -16,6 +16,29 @@ func pushPreferencesJSON(p *notificationv1.PushPreferences) map[string]bool {
 	return map[string]bool{"transactions": p.GetTransactions(), "security": p.GetSecurity(), "billing": p.GetBilling()}
 }
 
+// pushRegisterLimited limits device registration per customer and per client
+// address, after authentication. The customer is checked first, so one noisy
+// customer does not spend the shared address's budget with refused calls.
+func (a *API) pushRegisterLimited(next http.HandlerFunc) http.HandlerFunc {
+	refuse := func(w http.ResponseWriter, r *http.Request, retryAfter string) {
+		w.Header().Set("Retry-After", retryAfter)
+		writeError(w, r.Context(), http.StatusTooManyRequests, "RATE_LIMITED", "too many device registrations, try again shortly")
+	}
+	return func(w http.ResponseWriter, r *http.Request) {
+		// Retry-After matches the bucket that ran out: the customer's refills one
+		// token every 5 s, the address's every second.
+		if !a.opts.PushUserLimiter.Allow(r.Context(), "pushreg:cust:"+customerID(r.Context())) {
+			refuse(w, r, "5")
+			return
+		}
+		if !a.opts.PushIPLimiter.Allow(r.Context(), "pushreg:ip:"+a.clientIP(r)) {
+			refuse(w, r, "1")
+			return
+		}
+		next(w, r)
+	}
+}
+
 // registerPushDevice is idempotent by token: 201 the first time, 200 (same id) after.
 func (a *API) registerPushDevice(w http.ResponseWriter, r *http.Request) {
 	var req struct {

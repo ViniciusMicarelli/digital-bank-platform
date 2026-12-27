@@ -64,6 +64,8 @@ func limiters(log *slog.Logger) httpapi.Options {
 		client := redis.NewClient(&redis.Options{Addr: addr})
 		opts.Limiter = ratelimit.NewRedis(client, "rl:", rps, int(rps*2), log)
 		opts.AuthLimiter = ratelimit.NewRedis(client, "rl:", authRPS, int(authRPS*5), log)
+		opts.PushUserLimiter = ratelimit.NewRedis(client, "rl:pushuser:", 0.2, 5, log)
+		opts.PushIPLimiter = ratelimit.NewRedis(client, "rl:puship:", 1, 20, log)
 		log.Info("rate limits shared through redis", "addr", addr)
 		return opts
 	}

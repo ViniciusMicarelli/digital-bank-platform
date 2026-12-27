@@ -12,6 +12,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	notificationv1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/notification/v1"
+	"github.com/ViniciusMicarelli/digital-bank-platform/services/api-gateway/internal/ratelimit"
 )
 
 type fakePushNotifications struct {
@@ -95,5 +96,55 @@ func TestPushEndpoints(t *testing.T) {
 	r.Body.Close()
 	if r.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("unauthenticated: %d", r.StatusCode)
+	}
+}
+
+// DB-57: registering a device is limited per customer and per client address.
+func TestPushRegistrationIsRateLimitedPerCustomerAndPerIP(t *testing.T) {
+	fake := &fakePushNotifications{created: true}
+	srv, sign, _ := serverWith(t, Clients{Notifications: fake}, Options{
+		PushUserLimiter: ratelimit.NewMemory(0.001, 2), // 2 per customer
+		PushIPLimiter:   ratelimit.NewMemory(0.001, 3), // 3 per address
+	})
+	post := func(customer string) *http.Response {
+		req, _ := http.NewRequest("POST", srv.URL+"/v1/push/devices", strings.NewReader(`{"platform":"ios","token":"abcdefghijklmnop1234"}`))
+		req.Header.Set("Authorization", "Bearer "+sign(customer))
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { resp.Body.Close() })
+		return resp
+	}
+	codes := func(rs ...*http.Response) []int {
+		out := []int{}
+		for _, r := range rs {
+			out = append(out, r.StatusCode)
+		}
+		return out
+	}
+
+	// Per customer: the third call of "ana" is refused, with Retry-After.
+	a1, a2, a3 := post("ana"), post("ana"), post("ana")
+	if got := codes(a1, a2, a3); got[0] != 201 || got[1] != 201 || got[2] != http.StatusTooManyRequests {
+		t.Fatalf("ana: %v", got)
+	}
+	if got := a3.Header.Get("Retry-After"); got != "5" {
+		t.Fatalf("customer limit: Retry-After = %q, want 5", got)
+	}
+	// Per address: the same client address already used 2 of its 3 (ana's refused
+	// call did not spend it), so a second customer gets one more and then is refused.
+	b1, b2 := post("bia"), post("bia")
+	if got := codes(b1, b2); got[0] != 201 || got[1] != http.StatusTooManyRequests {
+		t.Fatalf("bia (address budget): %v", got)
+	}
+	if got := b2.Header.Get("Retry-After"); got != "1" {
+		t.Fatalf("address limit: Retry-After = %q, want 1", got)
+	}
+	// The other routes are not affected.
+	req, _ := http.NewRequest("GET", srv.URL+"/v1/push/devices", nil)
+	req.Header.Set("Authorization", "Bearer "+sign("ana"))
+	if resp, err := http.DefaultClient.Do(req); err != nil || resp.StatusCode == http.StatusTooManyRequests {
+		t.Fatalf("listing was limited: %v %v", resp, err)
 	}
 }

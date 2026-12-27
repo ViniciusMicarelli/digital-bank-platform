@@ -23,9 +23,27 @@ const (
 	channel  = "notifications"
 )
 
-type Store struct{ pool *pgxpool.Pool }
+type Store struct {
+	pool  *pgxpool.Pool
+	crypt *TokenCrypto
+	log   *slog.Logger
+}
 
-func NewStore(pool *pgxpool.Pool) *Store { return &Store{pool: pool} }
+// WithLogger sets where the store reports rows it had to skip or merge.
+func (s *Store) WithLogger(l *slog.Logger) *Store {
+	s.log = l
+	return s
+}
+
+func (s *Store) logger() *slog.Logger {
+	if s.log == nil {
+		return slog.Default()
+	}
+	return s.log
+}
+
+// NewStore keeps device tokens encrypted with crypt.
+func NewStore(pool *pgxpool.Pool, crypt *TokenCrypto) *Store { return &Store{pool: pool, crypt: crypt} }
 
 var _ ports.Store = (*Store)(nil)
 
