@@ -103,7 +103,7 @@ func TestLockout(t *testing.T) {
 }
 
 func TestRefreshRotationAndReuseDetection(t *testing.T) {
-	svc, _, _ := setup(t)
+	svc, pool, _ := setup(t)
 	ctx := context.Background()
 	_, _ = svc.Register(ctx, "ana@example.com", password, "Ana Souza")
 	_, first, _ := svc.Login(ctx, "ana@example.com", password, "", laptop)
@@ -124,6 +124,14 @@ func TestRefreshRotationAndReuseDetection(t *testing.T) {
 	_, other, _ := svc.Login(ctx, "ana@example.com", password, "", laptop)
 	if err := svc.Logout(ctx, other.RefreshToken); err != nil {
 		t.Fatal(err)
+	}
+	// Logging out announces the end of the session (notification-service revokes its push tokens).
+	sid := &domain.AccessClaims{}
+	_, _, _ = jwt.NewParser().ParseUnverified(other.AccessToken, sid)
+	var ended int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM outbox WHERE payload->>'type' = 'identity.session.ended'
+		AND payload->'payload'->>'session_id' = $1`, sid.SID).Scan(&ended); err != nil || ended != 1 {
+		t.Fatalf("session.ended events for the logged-out session = %d, %v", ended, err)
 	}
 	if _, err := svc.Refresh(ctx, other.RefreshToken, ""); err == nil {
 		t.Fatal("refresh after logout must fail")

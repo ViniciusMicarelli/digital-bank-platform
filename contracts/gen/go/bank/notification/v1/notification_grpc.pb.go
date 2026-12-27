@@ -19,11 +19,16 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	NotificationService_ListNotifications_FullMethodName = "/bank.notification.v1.NotificationService/ListNotifications"
-	NotificationService_MarkRead_FullMethodName          = "/bank.notification.v1.NotificationService/MarkRead"
-	NotificationService_GetPreferences_FullMethodName    = "/bank.notification.v1.NotificationService/GetPreferences"
-	NotificationService_UpdatePreferences_FullMethodName = "/bank.notification.v1.NotificationService/UpdatePreferences"
-	NotificationService_Subscribe_FullMethodName         = "/bank.notification.v1.NotificationService/Subscribe"
+	NotificationService_ListNotifications_FullMethodName     = "/bank.notification.v1.NotificationService/ListNotifications"
+	NotificationService_MarkRead_FullMethodName              = "/bank.notification.v1.NotificationService/MarkRead"
+	NotificationService_GetPreferences_FullMethodName        = "/bank.notification.v1.NotificationService/GetPreferences"
+	NotificationService_UpdatePreferences_FullMethodName     = "/bank.notification.v1.NotificationService/UpdatePreferences"
+	NotificationService_Subscribe_FullMethodName             = "/bank.notification.v1.NotificationService/Subscribe"
+	NotificationService_RegisterPushDevice_FullMethodName    = "/bank.notification.v1.NotificationService/RegisterPushDevice"
+	NotificationService_ListPushDevices_FullMethodName       = "/bank.notification.v1.NotificationService/ListPushDevices"
+	NotificationService_RevokePushDevice_FullMethodName      = "/bank.notification.v1.NotificationService/RevokePushDevice"
+	NotificationService_GetPushPreferences_FullMethodName    = "/bank.notification.v1.NotificationService/GetPushPreferences"
+	NotificationService_UpdatePushPreferences_FullMethodName = "/bank.notification.v1.NotificationService/UpdatePushPreferences"
 )
 
 // NotificationServiceClient is the client API for NotificationService service.
@@ -41,6 +46,16 @@ type NotificationServiceClient interface {
 	// Streams notifications created after after_id (from now when empty)
 	// until the client goes away.
 	Subscribe(ctx context.Context, in *SubscribeRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[SubscribeResponse], error)
+	// Registers a phone's push token for the customer. Idempotent by token: the
+	// same token again returns the same device (and re-activates a revoked one).
+	RegisterPushDevice(ctx context.Context, in *RegisterPushDeviceRequest, opts ...grpc.CallOption) (*RegisterPushDeviceResponse, error)
+	// The customer's active devices only.
+	ListPushDevices(ctx context.Context, in *ListPushDevicesRequest, opts ...grpc.CallOption) (*ListPushDevicesResponse, error)
+	// NOT_FOUND when the device is not the customer's. Revoking twice is fine.
+	RevokePushDevice(ctx context.Context, in *RevokePushDeviceRequest, opts ...grpc.CallOption) (*RevokePushDeviceResponse, error)
+	GetPushPreferences(ctx context.Context, in *GetPushPreferencesRequest, opts ...grpc.CallOption) (*GetPushPreferencesResponse, error)
+	// Only the fields that are set change.
+	UpdatePushPreferences(ctx context.Context, in *UpdatePushPreferencesRequest, opts ...grpc.CallOption) (*UpdatePushPreferencesResponse, error)
 }
 
 type notificationServiceClient struct {
@@ -110,6 +125,56 @@ func (c *notificationServiceClient) Subscribe(ctx context.Context, in *Subscribe
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type NotificationService_SubscribeClient = grpc.ServerStreamingClient[SubscribeResponse]
 
+func (c *notificationServiceClient) RegisterPushDevice(ctx context.Context, in *RegisterPushDeviceRequest, opts ...grpc.CallOption) (*RegisterPushDeviceResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RegisterPushDeviceResponse)
+	err := c.cc.Invoke(ctx, NotificationService_RegisterPushDevice_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *notificationServiceClient) ListPushDevices(ctx context.Context, in *ListPushDevicesRequest, opts ...grpc.CallOption) (*ListPushDevicesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListPushDevicesResponse)
+	err := c.cc.Invoke(ctx, NotificationService_ListPushDevices_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *notificationServiceClient) RevokePushDevice(ctx context.Context, in *RevokePushDeviceRequest, opts ...grpc.CallOption) (*RevokePushDeviceResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RevokePushDeviceResponse)
+	err := c.cc.Invoke(ctx, NotificationService_RevokePushDevice_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *notificationServiceClient) GetPushPreferences(ctx context.Context, in *GetPushPreferencesRequest, opts ...grpc.CallOption) (*GetPushPreferencesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetPushPreferencesResponse)
+	err := c.cc.Invoke(ctx, NotificationService_GetPushPreferences_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *notificationServiceClient) UpdatePushPreferences(ctx context.Context, in *UpdatePushPreferencesRequest, opts ...grpc.CallOption) (*UpdatePushPreferencesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdatePushPreferencesResponse)
+	err := c.cc.Invoke(ctx, NotificationService_UpdatePushPreferences_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // NotificationServiceServer is the server API for NotificationService service.
 // All implementations must embed UnimplementedNotificationServiceServer
 // for forward compatibility.
@@ -125,6 +190,16 @@ type NotificationServiceServer interface {
 	// Streams notifications created after after_id (from now when empty)
 	// until the client goes away.
 	Subscribe(*SubscribeRequest, grpc.ServerStreamingServer[SubscribeResponse]) error
+	// Registers a phone's push token for the customer. Idempotent by token: the
+	// same token again returns the same device (and re-activates a revoked one).
+	RegisterPushDevice(context.Context, *RegisterPushDeviceRequest) (*RegisterPushDeviceResponse, error)
+	// The customer's active devices only.
+	ListPushDevices(context.Context, *ListPushDevicesRequest) (*ListPushDevicesResponse, error)
+	// NOT_FOUND when the device is not the customer's. Revoking twice is fine.
+	RevokePushDevice(context.Context, *RevokePushDeviceRequest) (*RevokePushDeviceResponse, error)
+	GetPushPreferences(context.Context, *GetPushPreferencesRequest) (*GetPushPreferencesResponse, error)
+	// Only the fields that are set change.
+	UpdatePushPreferences(context.Context, *UpdatePushPreferencesRequest) (*UpdatePushPreferencesResponse, error)
 	mustEmbedUnimplementedNotificationServiceServer()
 }
 
@@ -149,6 +224,21 @@ func (UnimplementedNotificationServiceServer) UpdatePreferences(context.Context,
 }
 func (UnimplementedNotificationServiceServer) Subscribe(*SubscribeRequest, grpc.ServerStreamingServer[SubscribeResponse]) error {
 	return status.Error(codes.Unimplemented, "method Subscribe not implemented")
+}
+func (UnimplementedNotificationServiceServer) RegisterPushDevice(context.Context, *RegisterPushDeviceRequest) (*RegisterPushDeviceResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RegisterPushDevice not implemented")
+}
+func (UnimplementedNotificationServiceServer) ListPushDevices(context.Context, *ListPushDevicesRequest) (*ListPushDevicesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListPushDevices not implemented")
+}
+func (UnimplementedNotificationServiceServer) RevokePushDevice(context.Context, *RevokePushDeviceRequest) (*RevokePushDeviceResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RevokePushDevice not implemented")
+}
+func (UnimplementedNotificationServiceServer) GetPushPreferences(context.Context, *GetPushPreferencesRequest) (*GetPushPreferencesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetPushPreferences not implemented")
+}
+func (UnimplementedNotificationServiceServer) UpdatePushPreferences(context.Context, *UpdatePushPreferencesRequest) (*UpdatePushPreferencesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdatePushPreferences not implemented")
 }
 func (UnimplementedNotificationServiceServer) mustEmbedUnimplementedNotificationServiceServer() {}
 func (UnimplementedNotificationServiceServer) testEmbeddedByValue()                             {}
@@ -254,6 +344,96 @@ func _NotificationService_Subscribe_Handler(srv interface{}, stream grpc.ServerS
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type NotificationService_SubscribeServer = grpc.ServerStreamingServer[SubscribeResponse]
 
+func _NotificationService_RegisterPushDevice_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RegisterPushDeviceRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(NotificationServiceServer).RegisterPushDevice(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: NotificationService_RegisterPushDevice_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(NotificationServiceServer).RegisterPushDevice(ctx, req.(*RegisterPushDeviceRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _NotificationService_ListPushDevices_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListPushDevicesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(NotificationServiceServer).ListPushDevices(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: NotificationService_ListPushDevices_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(NotificationServiceServer).ListPushDevices(ctx, req.(*ListPushDevicesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _NotificationService_RevokePushDevice_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RevokePushDeviceRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(NotificationServiceServer).RevokePushDevice(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: NotificationService_RevokePushDevice_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(NotificationServiceServer).RevokePushDevice(ctx, req.(*RevokePushDeviceRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _NotificationService_GetPushPreferences_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetPushPreferencesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(NotificationServiceServer).GetPushPreferences(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: NotificationService_GetPushPreferences_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(NotificationServiceServer).GetPushPreferences(ctx, req.(*GetPushPreferencesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _NotificationService_UpdatePushPreferences_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdatePushPreferencesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(NotificationServiceServer).UpdatePushPreferences(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: NotificationService_UpdatePushPreferences_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(NotificationServiceServer).UpdatePushPreferences(ctx, req.(*UpdatePushPreferencesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // NotificationService_ServiceDesc is the grpc.ServiceDesc for NotificationService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -276,6 +456,26 @@ var NotificationService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "UpdatePreferences",
 			Handler:    _NotificationService_UpdatePreferences_Handler,
+		},
+		{
+			MethodName: "RegisterPushDevice",
+			Handler:    _NotificationService_RegisterPushDevice_Handler,
+		},
+		{
+			MethodName: "ListPushDevices",
+			Handler:    _NotificationService_ListPushDevices_Handler,
+		},
+		{
+			MethodName: "RevokePushDevice",
+			Handler:    _NotificationService_RevokePushDevice_Handler,
+		},
+		{
+			MethodName: "GetPushPreferences",
+			Handler:    _NotificationService_GetPushPreferences_Handler,
+		},
+		{
+			MethodName: "UpdatePushPreferences",
+			Handler:    _NotificationService_UpdatePushPreferences_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

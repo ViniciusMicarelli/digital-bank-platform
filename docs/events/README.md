@@ -56,6 +56,7 @@ Kafka headers repeat `event_type`, `event_id` and `correlation_id` for routing a
 | | `ledger.hold.created` / `ledger.hold.captured` / `ledger.hold.released` | hold id | `hold_id`, `account_id`, `counter_account_id`, `amount_minor`, `status`, `capture_entry_id` |
 | `bank.account.events` | `account.opened` / `account.blocked` / `account.unblocked` / `account.closed` | account id | `account_id`, `customer_id`, `holder_name`, `branch`, `number`, `status`, `reason` |
 | | `account.limits.changed` | account id | `per_transaction_minor`, `daily_minor`, `nightly_minor` |
+| `bank.identity.events` | `identity.session.ended` | session id | `customer_id`, `session_id` (logout, session revoked, or refresh-token reuse); notification-service revokes the push devices registered with that session |
 | `bank.transaction.events` | `transaction.reserved` / `transaction.completed` / `transaction.failed` | transaction id | `transaction_id`, `type`, `from_account_id`, `to_account_id`, `amount_minor`, `description`, `metadata`, `failure_reason` |
 | `bank.pix.events` | `pix.key.registered` / `pix.key.deleted` | key id | see [pix-service](../services/pix-service.md) |
 | | `pix.transfer.completed` / `pix.transfer.failed` / `pix.transfer.received` | transfer id | `end_to_end_id`, accounts, counterparty, amount |

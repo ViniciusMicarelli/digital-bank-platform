@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
@@ -21,6 +22,8 @@ type Service struct {
 	store    ports.Store
 	accounts ports.Accounts
 	sender   ports.Sender
+	push     ports.PushSender
+	now      func() time.Time
 	log      *slog.Logger
 
 	mu   sync.Mutex
@@ -28,7 +31,19 @@ type Service struct {
 }
 
 func New(store ports.Store, accounts ports.Accounts, sender ports.Sender, log *slog.Logger) *Service {
-	return &Service{store: store, accounts: accounts, sender: sender, log: log, subs: map[string]map[chan struct{}]struct{}{}}
+	return &Service{store: store, accounts: accounts, sender: sender, now: time.Now, log: log, subs: map[string]map[chan struct{}]struct{}{}}
+}
+
+// WithPush sets the push provider; without one, queued pushes wait.
+func (s *Service) WithPush(p ports.PushSender) *Service {
+	s.push = p
+	return s
+}
+
+// WithClock replaces the clock (tests).
+func (s *Service) WithClock(now func() time.Time) *Service {
+	s.now = now
+	return s
 }
 
 // HandleEvent is the Kafka handler.
@@ -43,7 +58,10 @@ func (s *Service) HandleEvent(ctx context.Context, ev outbox.Event) error {
 		}
 		return s.store.SetOwner(ctx, p.AccountID, p.CustomerID)
 	}
-	drafts, err := domain.FromEvent(domain.Event{ID: ev.ID, Type: ev.Type, OccurredAt: ev.OccurredAt, Payload: ev.Payload}, time.Now())
+	if ev.Type == "identity.session.ended" {
+		return s.sessionEnded(ctx, ev)
+	}
+	drafts, err := domain.FromEvent(domain.Event{ID: ev.ID, Type: ev.Type, OccurredAt: ev.OccurredAt, Payload: ev.Payload}, s.now())
 	if err != nil || len(drafts) == 0 {
 		return err
 	}
@@ -65,11 +83,71 @@ func (s *Service) HandleEvent(ctx context.Context, ev outbox.Event) error {
 			return err
 		}
 		if d.OccurredAt.IsZero() {
-			d.OccurredAt = time.Now()
+			d.OccurredAt = s.now()
 		}
-		ns = append(ns, domain.Notification{ID: uuid.Must(uuid.NewV7()), CustomerID: customer, Draft: d, Channels: prefs.Channels(d)})
+		channels := prefs.Channels(d)
+		if slices.Contains(channels, domain.Push) {
+			pp, err := s.store.PushPreferences(ctx, customer)
+			if err != nil {
+				return err
+			}
+			if !pp.Allows(domain.GroupOf(d)) { // the customer turned this group off
+				channels = slices.DeleteFunc(channels, func(c domain.Channel) bool { return c == domain.Push })
+			}
+		}
+		ns = append(ns, domain.Notification{ID: uuid.Must(uuid.NewV7()), CustomerID: customer, Draft: d, Channels: channels})
 	}
-	return s.store.Save(ctx, ev.ID, ns)
+	if err := s.store.Save(ctx, ev.ID, ns); err != nil {
+		return err
+	}
+	if ev.Type == "account.closed" {
+		return s.accountClosed(ctx, ns)
+	}
+	return nil
+}
+
+// sessionEnded revokes the push tokens registered with a login that ended
+// (logout, or the customer ending it). Revoking is idempotent, so Kafka may
+// redeliver.
+func (s *Service) sessionEnded(ctx context.Context, ev outbox.Event) error {
+	var p struct {
+		CustomerID string `json:"customer_id"`
+		SessionID  string `json:"session_id"`
+	}
+	if err := json.Unmarshal(ev.Payload, &p); err != nil {
+		return err
+	}
+	if p.CustomerID == "" || p.SessionID == "" {
+		return nil // nothing to revoke; retrying would not help
+	}
+	n, err := s.store.RevokeSessionDevices(ctx, p.CustomerID, p.SessionID)
+	if err == nil && n > 0 {
+		s.log.InfoContext(ctx, "push devices revoked on session end", "customer_id", p.CustomerID, "devices", n)
+	}
+	return err
+}
+
+// accountClosed revokes every push token of the customer once their last open
+// account is closed: a customer with another account keeps their pushes.
+func (s *Service) accountClosed(ctx context.Context, ns []domain.Notification) error {
+	seen := map[string]bool{}
+	for _, n := range ns {
+		if seen[n.CustomerID] {
+			continue
+		}
+		seen[n.CustomerID] = true
+		open, err := s.accounts.HasOpenAccount(ctx, n.CustomerID)
+		if err != nil {
+			return err
+		}
+		if open {
+			continue
+		}
+		if _, err := s.store.RevokeCustomerDevices(ctx, n.CustomerID); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // customer finds who owns an account: from account.opened events, or by
@@ -99,6 +177,46 @@ func (s *Service) MarkRead(ctx context.Context, customer string, ids []uuid.UUID
 
 func (s *Service) Preferences(ctx context.Context, customer string) (domain.Preferences, error) {
 	return s.store.Preferences(ctx, customer)
+}
+
+// ---- push devices ----
+
+// RegisterDevice registers (idempotently, by token) a phone for pushes.
+func (s *Service) RegisterDevice(ctx context.Context, customer, platform, token, session string) (domain.PushDevice, bool, error) {
+	p, err := domain.ParsePlatform(platform)
+	if err != nil {
+		return domain.PushDevice{}, false, err
+	}
+	if err := domain.ValidateToken(token); err != nil {
+		return domain.PushDevice{}, false, err
+	}
+	return s.store.RegisterDevice(ctx, domain.PushDevice{ID: uuid.Must(uuid.NewV7()), CustomerID: customer, Platform: p, Token: token, SessionID: session})
+}
+
+func (s *Service) ListDevices(ctx context.Context, customer string) ([]domain.PushDevice, error) {
+	return s.store.ListDevices(ctx, customer)
+}
+
+func (s *Service) RevokeDevice(ctx context.Context, customer string, id uuid.UUID) error {
+	return s.store.RevokeDevice(ctx, customer, id)
+}
+
+func (s *Service) PushPreferences(ctx context.Context, customer string) (domain.PushPreferences, error) {
+	return s.store.PushPreferences(ctx, customer)
+}
+
+// UpdatePushPreferences changes only the groups that are not nil.
+func (s *Service) UpdatePushPreferences(ctx context.Context, customer string, transactions, security, billing *bool) (domain.PushPreferences, error) {
+	p, err := s.store.PushPreferences(ctx, customer)
+	if err != nil {
+		return p, err
+	}
+	for ptr, v := range map[*bool]*bool{&p.Transactions: transactions, &p.Security: security, &p.Billing: billing} {
+		if v != nil {
+			*ptr = *v
+		}
+	}
+	return p, s.store.SetPushPreferences(ctx, customer, p)
 }
 
 func (s *Service) SetPreferences(ctx context.Context, customer string, p domain.Preferences) error {
@@ -201,6 +319,52 @@ func (s *Service) DeliverOnce(ctx context.Context) int {
 	return sent
 }
 
+// pushLease is how long a claimed push job is invisible to other replicas;
+// a crash mid-send makes it due again after that.
+const pushLease = 2 * time.Minute
+
+// DeliverPushOnce sends the queued pushes that are due. A dead token revokes
+// the device; any other failure is retried with backoff, up to
+// domain.MaxPushAttempts. It returns how many were sent.
+func (s *Service) DeliverPushOnce(ctx context.Context) int {
+	if s.push == nil {
+		return 0
+	}
+	now := s.now()
+	jobs, err := s.store.ClaimPushJobs(ctx, now, pushLease, 100)
+	if err != nil {
+		s.log.ErrorContext(ctx, "claim push jobs", "error", err)
+		return 0
+	}
+	sent := 0
+	for _, j := range jobs {
+		attempts := j.Attempts + 1
+		err := s.push.SendPush(ctx, j.Device, domain.NewPushMessage(j.Notification))
+		status, next, msg := "SENT", now, ""
+		switch {
+		case err == nil:
+			sent++
+		case errors.Is(err, domain.ErrInvalidToken):
+			status, msg = "REVOKED", err.Error()
+		case attempts >= domain.MaxPushAttempts:
+			status, msg = "FAILED", err.Error()
+			s.log.WarnContext(ctx, "push gave up", "notification_id", j.Notification.ID, "device_id", j.Device.ID, "attempts", attempts)
+		default:
+			status, next, msg = "PENDING", now.Add(domain.PushBackoff(attempts)), err.Error()
+			s.log.WarnContext(ctx, "push failed, will retry", "notification_id", j.Notification.ID, "device_id", j.Device.ID, "attempts", attempts, "retry_at", next)
+		}
+		if err := s.store.FinishPushJob(ctx, j.ID, status, attempts, next, msg); err != nil {
+			s.log.ErrorContext(ctx, "record push", "error", err)
+		}
+		if status == "REVOKED" { // after the job is recorded: revoking cancels the device's other queued pushes
+			if err := s.store.RevokeDeviceByID(ctx, j.Device.ID, now); err != nil {
+				s.log.ErrorContext(ctx, "revoke dead push token", "device_id", j.Device.ID, "error", err)
+			}
+		}
+	}
+	return sent
+}
+
 func (s *Service) RunDeliveries(ctx context.Context, interval time.Duration) {
 	t := time.NewTicker(interval)
 	defer t.Stop()
@@ -210,6 +374,7 @@ func (s *Service) RunDeliveries(ctx context.Context, interval time.Duration) {
 			return
 		case <-t.C:
 			s.DeliverOnce(ctx)
+			s.DeliverPushOnce(ctx)
 		}
 	}
 }

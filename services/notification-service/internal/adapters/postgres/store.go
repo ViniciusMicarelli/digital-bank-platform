@@ -80,6 +80,15 @@ func (s *Store) Save(ctx context.Context, eventID string, ns []domain.Notificati
 				if c == domain.InApp {
 					continue
 				}
+				if c == domain.Push {
+					// One push job per active device, sent by the push dispatcher.
+					if _, err := tx.Exec(ctx, `INSERT INTO push_jobs (id, notification_id, device_id, next_attempt_at)
+						SELECT gen_random_uuid(), $1, id, now() FROM push_devices WHERE user_id = $2 AND revoked_at IS NULL`,
+						n.ID, n.CustomerID); err != nil {
+						return err
+					}
+					continue
+				}
 				if _, err := tx.Exec(ctx, `INSERT INTO deliveries (notification_id, channel, status) VALUES ($1, $2, 'PENDING')`, n.ID, c); err != nil {
 					return err
 				}

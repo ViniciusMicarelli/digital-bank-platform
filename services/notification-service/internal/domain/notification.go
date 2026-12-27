@@ -52,6 +52,8 @@ type Draft struct {
 	// by e-mail when the customer allows it.
 	Important  bool
 	OccurredAt time.Time
+	// Group overrides the push group derived from Category (GroupOf).
+	Group PushGroup
 }
 
 type Notification struct {
@@ -245,7 +247,7 @@ func FromEvent(ev Event, now time.Time) ([]Draft, error) {
 	case "transaction.completed":
 		if p.Type == "MANUAL_CREDIT" { // a credit by the bank (two analysts approved it)
 			account = p.ToAccountID
-			d.Category, d.Title, d.Important = CategoryAccount, "Crédito do Digital Bank", true
+			d.Category, d.Title, d.Important, d.Group = CategoryAccount, "Crédito do Digital Bank", true, GroupTransactions
 			d.Body = fmt.Sprintf("Creditamos %s na sua conta. %s", BRL(p.AmountMinor), strings.TrimPrefix(p.Description, "Crédito do Digital Bank: "))
 			break
 		}
@@ -330,7 +332,7 @@ func FromEvent(ev Event, now time.Time) ([]Draft, error) {
 		if name == "" {
 			name = p.Category
 		}
-		d.Category = CategoryAccount
+		d.Category, d.Group = CategoryAccount, GroupTransactions
 		if p.Threshold >= 100 {
 			d.Title, d.Important = "Orçamento estourado: "+name, true
 			d.Body = fmt.Sprintf("Você gastou %s este mês, acima do orçamento de %s.", BRL(p.Spent), BRL(p.Budget))

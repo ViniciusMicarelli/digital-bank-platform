@@ -16,7 +16,10 @@ Tells customers what happened to their money: turns the other services' events i
 | Push / e-mail sent after the commit by a dispatcher, retried up to 5 times (providers simulated by logging) | ✅ |
 | Live stream (Server-Sent Events through the gateway): new notifications in milliseconds, across replicas, with `Last-Event-ID` replay after a reconnection | ✅ |
 | A new deployment only notifies recent events (the consumer group starts 10 minutes back; events older than 24 h are never announced) | ✅ |
-| Real push (APNs / FCM) and e-mail providers, device registration, quiet hours | planned |
+| Push devices (`push_devices`, token unique, per customer, max 10 active), registration idempotent by token, revoke; push preferences by group (transactions, security, billing) on top of the master switch | ✅ |
+| Push queue (`push_jobs`): one job per active device, sent by a `PushSender` port with a **sandbox implementation** (no APNs / FCM), retry with backoff, an invalid token revokes the device, payload is a generic title and a deep link only | ✅ |
+| Devices revoked on logout (`identity.session.ended`) and when the customer's last account closes (`account.closed`) | ✅ |
+| Real APNs / FCM and e-mail providers, quiet hours | planned |
 
 ## Live Stream Across Replicas
 

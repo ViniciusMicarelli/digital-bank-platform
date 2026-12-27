@@ -258,7 +258,10 @@ func (s *Service) Refresh(ctx context.Context, token, ip string) (TokenPair, err
 		if rt.RevokedAt != nil {
 			s.log.WarnContext(ctx, "refresh token reuse detected, revoking session", "customer_id", rt.CustomerID, "family_id", rt.FamilyID)
 			refreshErr = domain.ErrRefreshReused
-			return tx.RevokeFamily(ctx, rt.FamilyID) // committed on purpose
+			if err := tx.RevokeFamily(ctx, rt.FamilyID); err != nil { // committed on purpose
+				return err
+			}
+			return publishSessionEnded(ctx, tx, rt.CustomerID, rt.FamilyID)
 		}
 		if !now.Before(rt.ExpiresAt) {
 			refreshErr = domain.ErrInvalidRefresh
@@ -293,8 +296,22 @@ func (s *Service) Logout(ctx context.Context, token string) error {
 		if err != nil {
 			return err
 		}
-		return tx.RevokeFamily(ctx, rt.FamilyID)
+		if err := tx.RevokeFamily(ctx, rt.FamilyID); err != nil {
+			return err
+		}
+		return publishSessionEnded(ctx, tx, rt.CustomerID, rt.FamilyID)
 	})
+}
+
+// publishSessionEnded tells the other services a login ended, so they drop
+// what they tied to it (notification-service revokes its push tokens).
+func publishSessionEnded(ctx context.Context, tx ports.Tx, customer, session uuid.UUID) error {
+	ev, err := outbox.NewEvent(ctx, "identity-service", "identity.session.ended",
+		map[string]string{"customer_id": customer.String(), "session_id": session.String()})
+	if err != nil {
+		return err
+	}
+	return tx.Publish(ctx, outbox.Message{Topic: "bank.identity.events", Key: customer.String(), Event: ev})
 }
 
 // openSession records a login's session and, when it comes from a device
@@ -338,7 +355,10 @@ func (s *Service) RevokeSession(ctx context.Context, customer, session uuid.UUID
 		if owner != customer {
 			return fmt.Errorf("%w: session", domain.ErrNotFound)
 		}
-		return tx.RevokeFamily(ctx, session)
+		if err := tx.RevokeFamily(ctx, session); err != nil {
+			return err
+		}
+		return publishSessionEnded(ctx, tx, customer, session)
 	})
 }
 
@@ -353,6 +373,9 @@ func (s *Service) RevokeOtherSessions(ctx context.Context, customer, keep uuid.U
 		}
 		for _, id := range ids {
 			if err := tx.RevokeFamily(ctx, id); err != nil {
+				return err
+			}
+			if err := publishSessionEnded(ctx, tx, customer, id); err != nil {
 				return err
 			}
 		}

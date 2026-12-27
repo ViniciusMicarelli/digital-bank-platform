@@ -3,6 +3,7 @@ package grpcapi
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
@@ -128,4 +129,89 @@ func (s *Server) Subscribe(req *notificationv1.SubscribeRequest, stream notifica
 	return s.app.Stream(stream.Context(), req.GetCustomerId(), after, s.poll, func(n domain.Notification) error {
 		return stream.Send(&notificationv1.SubscribeResponse{Notification: pb(n)})
 	})
+}
+
+// ---- push devices ----
+
+func pushDevicePB(d domain.PushDevice) *notificationv1.PushDevice {
+	return &notificationv1.PushDevice{Id: d.ID.String(), Platform: string(d.Platform),
+		CreatedAt: timestamppb.New(d.CreatedAt), LastSeenAt: timestamppb.New(d.UpdatedAt)}
+}
+
+func pushError(err error) error {
+	switch {
+	case errors.Is(err, domain.ErrInvalidArgument):
+		return grpcserver.Error(codes.InvalidArgument, "INVALID_ARGUMENT", err.Error())
+	case errors.Is(err, domain.ErrNotFound):
+		return grpcserver.Error(codes.NotFound, "NOT_FOUND", "device not found")
+	case errors.Is(err, domain.ErrTooManyDevices):
+		return grpcserver.Error(codes.FailedPrecondition, "TOO_MANY_DEVICES", "revoke a device before registering another")
+	}
+	return internal(err)
+}
+
+func (s *Server) RegisterPushDevice(ctx context.Context, req *notificationv1.RegisterPushDeviceRequest) (*notificationv1.RegisterPushDeviceResponse, error) {
+	if err := customer(req.GetCustomerId()); err != nil {
+		return nil, err
+	}
+	d, created, err := s.app.RegisterDevice(ctx, req.GetCustomerId(), req.GetPlatform(), req.GetToken(), req.GetSessionId())
+	if err != nil {
+		return nil, pushError(err)
+	}
+	return &notificationv1.RegisterPushDeviceResponse{Device: pushDevicePB(d), Created: created}, nil
+}
+
+func (s *Server) ListPushDevices(ctx context.Context, req *notificationv1.ListPushDevicesRequest) (*notificationv1.ListPushDevicesResponse, error) {
+	if err := customer(req.GetCustomerId()); err != nil {
+		return nil, err
+	}
+	list, err := s.app.ListDevices(ctx, req.GetCustomerId())
+	if err != nil {
+		return nil, pushError(err)
+	}
+	resp := &notificationv1.ListPushDevicesResponse{}
+	for _, d := range list {
+		resp.Devices = append(resp.Devices, pushDevicePB(d))
+	}
+	return resp, nil
+}
+
+func (s *Server) RevokePushDevice(ctx context.Context, req *notificationv1.RevokePushDeviceRequest) (*notificationv1.RevokePushDeviceResponse, error) {
+	if err := customer(req.GetCustomerId()); err != nil {
+		return nil, err
+	}
+	id, err := uuid.Parse(req.GetId())
+	if err != nil {
+		return nil, grpcserver.Error(codes.NotFound, "NOT_FOUND", "device not found") // not a UUID: not anybody's device
+	}
+	if err := s.app.RevokeDevice(ctx, req.GetCustomerId(), id); err != nil {
+		return nil, pushError(err)
+	}
+	return &notificationv1.RevokePushDeviceResponse{}, nil
+}
+
+func pushPrefsPB(p domain.PushPreferences) *notificationv1.PushPreferences {
+	return &notificationv1.PushPreferences{Transactions: p.Transactions, Security: p.Security, Billing: p.Billing}
+}
+
+func (s *Server) GetPushPreferences(ctx context.Context, req *notificationv1.GetPushPreferencesRequest) (*notificationv1.GetPushPreferencesResponse, error) {
+	if err := customer(req.GetCustomerId()); err != nil {
+		return nil, err
+	}
+	p, err := s.app.PushPreferences(ctx, req.GetCustomerId())
+	if err != nil {
+		return nil, pushError(err)
+	}
+	return &notificationv1.GetPushPreferencesResponse{Preferences: pushPrefsPB(p)}, nil
+}
+
+func (s *Server) UpdatePushPreferences(ctx context.Context, req *notificationv1.UpdatePushPreferencesRequest) (*notificationv1.UpdatePushPreferencesResponse, error) {
+	if err := customer(req.GetCustomerId()); err != nil {
+		return nil, err
+	}
+	p, err := s.app.UpdatePushPreferences(ctx, req.GetCustomerId(), req.Transactions, req.Security, req.Billing)
+	if err != nil {
+		return nil, pushError(err)
+	}
+	return &notificationv1.UpdatePushPreferencesResponse{Preferences: pushPrefsPB(p)}, nil
 }

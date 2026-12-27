@@ -303,8 +303,15 @@ The source of truth for money ([ADR-0005](decisions/0005-double-entry-ledger.md)
 - The customer gets Portuguese notifications for the re-presentation, the arbitration and the final decision, and the status (with one sentence about the money) shows on the card purchases on the web and mobile. The back office lists accepted cases still moving and has the next step as a button.
 - A simulation: no real network, no deadlines, no fees. Evidence upload exists on the API (staff only); the web back office sends the reason only.
 
+## Phase 48 — Push notifications (backend) ✅
+
+- The notification-service keeps the customer's phones (`push_devices`, token unique, isolated per customer), with `POST /v1/push/devices` idempotent by token, `GET` and `DELETE /v1/push/devices/{id}` and per-group preferences (transactions, security, billing).
+- Each new notification queues one send per active device through a `PushSender` port; only a **sandbox sender** exists (no APNs / FCM, no keys). Transient failures retry with backoff and stop after 5 attempts; an invalid token revokes the device. The payload is a generic title and a deep link, never an amount, CPF or Pix key.
+- Logout (identity-service publishes `identity.session.ended`) and closing the last account revoke the tokens.
+- Contract for the mobile app: `docs/api/README.md` (there is no separate OpenAPI file).
+
 ## Next
 
-- Store builds (EAS) with push notifications (APNs / FCM) for the notification-service.
+- Store builds (EAS) and the real APNs / FCM senders behind the `PushSender` port; the mobile app registering its token.
 - Per-customer data keys for personal data, so it can be crypto-shredded when the legal retention ends.
 - Back office: staff SSO (OIDC) with WebAuthn, four-eyes on closing accounts by the bank; card representment and arbitration.

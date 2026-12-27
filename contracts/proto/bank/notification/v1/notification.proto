@@ -15,6 +15,17 @@ service NotificationService {
   // Streams notifications created after after_id (from now when empty)
   // until the client goes away.
   rpc Subscribe(SubscribeRequest) returns (stream SubscribeResponse);
+
+  // Registers a phone's push token for the customer. Idempotent by token: the
+  // same token again returns the same device (and re-activates a revoked one).
+  rpc RegisterPushDevice(RegisterPushDeviceRequest) returns (RegisterPushDeviceResponse);
+  // The customer's active devices only.
+  rpc ListPushDevices(ListPushDevicesRequest) returns (ListPushDevicesResponse);
+  // NOT_FOUND when the device is not the customer's. Revoking twice is fine.
+  rpc RevokePushDevice(RevokePushDeviceRequest) returns (RevokePushDeviceResponse);
+  rpc GetPushPreferences(GetPushPreferencesRequest) returns (GetPushPreferencesResponse);
+  // Only the fields that are set change.
+  rpc UpdatePushPreferences(UpdatePushPreferencesRequest) returns (UpdatePushPreferencesResponse);
 }
 
 message Notification {
@@ -82,4 +93,70 @@ message SubscribeRequest {
 
 message SubscribeResponse {
   Notification notification = 1;
+}
+
+message PushDevice {
+  string id = 1;
+  // ios or android.
+  string platform = 2;
+  google.protobuf.Timestamp created_at = 3;
+  // Last time the app registered this token.
+  google.protobuf.Timestamp last_seen_at = 4;
+}
+
+message RegisterPushDeviceRequest {
+  string customer_id = 1;
+  string platform = 2;
+  string token = 3;
+  // Login the app is using (the access token's sid), so that signing out of it
+  // revokes the token. May be empty.
+  string session_id = 4;
+}
+
+message RegisterPushDeviceResponse {
+  PushDevice device = 1;
+  // False when the token was already registered.
+  bool created = 2;
+}
+
+message ListPushDevicesRequest {
+  string customer_id = 1;
+}
+
+message ListPushDevicesResponse {
+  repeated PushDevice devices = 1;
+}
+
+message RevokePushDeviceRequest {
+  string customer_id = 1;
+  string id = 2;
+}
+
+message RevokePushDeviceResponse {}
+
+// What may be pushed, by group: transactions (Pix, transfers, card),
+// security (new access, account status, profile) and billing (credit, boletos).
+message PushPreferences {
+  bool transactions = 1;
+  bool security = 2;
+  bool billing = 3;
+}
+
+message GetPushPreferencesRequest {
+  string customer_id = 1;
+}
+
+message GetPushPreferencesResponse {
+  PushPreferences preferences = 1;
+}
+
+message UpdatePushPreferencesRequest {
+  string customer_id = 1;
+  optional bool transactions = 2;
+  optional bool security = 3;
+  optional bool billing = 4;
+}
+
+message UpdatePushPreferencesResponse {
+  PushPreferences preferences = 1;
 }

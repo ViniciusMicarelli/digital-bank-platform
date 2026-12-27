@@ -28,3 +28,16 @@ func (a *Accounts) Customer(ctx context.Context, id uuid.UUID) (string, error) {
 	}
 	return resp.GetAccount().GetCustomerId(), nil
 }
+
+func (a *Accounts) HasOpenAccount(ctx context.Context, customer string) (bool, error) {
+	resp, err := a.c.ListAccounts(ctx, &accountv1.ListAccountsRequest{CustomerId: customer})
+	if err != nil {
+		return false, err
+	}
+	for _, acc := range resp.GetAccounts() {
+		if acc.GetStatus() != accountv1.AccountStatus_ACCOUNT_STATUS_CLOSED {
+			return true, nil
+		}
+	}
+	return false, nil
+}
