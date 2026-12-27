@@ -148,7 +148,7 @@ export function Card({ children, title, icon: Icon, action, index = 0, style }: 
   )
 }
 
-export function Toggle({ label, value, onChange, description }: { label: string; value: boolean; onChange: (v: boolean) => void; description?: string }) {
+export function Toggle({ label, value, onChange, description, disabled }: { label: string; value: boolean; onChange: (v: boolean) => void; description?: string; disabled?: boolean }) {
   const { c } = useTheme()
   return (
     <View style={[styles.row, { justifyContent: 'space-between', paddingVertical: 6 }]}>
@@ -156,7 +156,7 @@ export function Toggle({ label, value, onChange, description }: { label: string;
         <Txt variant="label">{label}</Txt>
         {description && <Txt variant="caption" tone="muted">{description}</Txt>}
       </View>
-      <Switch accessibilityLabel={label} value={value} onValueChange={onChange} trackColor={{ true: c.brand, false: c.surface3 }} thumbColor="#fff" {...{ activeThumbColor: '#fff' }} />
+      <Switch accessibilityLabel={label} value={value} disabled={disabled} onValueChange={onChange} trackColor={{ true: c.brand, false: c.surface3 }} thumbColor="#fff" {...{ activeThumbColor: '#fff' }} />
     </View>
   )
 }

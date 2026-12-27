@@ -4,7 +4,8 @@ import { LogOut, MonitorSmartphone } from 'lucide-react-native'
 import { useState } from 'react'
 import { View } from 'react-native'
 import { Button, Card, Loading, Muted, Notice, Screen, Txt } from '../components/ui'
-import { api, client } from '../lib/client'
+import { api } from '../lib/client'
+import { signOut } from '../lib/push'
 import { font, useTheme } from '../lib/theme'
 
 /** Where the customer is signed in; ends any other session, or all of them. */
@@ -32,7 +33,7 @@ export default function Devices() {
             </View>
           </View>
           {s.current
-            ? <Button title="Sair" icon={LogOut} variant="ghost" onPress={() => client.logout()} />
+            ? <Button title="Sair" icon={LogOut} variant="ghost" onPress={() => signOut()} />
             : <Button title="Encerrar" variant="ghost" loading={end.isPending && end.variables === s.id} onPress={() => end.mutate(s.id)} />}
         </Card>
       ))}

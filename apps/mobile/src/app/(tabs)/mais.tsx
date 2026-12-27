@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { router } from 'expo-router'
-import { Barcode, Bell, ChevronRight, DoorClosed, FileDown, FileText, LogOut, MonitorSmartphone, Palette, PieChart, PiggyBank, Share2, ShieldCheck, Wallet } from 'lucide-react-native'
+import { Barcode, Bell, BellRing, ChevronRight, DoorClosed, FileDown, FileText, LogOut, MonitorSmartphone, Palette, PieChart, PiggyBank, Share2, ShieldCheck, Wallet } from 'lucide-react-native'
 import { View } from 'react-native'
 import { ThemeSwitch } from '../../components/ThemeSwitch'
 import { Button, Card, Row, Screen, Txt } from '../../components/ui'
-import { api, client } from '../../lib/client'
+import { api } from '../../lib/client'
+import { signOut } from '../../lib/push'
 import { useAccount, useProfile } from '../../lib/queries'
 import { font, useTheme } from '../../lib/theme'
 
@@ -36,6 +37,7 @@ export default function More() {
       )}
       <Card index={1}>
         <Row icon={Bell} tone="brand" title="Notificações" subtitle={unread ? `${unread} não lidas` : 'Tudo lido'} right={chevron} onPress={() => router.push('/notificacoes')} />
+        <Row icon={BellRing} tone="brand" title="Notificações push" subtitle="Escolha o que avisar no celular" right={chevron} onPress={() => router.push('/notificacoes-push')} />
         <Row icon={PiggyBank} tone="brand" title="Caixinhas" subtitle="Guardar dinheiro rendendo todo dia" right={chevron} onPress={() => router.push('/caixinhas')} />
         <Row icon={PieChart} tone="credit" title="Gastos" subtitle="Para onde foi o dinheiro no mês" right={chevron} onPress={() => router.push('/gastos')} />
         <Row icon={Barcode} tone="amber" title="Boletos" subtitle="Pagar e agendar contas" right={chevron} onPress={() => router.push('/boletos')} />
@@ -53,7 +55,7 @@ export default function More() {
       <Card title="Aparência" icon={Palette} index={3}>
         <ThemeSwitch />
       </Card>
-      <Button title="Sair" icon={LogOut} variant="danger" onPress={() => client.logout()} />
+      <Button title="Sair" icon={LogOut} variant="danger" onPress={() => signOut()} />
     </Screen>
   )
 }
