@@ -19,6 +19,7 @@ Tells customers what happened to their money: turns the other services' events i
 | Push devices (`push_devices`, token unique, per customer, max 10 active), registration idempotent by token, revoke; push preferences by group (transactions, security, billing) on top of the master switch | ✅ |
 | Push queue (`push_jobs`): one job per active device, sent by a `PushSender` port with a **sandbox implementation** (no APNs / FCM), retry with backoff, an invalid token revokes the device, payload is a generic title and a deep link only | ✅ |
 | Devices revoked on logout (`identity.session.ended`) and when the customer's last account closes (`account.closed`) | ✅ |
+| Push hardening: another customer's live token is never taken over; preferences updated atomically per group; `security` pushes always on; the attempt is counted when the job is claimed; finished pushes and revoked devices purged after `PUSH_RETENTION` (default 30 days) | ✅ |
 | Real APNs / FCM and e-mail providers, quiet hours | planned |
 
 ## Live Stream Across Replicas

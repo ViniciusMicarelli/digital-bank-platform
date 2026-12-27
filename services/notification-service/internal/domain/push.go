@@ -14,6 +14,13 @@ import (
 // never tried again.
 var ErrInvalidToken = errors.New("push token is no longer valid")
 
+// ErrTokenNotAccepted answers a token another customer still has active. It is
+// an invalid argument like any other bad token, so it does not say the token exists.
+var ErrTokenNotAccepted = fmt.Errorf("%w: this token cannot be registered", ErrInvalidArgument)
+
+// ErrSecurityAlwaysOn is returned when a customer tries to switch security pushes off.
+var ErrSecurityAlwaysOn = fmt.Errorf("%w: security notifications cannot be turned off", ErrInvalidArgument)
+
 // ErrTooManyDevices is returned when a customer has MaxActiveDevices tokens.
 var ErrTooManyDevices = errors.New("too many registered devices")
 
@@ -49,7 +56,7 @@ func (p PushPreferences) Allows(g PushGroup) bool {
 	case GroupTransactions:
 		return p.Transactions
 	case GroupSecurity:
-		return p.Security
+		return true // blocks and new devices are always pushed
 	case GroupBilling:
 		return p.Billing
 	}

@@ -309,6 +309,7 @@ The source of truth for money ([ADR-0005](decisions/0005-double-entry-ledger.md)
 - Each new notification queues one send per active device through a `PushSender` port; only a **sandbox sender** exists (no APNs / FCM, no keys). Transient failures retry with backoff and stop after 5 attempts; an invalid token revokes the device. The payload is a generic title and a deep link, never an amount, CPF or Pix key.
 - Logout (identity-service publishes `identity.session.ended`) and closing the last account revoke the tokens.
 - Contract for the mobile app: `docs/api/README.md` (there is no separate OpenAPI file).
+- Hardening after review: a live token of another customer is refused (not taken over), preferences update atomically per group, `security` pushes cannot be turned off, attempts are counted at claim, and old revoked devices and finished jobs are purged (`PUSH_RETENTION`).
 
 ## Next
 

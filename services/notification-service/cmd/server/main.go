@@ -67,9 +67,10 @@ func main() {
 	}
 	go store.Listen(ctx, log, app.Wake)
 	go app.RunDeliveries(ctx, config.Duration("DELIVERY_INTERVAL", time.Second))
-	go postgres.RunRetention(ctx, pool, log, []postgres.RetentionRule{
+	// Finished pushes and revoked devices are purged after PUSH_RETENTION (default 30 days).
+	go postgres.RunRetention(ctx, pool, log, append([]postgres.RetentionRule{
 		postgres.InboxRetention(30 * 24 * time.Hour),
-	}, time.Hour)
+	}, pgstore.PushRetention(config.Duration("PUSH_RETENTION", 30*24*time.Hour))...), time.Hour)
 
 	srvOpts, err := grpcserver.OptionsFromEnv()
 	if err != nil {

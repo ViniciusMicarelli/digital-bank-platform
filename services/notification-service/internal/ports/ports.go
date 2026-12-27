@@ -41,7 +41,7 @@ type PushJob struct {
 	ID           uuid.UUID
 	Notification domain.Notification
 	Device       domain.PushDevice
-	// Attempts already made.
+	// Attempts made, including the one this claim starts.
 	Attempts int
 }
 
@@ -65,7 +65,9 @@ type PushStore interface {
 	RevokeCustomerDevices(ctx context.Context, customer string) (int, error)
 
 	PushPreferences(ctx context.Context, customer string) (domain.PushPreferences, error)
-	SetPushPreferences(ctx context.Context, customer string, p domain.PushPreferences) error
+	// UpdatePushPreferences changes only the groups that are not nil, atomically
+	// per column; security is always on.
+	UpdatePushPreferences(ctx context.Context, customer string, transactions, billing *bool) (domain.PushPreferences, error)
 
 	// ClaimPushJobs returns up to limit pending jobs due at now for active
 	// devices and leases them until now+lease, so replicas do not send twice.

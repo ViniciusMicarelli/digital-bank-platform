@@ -205,18 +205,13 @@ func (s *Service) PushPreferences(ctx context.Context, customer string) (domain.
 	return s.store.PushPreferences(ctx, customer)
 }
 
-// UpdatePushPreferences changes only the groups that are not nil.
+// UpdatePushPreferences changes only the groups that are not nil. Security
+// pushes are always on: turning them off is refused.
 func (s *Service) UpdatePushPreferences(ctx context.Context, customer string, transactions, security, billing *bool) (domain.PushPreferences, error) {
-	p, err := s.store.PushPreferences(ctx, customer)
-	if err != nil {
-		return p, err
+	if security != nil && !*security {
+		return domain.PushPreferences{}, domain.ErrSecurityAlwaysOn
 	}
-	for ptr, v := range map[*bool]*bool{&p.Transactions: transactions, &p.Security: security, &p.Billing: billing} {
-		if v != nil {
-			*ptr = *v
-		}
-	}
-	return p, s.store.SetPushPreferences(ctx, customer, p)
+	return s.store.UpdatePushPreferences(ctx, customer, transactions, billing)
 }
 
 func (s *Service) SetPreferences(ctx context.Context, customer string, p domain.Preferences) error {
@@ -338,7 +333,7 @@ func (s *Service) DeliverPushOnce(ctx context.Context) int {
 	}
 	sent := 0
 	for _, j := range jobs {
-		attempts := j.Attempts + 1
+		attempts := j.Attempts // counted when the job was claimed
 		err := s.push.SendPush(ctx, j.Device, domain.NewPushMessage(j.Notification))
 		status, next, msg := "SENT", now, ""
 		switch {

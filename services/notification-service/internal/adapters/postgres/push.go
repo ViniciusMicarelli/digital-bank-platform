@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	platformpg "github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/postgres"
 	"github.com/ViniciusMicarelli/digital-bank-platform/services/notification-service/internal/domain"
 	"github.com/ViniciusMicarelli/digital-bank-platform/services/notification-service/internal/ports"
 )
@@ -60,6 +61,11 @@ func (s *Store) registerDevice(ctx context.Context, in domain.PushDevice) (domai
 				WHERE id = $1 RETURNING `+deviceCols, existing.ID, string(in.Platform), in.SessionID))
 			return err
 		}
+		if found && existing.CustomerID != in.CustomerID && existing.RevokedAt == nil {
+			// Another customer's live token: it is never taken over, and the
+			// answer is the one of any token that cannot be used.
+			return domain.ErrTokenNotAccepted
+		}
 		var active int
 		if err := tx.QueryRow(ctx, `SELECT count(*) FROM push_devices WHERE user_id = $1 AND revoked_at IS NULL`, in.CustomerID).Scan(&active); err != nil {
 			return err
@@ -69,9 +75,9 @@ func (s *Store) registerDevice(ctx context.Context, in domain.PushDevice) (domai
 		}
 		created = true
 		if found {
-			// A revoked token, or one the previous owner signed out of and a
-			// new customer now registered: it now belongs to this customer, and
-			// whatever was queued for the old owner is dropped.
+			// A revoked token (the previous owner removed it or signed out): it
+			// now belongs to this customer, and whatever was queued for the old
+			// owner is dropped.
 			if _, err := tx.Exec(ctx, `UPDATE push_jobs SET status = 'CANCELLED', updated_at = now() WHERE device_id = $1 AND status = 'PENDING'`, existing.ID); err != nil {
 				return err
 			}
@@ -165,7 +171,7 @@ func cancelJobs(ctx context.Context, tx pgx.Tx, device uuid.UUID) error {
 
 func (s *Store) PushPreferences(ctx context.Context, customer string) (domain.PushPreferences, error) {
 	p := domain.DefaultPushPreferences
-	err := s.pool.QueryRow(ctx, `SELECT transactions, security, billing FROM push_category_preferences WHERE customer_id = $1`, customer).
+	err := s.pool.QueryRow(ctx, `SELECT transactions, true, billing FROM push_category_preferences WHERE customer_id = $1`, customer).
 		Scan(&p.Transactions, &p.Security, &p.Billing)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.DefaultPushPreferences, nil
@@ -173,16 +179,31 @@ func (s *Store) PushPreferences(ctx context.Context, customer string) (domain.Pu
 	return p, err
 }
 
-func (s *Store) SetPushPreferences(ctx context.Context, customer string, p domain.PushPreferences) error {
-	_, err := s.pool.Exec(ctx, `INSERT INTO push_category_preferences (customer_id, transactions, security, billing) VALUES ($1, $2, $3, $4)
-		ON CONFLICT (customer_id) DO UPDATE SET transactions = $2, security = $3, billing = $4, updated_at = now()`,
-		customer, p.Transactions, p.Security, p.Billing)
-	return err
+// UpdatePushPreferences changes only the groups that are not nil, in one
+// statement, so two concurrent partial updates never overwrite each other.
+// "security" is always on.
+func (s *Store) UpdatePushPreferences(ctx context.Context, customer string, transactions, billing *bool) (domain.PushPreferences, error) {
+	var p domain.PushPreferences
+	err := s.pool.QueryRow(ctx, `INSERT INTO push_category_preferences (customer_id, transactions, security, billing)
+		VALUES ($1, coalesce($2, true), true, coalesce($3, true))
+		ON CONFLICT (customer_id) DO UPDATE SET
+			transactions = coalesce($2, push_category_preferences.transactions),
+			billing      = coalesce($3, push_category_preferences.billing),
+			updated_at   = now()
+		RETURNING transactions, security, billing`, customer, transactions, billing).Scan(&p.Transactions, &p.Security, &p.Billing)
+	return p, err
 }
 
+// ClaimPushJobs leases the due jobs and counts the attempt right away, so a
+// send that crashes the process still uses one of its attempts. A job that
+// already used them all (it crashed on the last one) is closed as FAILED.
 func (s *Store) ClaimPushJobs(ctx context.Context, now time.Time, lease time.Duration, limit int) ([]ports.PushJob, error) {
+	if _, err := s.pool.Exec(ctx, `UPDATE push_jobs SET status = 'FAILED', last_error = coalesce(last_error, 'gave up: the worker stopped during the last attempt'), updated_at = now()
+		WHERE status = 'PENDING' AND attempts >= $2 AND next_attempt_at <= $1`, now, domain.MaxPushAttempts); err != nil {
+		return nil, err
+	}
 	rows, err := s.pool.Query(ctx, `WITH claimed AS (
-			UPDATE push_jobs SET next_attempt_at = $2, updated_at = now() WHERE id IN (
+			UPDATE push_jobs SET attempts = attempts + 1, next_attempt_at = $2, updated_at = now() WHERE id IN (
 				SELECT j.id FROM push_jobs j JOIN push_devices d ON d.id = j.device_id
 				WHERE j.status = 'PENDING' AND j.next_attempt_at <= $1 AND d.revoked_at IS NULL
 				ORDER BY j.next_attempt_at, j.id LIMIT $3 FOR UPDATE OF j SKIP LOCKED)
@@ -215,4 +236,14 @@ func (s *Store) FinishPushJob(ctx context.Context, id uuid.UUID, status string, 
 	_, err := s.pool.Exec(ctx, `UPDATE push_jobs SET status = $2, attempts = $3, next_attempt_at = $4, last_error = nullif($5, ''), updated_at = now()
 		WHERE id = $1 AND status = 'PENDING'`, id, status, attempts, next, lastError)
 	return err
+}
+
+// PushRetention deletes finished pushes, then devices that were revoked and no
+// longer have any push, once they are older than keep.
+func PushRetention(keep time.Duration) []platformpg.RetentionRule {
+	return []platformpg.RetentionRule{
+		{Name: "push_jobs", Table: "push_jobs", Where: "status <> 'PENDING' AND updated_at < $1", Keep: keep},
+		{Name: "push_devices", Table: "push_devices", Keep: keep,
+			Where: "revoked_at < $1 AND NOT EXISTS (SELECT 1 FROM push_jobs j WHERE j.device_id = push_devices.id)"},
+	}
 }

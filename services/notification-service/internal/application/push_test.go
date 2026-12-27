@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/pgtest"
+	platformpg "github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/postgres"
 	pgstore "github.com/ViniciusMicarelli/digital-bank-platform/services/notification-service/internal/adapters/postgres"
 	"github.com/ViniciusMicarelli/digital-bank-platform/services/notification-service/internal/adapters/push"
 	"github.com/ViniciusMicarelli/digital-bank-platform/services/notification-service/internal/application"
@@ -168,7 +169,11 @@ func TestPushRegistrationIsIdempotentAndIsolated(t *testing.T) {
 		t.Fatalf("re-registered device id = %v, want %v", back.ID, first.ID)
 	}
 
-	// A phone handed to another customer stops belonging to the first one.
+	// A phone handed to another customer stops belonging to the first one,
+	// once the first one has let go of it.
+	if err := e.svc.RevokeDevice(ctx, "cust-1", first.ID); err != nil {
+		t.Fatal(err)
+	}
 	moved := e.register(t, "cust-2", tokA, "")
 	if err := e.svc.RevokeDevice(ctx, "cust-1", moved.ID); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("the previous owner must lose the device: %v", err)
@@ -426,5 +431,175 @@ func TestClosingTheLastAccountRevokesTokens(t *testing.T) {
 	e.svc.DeliverPushOnce(ctx)
 	if e.attempts(tokA) != 0 {
 		t.Fatal("pushed to a customer without accounts")
+	}
+}
+
+// A token another customer still has live cannot be taken over, and the refusal
+// looks like any unusable token.
+func TestPushTokenOfAnotherLiveCustomerIsNotTakenOver(t *testing.T) {
+	ctx := context.Background()
+	e := newPushEnv(t)
+	mine := e.register(t, "cust-1", tokA, "session-1")
+
+	_, _, err := e.svc.RegisterDevice(ctx, "cust-2", "ios", tokA, "session-9")
+	if !errors.Is(err, domain.ErrInvalidArgument) || errors.Is(err, domain.ErrNotFound) || errors.Is(err, domain.ErrTooManyDevices) {
+		t.Fatalf("registering another customer's live token = %v, want a plain invalid argument", err)
+	}
+	if strings.Contains(strings.ToLower(err.Error()), "exist") || strings.Contains(strings.ToLower(err.Error()), "already") {
+		t.Fatalf("the refusal says the token exists: %v", err)
+	}
+	if list, _ := e.svc.ListDevices(ctx, "cust-2"); len(list) != 0 {
+		t.Fatalf("cust-2 got a device: %+v", list)
+	}
+	e.pix(t)
+	if n := e.svc.DeliverPushOnce(ctx); n != 1 || e.attempts(tokA) != 1 {
+		t.Fatal("the owner must keep receiving pushes after the attempt")
+	}
+	if list, _ := e.svc.ListDevices(ctx, "cust-1"); len(list) != 1 || list[0].ID != mine.ID {
+		t.Fatalf("owner's devices = %+v", list)
+	}
+
+	// Once the owner signed out of that session the token is free to move.
+	_ = e.svc.HandleEvent(ctx, event(t, "identity.session.ended", map[string]any{"customer_id": "cust-1", "session_id": "session-1"}))
+	moved, created, err := e.svc.RegisterDevice(ctx, "cust-2", "ios", tokA, "session-9")
+	if err != nil || !created || moved.ID != mine.ID {
+		t.Fatalf("after the owner's logout: %+v created=%v err=%v", moved, created, err)
+	}
+}
+
+// Two partial updates at the same time both stick.
+func TestPushPreferencesConcurrentPartialUpdatesKeepBoth(t *testing.T) {
+	ctx := context.Background()
+	e := newPushEnv(t)
+	off := false
+	for i := range 25 {
+		customer := "cust-race-" + strings.Repeat("x", i)
+		var wg sync.WaitGroup
+		for _, set := range []func() error{
+			func() error { _, err := e.svc.UpdatePushPreferences(ctx, customer, &off, nil, nil); return err },
+			func() error { _, err := e.svc.UpdatePushPreferences(ctx, customer, nil, nil, &off); return err },
+		} {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				if err := set(); err != nil {
+					t.Error(err)
+				}
+			}()
+		}
+		wg.Wait()
+		p, err := e.svc.PushPreferences(ctx, customer)
+		if err != nil || p.Transactions || p.Billing || !p.Security {
+			t.Fatalf("round %d: a concurrent update was lost: %+v %v", i, p, err)
+		}
+	}
+}
+
+// Security pushes cannot be switched off.
+func TestPushSecurityIsAlwaysOn(t *testing.T) {
+	ctx := context.Background()
+	e := newPushEnv(t)
+	e.register(t, "cust-1", tokA, "")
+	off, on := false, true
+
+	if _, err := e.svc.UpdatePushPreferences(ctx, "cust-1", nil, &off, nil); !errors.Is(err, domain.ErrInvalidArgument) {
+		t.Fatalf("turning security off = %v, want invalid argument", err)
+	}
+	if _, err := e.svc.UpdatePushPreferences(ctx, "cust-1", &off, &off, &off); !errors.Is(err, domain.ErrInvalidArgument) {
+		t.Fatalf("a mixed update that turns security off = %v", err)
+	}
+	if p, _ := e.svc.PushPreferences(ctx, "cust-1"); !p.Security || !p.Transactions || !p.Billing {
+		t.Fatalf("a refused update must change nothing: %+v", p)
+	}
+	if p, err := e.svc.UpdatePushPreferences(ctx, "cust-1", &off, &on, &off); err != nil || !p.Security || p.Transactions || p.Billing {
+		t.Fatalf("security true is accepted: %+v %v", p, err)
+	}
+	// The database refuses it too, whoever writes.
+	if _, err := e.pool.Exec(ctx, `UPDATE push_category_preferences SET security = false WHERE customer_id = 'cust-1'`); err == nil {
+		t.Fatal("the table accepted security = false")
+	}
+	// With every other group off, a block still reaches the phone.
+	if err := e.svc.HandleEvent(ctx, event(t, "account.blocked", map[string]any{"account_id": e.acc})); err != nil {
+		t.Fatal(err)
+	}
+	if n := e.svc.DeliverPushOnce(ctx); n != 1 {
+		t.Fatalf("security push sent = %d, want 1", n)
+	}
+}
+
+// The attempt is counted when the job is claimed: a worker that dies during the
+// send still used it, and the job cannot be tried forever.
+func TestPushAttemptIsCountedAtClaim(t *testing.T) {
+	ctx := context.Background()
+	e := newPushEnv(t)
+	store := pgstore.NewStore(e.pool)
+	e.register(t, "cust-1", tokA, "")
+	e.pix(t)
+
+	now := e.clock.Now()
+	lease := 2 * time.Minute
+	for want := 1; want <= domain.MaxPushAttempts; want++ {
+		jobs, err := store.ClaimPushJobs(ctx, now, lease, 10)
+		if err != nil || len(jobs) != 1 || jobs[0].Attempts != want {
+			t.Fatalf("claim %d: %d jobs, %v (attempts %v)", want, len(jobs), err, jobs)
+		}
+		// Nobody finishes the job (the process died): it is due again after the lease.
+		if again, _ := store.ClaimPushJobs(ctx, now, lease, 10); len(again) != 0 {
+			t.Fatal("a leased job was claimed twice")
+		}
+		now = now.Add(lease + time.Second)
+	}
+	if jobs, err := store.ClaimPushJobs(ctx, now, lease, 10); err != nil || len(jobs) != 0 {
+		t.Fatalf("a job that used every attempt was claimed again: %v %v", jobs, err)
+	}
+	if st := e.jobStatus(t, tokA); st != "FAILED" {
+		t.Fatalf("job = %s, want FAILED", st)
+	}
+}
+
+// Old finished pushes and revoked devices are purged; live ones never are.
+func TestPushRetentionPurgesOldRevokedDevicesAndFinishedJobs(t *testing.T) {
+	ctx := context.Background()
+	e := newPushEnv(t)
+	live := e.register(t, "cust-1", tokA, "")
+	dead := e.register(t, "cust-1", tokB, "")
+	e.pix(t)
+	e.svc.DeliverPushOnce(ctx) // both sent
+	if err := e.svc.RevokeDevice(ctx, "cust-1", dead.ID); err != nil {
+		t.Fatal(err)
+	}
+	e.pix(t) // a pending push for the live device only
+
+	count := func(q string, args ...any) int {
+		var n int
+		if err := e.pool.QueryRow(ctx, q, args...).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	rules := pgstore.PushRetention(30 * 24 * time.Hour)
+
+	// Too recent: nothing goes.
+	if _, err := platformpg.ApplyRetentionAt(ctx, e.pool, rules, time.Now().Add(29*24*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if count(`SELECT count(*) FROM push_devices`) != 2 || count(`SELECT count(*) FROM push_jobs`) != 3 {
+		t.Fatal("something recent was purged")
+	}
+
+	if _, err := platformpg.ApplyRetentionAt(ctx, e.pool, rules, time.Now().Add(31*24*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if count(`SELECT count(*) FROM push_devices WHERE id = $1`, dead.ID) != 0 {
+		t.Fatal("the old revoked device was kept")
+	}
+	if count(`SELECT count(*) FROM push_devices WHERE id = $1`, live.ID) != 1 {
+		t.Fatal("a live device was purged")
+	}
+	if count(`SELECT count(*) FROM push_jobs WHERE status <> 'PENDING'`) != 0 {
+		t.Fatal("old finished jobs were kept")
+	}
+	if count(`SELECT count(*) FROM push_jobs WHERE status = 'PENDING' AND device_id = $1`, live.ID) != 1 {
+		t.Fatal("a pending job was purged")
 	}
 }
