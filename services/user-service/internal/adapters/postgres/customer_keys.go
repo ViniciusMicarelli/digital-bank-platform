@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"math"
+	"time"
 
 	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/outbox"
 	pg "github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/postgres"
@@ -48,15 +49,15 @@ func lockPIICustomer(ctx context.Context, tx pgx.Tx, customer string) error {
 }
 
 const encryptedProfileSQL = `SELECT p.customer_id,p.full_name,p.cpf_enc,p.birth_date,p.phone_enc,p.address_enc,
- p.kyc_status,p.kyc_reason,p.decided_at,p.updated_at,p.reviewed_by,k.version,k.wrapped_dek
+ p.kyc_status,p.kyc_reason,p.decided_at,p.updated_at,p.reviewed_by,k.version,k.wrapped_dek,p.identity_enc
  FROM profiles p LEFT JOIN customer_data_keys k USING(customer_id) WHERE p.customer_id=$1`
 
 func (s *Store) readProfile(row pgx.Row) (domain.Profile, int64, error) {
 	var p domain.Profile
-	var cpf, phone, address, wrapped []byte
+	var cpf, phone, address, wrapped, identity []byte
 	var version *int64
 	var state string
-	err := row.Scan(&p.CustomerID, &p.FullName, &cpf, &p.BirthDate, &phone, &address, &state, &p.KYCReason, &p.DecidedAt, &p.UpdatedAt, &p.ReviewedBy, &version, &wrapped)
+	err := row.Scan(&p.CustomerID, &p.FullName, &cpf, &p.BirthDate, &phone, &address, &state, &p.KYCReason, &p.DecidedAt, &p.UpdatedAt, &p.ReviewedBy, &version, &wrapped, &identity)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Profile{}, 0, domain.ErrNotFound
 	}
@@ -88,6 +89,20 @@ func (s *Store) readProfile(row pgx.Row) (domain.Profile, int64, error) {
 	if err := json.Unmarshal(addr, &p.Address); err != nil {
 		return domain.Profile{}, 0, secretbox.ErrDecrypt
 	}
+	// Expand phase: absence means an old writer or a row not backfilled yet.
+	// Present but corrupt ciphertext must never fall back to plaintext.
+	if identity != nil {
+		raw, err := key.Open("identity", identity)
+		if err != nil {
+			return domain.Profile{}, 0, err
+		}
+		defer clear(raw)
+		var fields profileIdentity
+		if err := json.Unmarshal(raw, &fields); err != nil {
+			return domain.Profile{}, 0, secretbox.ErrDecrypt
+		}
+		p.FullName, p.BirthDate = fields.FullName, fields.BirthDate
+	}
 	p.CPF, p.Phone, p.KYCStatus = string(doc), string(tel), domain.KYCStatus(state)
 	return p, *version, nil
 }
@@ -115,6 +130,20 @@ func (s *Store) customerKey(ctx context.Context, tx pgx.Tx, customer string) (*s
 	return key, err
 }
 
+type profileIdentity struct {
+	FullName  string    `json:"full_name"`
+	BirthDate time.Time `json:"birth_date"`
+}
+
+func encryptedIdentity(key *secretbox.DataKey, p domain.Profile) ([]byte, error) {
+	raw, err := json.Marshal(profileIdentity{FullName: p.FullName, BirthDate: p.BirthDate})
+	if err != nil {
+		return nil, err
+	}
+	defer clear(raw)
+	return key.Seal("identity", raw), nil
+}
+
 func encryptedFields(key *secretbox.DataKey, p domain.Profile) (cpf, phone, address []byte, err error) {
 	raw, err := json.Marshal(p.Address)
 	if err != nil {
@@ -137,13 +166,17 @@ func (s *Store) Save(ctx context.Context, p domain.Profile, events ...outbox.Mes
 		if err != nil {
 			return err
 		}
+		identity, err := encryptedIdentity(key, p)
+		if err != nil {
+			return err
+		}
 		_, err = tx.Exec(ctx, `INSERT INTO profiles(customer_id,full_name,cpf_enc,cpf_index,birth_date,phone,postal_code,street,number,complement,district,city,state,
-   kyc_status,kyc_reason,decided_at,reviewed_by,phone_enc,address_enc)
-   VALUES($1,$2,$3,$4,$5,'','','','','','','','',$6,$7,$8,$9,$10,$11)
+   kyc_status,kyc_reason,decided_at,reviewed_by,phone_enc,address_enc,identity_enc)
+   VALUES($1,$2,$3,$4,$5,'','','','','','','','',$6,$7,$8,$9,$10,$11,$12)
    ON CONFLICT(customer_id) DO UPDATE SET full_name=$2,cpf_enc=$3,cpf_index=$4,birth_date=$5,
     phone='',postal_code='',street='',number='',complement='',district='',city='',state='',
-    kyc_status=$6,kyc_reason=$7,decided_at=$8,reviewed_by=$9,phone_enc=$10,address_enc=$11,updated_at=now()`,
-			p.CustomerID, p.FullName, cpf, secretbox.BlindIndex(s.indexKey, p.CPF), p.BirthDate, p.KYCStatus, p.KYCReason, p.DecidedAt, p.ReviewedBy, phone, address)
+    kyc_status=$6,kyc_reason=$7,decided_at=$8,reviewed_by=$9,phone_enc=$10,address_enc=$11,identity_enc=$12,updated_at=now()`,
+			p.CustomerID, p.FullName, cpf, secretbox.BlindIndex(s.indexKey, p.CPF), p.BirthDate, p.KYCStatus, p.KYCReason, p.DecidedAt, p.ReviewedBy, phone, address, identity)
 		if err != nil {
 			return err
 		}
@@ -164,12 +197,16 @@ func writeEncrypted(ctx context.Context, tx pgx.Tx, key *secretbox.DataKey, p do
 	if err != nil {
 		return err
 	}
-	_, err = tx.Exec(ctx, `UPDATE profiles SET cpf_enc=$2,phone_enc=$3,address_enc=$4,
-  phone='',postal_code='',street='',number='',complement='',district='',city='',state='' WHERE customer_id=$1`, p.CustomerID, cpf, phone, address)
+	identity, err := encryptedIdentity(key, p)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `UPDATE profiles SET cpf_enc=$2,phone_enc=$3,address_enc=$4,identity_enc=$5,
+  phone='',postal_code='',street='',number='',complement='',district='',city='',state='' WHERE customer_id=$1`, p.CustomerID, cpf, phone, address, identity)
 	return err
 }
 
-// RotateCustomerKey atomically replaces one customer's DEK and all three field
+// RotateCustomerKey atomically replaces one customer's DEK and all four field
 // ciphertexts. No plaintext key or ciphertext is returned or logged. The caller
 // is an operator with database/KMS access, not a public/customer API.
 func (s *Store) RotateCustomerKey(ctx context.Context, customer string) error {
@@ -197,12 +234,12 @@ func (s *Store) RotateCustomerKey(ctx context.Context, customer string) error {
 	return profileError(err)
 }
 
-// BackfillCustomerEncryption upgrades legacy CPFs and clears legacy phone and
-// address columns before the service starts. It is resumable and safe when two
+// BackfillCustomerEncryption upgrades legacy CPFs, clears legacy phone/address
+// columns and adds encrypted identity before the service starts. It is resumable and safe when two
 // replicas start together. A corrupt row stops startup instead of losing data.
 func (s *Store) BackfillCustomerEncryption(ctx context.Context) error {
 	for {
-		rows, err := s.pool.Query(ctx, `SELECT customer_id FROM profiles WHERE phone_enc IS NULL ORDER BY customer_id LIMIT 100`)
+		rows, err := s.pool.Query(ctx, `SELECT customer_id FROM profiles WHERE phone_enc IS NULL OR identity_enc IS NULL ORDER BY customer_id LIMIT 100`)
 		if err != nil {
 			return profileError(err)
 		}
@@ -226,12 +263,39 @@ func (s *Store) backfillCustomer(ctx context.Context, customer string) error {
 		if err := lockPIICustomer(ctx, tx, customer); err != nil {
 			return err
 		}
+		// The row lock also serializes with SQL writers that do not participate
+		// in the advisory lock and may invalidate identity_enc.
+		var legacy bool
+		err := tx.QueryRow(ctx, `SELECT phone_enc IS NULL FROM profiles
+   WHERE customer_id=$1 AND (phone_enc IS NULL OR identity_enc IS NULL) FOR UPDATE`, customer).Scan(&legacy)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if !legacy {
+			p, _, err := s.readProfile(tx.QueryRow(ctx, encryptedProfileSQL, customer))
+			if err != nil {
+				return err
+			}
+			key, err := s.customerKey(ctx, tx, customer)
+			if err != nil {
+				return err
+			}
+			enc, err := encryptedIdentity(key, p)
+			if err != nil {
+				return err
+			}
+			_, err = tx.Exec(ctx, `UPDATE profiles SET identity_enc=$2 WHERE customer_id=$1`, customer, enc)
+			return err
+		}
 		var p domain.Profile
 		var enc []byte
 		a := &p.Address
-		err := tx.QueryRow(ctx, `SELECT customer_id,cpf_enc,phone,postal_code,street,number,complement,district,city,state
+		err = tx.QueryRow(ctx, `SELECT customer_id,full_name,birth_date,cpf_enc,phone,postal_code,street,number,complement,district,city,state
    FROM profiles WHERE customer_id=$1 AND phone_enc IS NULL FOR UPDATE`, customer).
-			Scan(&p.CustomerID, &enc, &p.Phone, &a.PostalCode, &a.Street, &a.Number, &a.Complement, &a.District, &a.City, &a.State)
+			Scan(&p.CustomerID, &p.FullName, &p.BirthDate, &enc, &p.Phone, &a.PostalCode, &a.Street, &a.Number, &a.Complement, &a.District, &a.City, &a.State)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}

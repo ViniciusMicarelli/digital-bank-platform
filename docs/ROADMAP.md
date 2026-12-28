@@ -315,5 +315,5 @@ The source of truth for money ([ADR-0005](decisions/0005-double-entry-ledger.md)
 ## Next
 
 - Store builds (EAS) and the real APNs / FCM senders behind the `PushSender` port; the mobile app registering its token.
-- Per-customer data keys for personal data, so it can be crypto-shredded when the legal retention ends.
+- Per-customer data keys for personal data, so it can be crypto-shredded when the legal retention ends. Done: user-service CPF, phone, address (DB-52) and name, birth date (DB-58 expand). Left (DB-58): contract phase that stops and clears plaintext name and birth date after old binaries drain; identity-service and account-service copies; retention policy; four-eyes shred with key-recreation guard; removed-data API/UI; back-office e2e.
 - Back office: staff SSO (OIDC) with WebAuthn, four-eyes on closing accounts by the bank; card representment and arbitration.
