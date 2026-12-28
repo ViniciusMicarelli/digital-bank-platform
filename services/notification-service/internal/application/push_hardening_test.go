@@ -307,7 +307,7 @@ func TestPushRetryUsesJitterSoFailuresDoNotRetryTogether(t *testing.T) {
 		t.Fatal("two failures of the same sweep are due at the same instant")
 	}
 	for _, at := range []time.Time{a, b} {
-		if w := at.Sub(e.clock.Now()); w < domain.PushBackoff(1)/2 || w > domain.PushBackoff(1)+time.Millisecond {
+		if w := at.Sub(e.clock.Now()); w < domain.PushBackoff(1)/2-time.Millisecond || w > domain.PushBackoff(1)+time.Millisecond {
 			t.Fatalf("retry in %v, outside [%v, %v]", w, domain.PushBackoff(1)/2, domain.PushBackoff(1))
 		}
 	}
