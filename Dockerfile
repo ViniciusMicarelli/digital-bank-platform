@@ -1,5 +1,5 @@
 # Builds any service: docker build --build-arg SERVICE=ledger-service .
-FROM golang:1.27.4-alpine AS build
+FROM golang:1.27.5-alpine AS build
 ARG SERVICE
 WORKDIR /src
 COPY . .
