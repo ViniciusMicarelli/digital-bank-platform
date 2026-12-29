@@ -34,8 +34,12 @@ func NewStore(pool *pgxpool.Pool, kek []byte) (*Store, error) {
 
 var _ ports.Store = (*Store)(nil)
 
+// red strips Postgres server text (column values in Detail) from a store
+// result, so no raw pgx error leaves the store: see pg.Redact.
+func red[T any](v T, err error) (T, error) { return v, pg.Redact(err) }
+
 func (s *Store) InTx(ctx context.Context, fn func(ports.Tx) error) error {
-	return pg.InTx(ctx, s.pool, func(tx pgx.Tx) error { return fn(&txStore{tx: tx, crypt: s.crypt}) })
+	return pg.Redact(pg.InTx(ctx, s.pool, func(tx pgx.Tx) error { return fn(&txStore{tx: tx, crypt: s.crypt}) }))
 }
 
 const credCols = `customer_id, email, full_name, password_hash, totp_secret_enc, totp_enabled,
@@ -59,7 +63,7 @@ func (cr crypt) scanCreds(row pgx.Row) (domain.Credentials, error) {
 }
 
 func (s *Store) InsertCredentials(ctx context.Context, c domain.Credentials, ev outbox.Message) error {
-	return pg.InTx(ctx, s.pool, func(tx pgx.Tx) error {
+	return pg.Redact(pg.InTx(ctx, s.pool, func(tx pgx.Tx) error {
 		role := c.Role
 		if role == "" {
 			role = domain.RoleCustomer
@@ -75,11 +79,11 @@ func (s *Store) InsertCredentials(ctx context.Context, c domain.Credentials, ev 
 			return err
 		}
 		return outbox.Insert(ctx, tx, ev)
-	})
+	}))
 }
 
 func (s *Store) Credentials(ctx context.Context, id uuid.UUID) (domain.Credentials, error) {
-	return s.scanCreds(s.pool.QueryRow(ctx, `SELECT `+credCols+` FROM credentials WHERE customer_id = $1`, id))
+	return red(s.scanCreds(s.pool.QueryRow(ctx, `SELECT `+credCols+` FROM credentials WHERE customer_id = $1`, id)))
 }
 
 const keyCols = `kid, private_key_enc, public_key, created_at`
@@ -94,16 +98,16 @@ func scanKey(row pgx.Row) (ports.StoredKey, error) {
 }
 
 func (s *Store) ActiveKey(ctx context.Context) (ports.StoredKey, error) {
-	return scanKey(s.pool.QueryRow(ctx, `SELECT `+keyCols+` FROM signing_keys WHERE retired_at IS NULL`))
+	return red(scanKey(s.pool.QueryRow(ctx, `SELECT `+keyCols+` FROM signing_keys WHERE retired_at IS NULL`)))
 }
 
 func (s *Store) PublishedKeys(ctx context.Context, now time.Time) ([]ports.StoredKey, error) {
 	rows, err := s.pool.Query(ctx, `SELECT `+keyCols+` FROM signing_keys
 		WHERE expires_at IS NULL OR expires_at > $1 ORDER BY created_at DESC`, now)
 	if err != nil {
-		return nil, err
+		return nil, pg.Redact(err)
 	}
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (ports.StoredKey, error) { return scanKey(r) })
+	return red(pgx.CollectRows(rows, func(r pgx.CollectableRow) (ports.StoredKey, error) { return scanKey(r) }))
 }
 
 func (s *Store) InsertFirstKey(ctx context.Context, k ports.StoredKey) (bool, error) {
@@ -111,11 +115,11 @@ func (s *Store) InsertFirstKey(ctx context.Context, k ports.StoredKey) (bool, er
 	// insert loses and simply uses the winner's key.
 	tag, err := s.pool.Exec(ctx, `INSERT INTO signing_keys (kid, private_key_enc, public_key)
 		VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, k.Kid, k.PrivateKeyEnc, k.PublicKey)
-	return tag.RowsAffected() == 1, err
+	return tag.RowsAffected() == 1, pg.Redact(err)
 }
 
 func (s *Store) RotateKey(ctx context.Context, k ports.StoredKey, grace time.Duration) error {
-	return pg.InTx(ctx, s.pool, func(tx pgx.Tx) error {
+	return pg.Redact(pg.InTx(ctx, s.pool, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `UPDATE signing_keys SET retired_at = now(), expires_at = now() + $1::INTERVAL
 			WHERE retired_at IS NULL`, grace.String()); err != nil {
 			return err
@@ -123,7 +127,7 @@ func (s *Store) RotateKey(ctx context.Context, k ports.StoredKey, grace time.Dur
 		_, err := tx.Exec(ctx, `INSERT INTO signing_keys (kid, private_key_enc, public_key) VALUES ($1, $2, $3)`,
 			k.Kid, k.PrivateKeyEnc, k.PublicKey)
 		return err
-	})
+	}))
 }
 
 type txStore struct {
@@ -218,21 +222,21 @@ func (s *Store) Sessions(ctx context.Context, customer uuid.UUID, since time.Tim
 	rows, err := s.pool.Query(ctx, `SELECT id, customer_id, device, user_agent, ip, created_at, last_used_at FROM sessions
 		WHERE customer_id = $1 AND revoked_at IS NULL AND last_used_at > $2 ORDER BY last_used_at DESC, id DESC LIMIT 50`, customer, since)
 	if err != nil {
-		return nil, err
+		return nil, pg.Redact(err)
 	}
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (domain.Session, error) {
+	return red(pgx.CollectRows(rows, func(r pgx.CollectableRow) (domain.Session, error) {
 		var x domain.Session
 		return x, r.Scan(&x.ID, &x.CustomerID, &x.Device, &x.UserAgent, &x.IP, &x.CreatedAt, &x.LastUsedAt)
-	})
+	}))
 }
 
 // SetRole changes the role of a user (back-office bootstrap).
 func (s *Store) SetRole(ctx context.Context, id uuid.UUID, role domain.Role) error {
 	_, err := s.pool.Exec(ctx, `UPDATE credentials SET role = $2, updated_at = now() WHERE customer_id = $1`, id, role)
-	return err
+	return pg.Redact(err)
 }
 
 // CredentialsByEmail reads a user by e-mail without locking.
 func (s *Store) CredentialsByEmail(ctx context.Context, email string) (domain.Credentials, error) {
-	return s.scanCreds(s.pool.QueryRow(ctx, `SELECT `+credCols+` FROM credentials WHERE `+emailWhere, s.emailIndex(email), email))
+	return red(s.scanCreds(s.pool.QueryRow(ctx, `SELECT `+credCols+` FROM credentials WHERE `+emailWhere, s.emailIndex(email), email)))
 }

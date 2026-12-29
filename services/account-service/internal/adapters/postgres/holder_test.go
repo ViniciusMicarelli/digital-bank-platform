@@ -3,9 +3,12 @@ package postgres_test
 import (
 	"bytes"
 	"context"
+	"errors"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/pgtest"
@@ -194,6 +197,11 @@ func TestHolderFailuresLeaveNoPartialWrite(t *testing.T) {
 	if err == nil {
 		t.Fatal("insert with invalid limits succeeded")
 	}
+	// No raw pgx error (whose Detail holds the failing row) leaves the store.
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) || strings.Contains(err.Error(), "Failing row") {
+		t.Fatalf("raw database error escaped the store: %v", err)
+	}
 	var n int
 	_ = pool.QueryRow(ctx, `SELECT count(*) FROM accounts`).Scan(&n)
 	if n != 0 {
@@ -208,6 +216,8 @@ func TestHolderFailuresLeaveNoPartialWrite(t *testing.T) {
 	}
 	if err := s.BackfillHolderNames(ctx); err == nil {
 		t.Fatal("backfill ignored a failing row")
+	} else if errors.As(err, &pgErr) || strings.Contains(err.Error(), "Poison Row") {
+		t.Fatalf("backfill error leaks the row: %v", err)
 	}
 	if plain, enc := holderRow(t, pool, poison); enc != nil || plain != "Poison Row" {
 		t.Fatal("failed backfill left a partial conversion")

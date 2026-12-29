@@ -1,9 +1,11 @@
 package postgres
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -34,15 +36,28 @@ func newCrypt(kek []byte) (crypt, error) {
 func emailAAD(id uuid.UUID) []byte { return []byte("credential-email:" + id.String()) }
 func nameAAD(id uuid.UUID) []byte  { return []byte("credential-name:" + id.String()) }
 
+// canonicalEmail is the form login looks up: domain.NormalizeEmail. A legacy
+// value that does not validate (it can never log in) falls back to trim and
+// lower-case, so the index is still deterministic. The ciphertext keeps the
+// stored e-mail as written; only the index is canonical.
+func canonicalEmail(email string) string {
+	if n, err := domain.NormalizeEmail(email); err == nil {
+		return n
+	}
+	return strings.ToLower(strings.TrimSpace(email))
+}
+
 func (c crypt) sealEmail(id uuid.UUID, email string) (enc, index []byte) {
-	return c.box.Seal([]byte(email), emailAAD(id)), secretbox.BlindIndex(c.indexKey, email)
+	return c.box.Seal([]byte(email), emailAAD(id)), c.emailIndex(email)
 }
 
 func (c crypt) sealName(id uuid.UUID, name string) []byte {
 	return c.box.Seal([]byte(name), nameAAD(id))
 }
 
-func (c crypt) emailIndex(email string) []byte { return secretbox.BlindIndex(c.indexKey, email) }
+func (c crypt) emailIndex(email string) []byte {
+	return secretbox.BlindIndex(c.indexKey, canonicalEmail(email))
+}
 
 // resolve prefers the ciphertext. A row not backfilled yet (NULL) falls back to
 // the legacy plaintext; a present ciphertext that cannot be decrypted fails
@@ -82,11 +97,11 @@ func (s *Store) BackfillPII(ctx context.Context) error {
 			WHERE customer_id > $1 AND (email_enc IS NULL OR email_index IS NULL OR full_name_enc IS NULL)
 			ORDER BY customer_id LIMIT 100`, after)
 		if err != nil {
-			return err
+			return pg.Redact(err)
 		}
 		ids, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
 		if err != nil {
-			return err
+			return pg.Redact(err)
 		}
 		if len(ids) == 0 {
 			return nil
@@ -101,7 +116,7 @@ func (s *Store) BackfillPII(ctx context.Context) error {
 }
 
 func (s *Store) backfillOne(ctx context.Context, id uuid.UUID) error {
-	return pg.InTx(ctx, s.pool, func(tx pgx.Tx) error {
+	return pg.Redact(pg.InTx(ctx, s.pool, func(tx pgx.Tx) error {
 		var email, name string
 		var emailEnc, emailIdx, nameEnc []byte
 		err := tx.QueryRow(ctx, `SELECT email, full_name, email_enc, email_index, full_name_enc FROM credentials
@@ -112,7 +127,25 @@ func (s *Store) backfillOne(ctx context.Context, id uuid.UUID) error {
 		if err != nil {
 			return err
 		}
-		if emailEnc == nil || emailIdx == nil {
+		// Fail closed: every ciphertext already on the row must decrypt before
+		// anything is written. A corrupt one aborts the run untouched (no self-heal).
+		if emailEnc != nil {
+			raw, err := s.box.Open(emailEnc, emailAAD(id))
+			if err != nil {
+				return fmt.Errorf("backfill credential %s: existing email ciphertext: %w", id, err)
+			}
+			if emailIdx == nil {
+				emailIdx = s.emailIndex(string(raw))
+			} else if !bytes.Equal(emailIdx, s.emailIndex(string(raw))) {
+				return fmt.Errorf("backfill credential %s: email index does not match its ciphertext", id)
+			}
+		}
+		if nameEnc != nil {
+			if _, err := s.box.Open(nameEnc, nameAAD(id)); err != nil {
+				return fmt.Errorf("backfill credential %s: existing name ciphertext: %w", id, err)
+			}
+		}
+		if emailEnc == nil {
 			// Write both together: the index must always match the ciphertext.
 			emailEnc, emailIdx = s.sealEmail(id, email)
 		}
@@ -122,5 +155,5 @@ func (s *Store) backfillOne(ctx context.Context, id uuid.UUID) error {
 		_, err = tx.Exec(ctx, `UPDATE credentials SET email_enc = $2, email_index = $3, full_name_enc = $4 WHERE customer_id = $1`,
 			id, emailEnc, emailIdx, nameEnc)
 		return err
-	})
+	}))
 }

@@ -5,9 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/outbox"
@@ -284,8 +286,13 @@ func TestPIIFailuresLeaveNoPartialWrite(t *testing.T) {
 	if _, err := pool.Exec(ctx, `UPDATE credentials SET email_index=$2 WHERE customer_id=$1`, holder.CustomerID, victimIdx); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.BackfillPII(ctx); err == nil {
+	err := s.BackfillPII(ctx)
+	if err == nil {
 		t.Fatal("backfill ignored a unique violation")
+	}
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) || strings.Contains(err.Error(), "victim@example.com") || strings.Contains(err.Error(), "Vic Tim") {
+		t.Fatalf("backfill error leaks the row: %v", err)
 	}
 	r := rowOf(t, pool, victim.CustomerID)
 	if r.emailEnc != nil || r.idx != nil || r.nameEnc != nil {
@@ -293,5 +300,105 @@ func TestPIIFailuresLeaveNoPartialWrite(t *testing.T) {
 	}
 	if r.email != victim.Email || r.name != victim.FullName {
 		t.Fatal("failed backfill touched the plaintext")
+	}
+}
+
+func TestPIIBackfillNormalizesLegacyEmail(t *testing.T) {
+	s, pool := newStore(t)
+	ctx := context.Background()
+	legacy := newCreds("  Ana.Legacy@Example.COM ", "Ana Legacy")
+	insertLegacy(t, pool, legacy)
+	if err := s.BackfillPII(ctx); err != nil {
+		t.Fatal(err)
+	}
+	// Login looks up the normalized e-mail: it must find the converted row, and
+	// the stored e-mail keeps the form it was written in.
+	got, err := s.CredentialsByEmail(ctx, "ana.legacy@example.com")
+	if err != nil || got.CustomerID != legacy.CustomerID || got.Email != legacy.Email {
+		t.Fatalf("normalized lookup: %+v %v", got, err)
+	}
+	// And the same address cannot be registered again in any spelling.
+	if err := s.InsertCredentials(ctx, newCreds("ana.legacy@example.com", "Impostor"), event(t)); !errors.Is(err, domain.ErrEmailTaken) {
+		t.Fatalf("re-registration: %v", err)
+	}
+	// New rows index the same way whatever spelling reaches the store.
+	n := newCreds("  BRUNO@Example.com", "Bruno")
+	if err := s.InsertCredentials(ctx, n, event(t)); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.CredentialsByEmail(ctx, "bruno@example.com"); err != nil || got.CustomerID != n.CustomerID {
+		t.Fatalf("new row lookup: %+v %v", got, err)
+	}
+}
+
+// The backfill decrypts every ciphertext already on the row and aborts without
+// writing when one is corrupt (fail closed, no self-heal).
+func TestPIIBackfillRefusesCorruptExistingCiphertext(t *testing.T) {
+	good := func(t *testing.T, s *pgstore.Store, pool *pgxpool.Pool, id uuid.UUID) piiRow {
+		t.Helper()
+		_ = s
+		return rowOf(t, pool, id)
+	}
+	for name, setup := range map[string]string{
+		// corrupt e-mail ciphertext, no index, no name copy
+		"corrupt email, no index": `UPDATE credentials SET email_enc='\x0102', email_index=NULL, full_name_enc=NULL WHERE customer_id=$1`,
+		// corrupt e-mail ciphertext, index present, name copy missing
+		"corrupt email, index present": `UPDATE credentials SET email_enc='\x0102', full_name_enc=NULL WHERE customer_id=$1`,
+		// corrupt name ciphertext, e-mail copy missing
+		"corrupt name": `UPDATE credentials SET email_enc=NULL, email_index=NULL, full_name_enc='\x0102' WHERE customer_id=$1`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, pool := newStore(t)
+			ctx := context.Background()
+			c := newCreds("corrupt@example.com", "Cora Rupt")
+			if err := s.InsertCredentials(ctx, c, event(t)); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := pool.Exec(ctx, setup, c.CustomerID); err != nil {
+				t.Fatal(err)
+			}
+			before := good(t, s, pool, c.CustomerID)
+			err := s.BackfillPII(ctx)
+			if err == nil {
+				t.Fatal("backfill accepted a corrupt ciphertext")
+			}
+			if strings.Contains(err.Error(), c.Email) || strings.Contains(err.Error(), c.FullName) {
+				t.Fatalf("error leaks PII: %v", err)
+			}
+			after := good(t, s, pool, c.CustomerID)
+			if !bytes.Equal(before.emailEnc, after.emailEnc) || !bytes.Equal(before.idx, after.idx) || !bytes.Equal(before.nameEnc, after.nameEnc) {
+				t.Fatal("backfill wrote to a row with a corrupt ciphertext")
+			}
+		})
+	}
+}
+
+// Raw Postgres errors carry column values in Detail ("Failing row contains").
+// The store must never hand them out.
+func TestStoreErrorsAreRedacted(t *testing.T) {
+	s, pool := newStore(t)
+	ctx := context.Background()
+	c := newCreds("ana.secret@example.com", "Ana Secreta")
+	c.Role = "NOT_A_ROLE" // violates the role CHECK
+	// Prove the premise: the raw error does expose the row.
+	_, rawErr := pool.Exec(ctx, `INSERT INTO credentials (customer_id,email,full_name,password_hash,role) VALUES ($1,$2,$3,'x','NOT_A_ROLE')`, c.CustomerID, c.Email, c.FullName)
+	var pgErr *pgconn.PgError
+	if !errors.As(rawErr, &pgErr) || !strings.Contains(pgErr.Detail, "ana.secret@example.com") {
+		t.Fatalf("premise: raw error should carry the row, got %+v", rawErr)
+	}
+	for name, err := range map[string]error{
+		"insert": s.InsertCredentials(ctx, c, event(t)),
+	} {
+		if err == nil {
+			t.Fatalf("%s: expected an error", name)
+		}
+		if errors.As(err, &pgErr) {
+			t.Fatalf("%s: raw pgx error escaped the store", name)
+		}
+		for _, secret := range []string{"ana.secret", "Ana Secreta", "Failing row"} {
+			if strings.Contains(err.Error(), secret) {
+				t.Fatalf("%s: error leaks %q: %v", name, secret, err)
+			}
+		}
 	}
 }

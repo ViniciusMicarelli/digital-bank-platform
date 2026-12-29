@@ -140,6 +140,10 @@ func isRetryable(err error) bool {
 // IsUniqueViolation reports whether err is a unique constraint violation,
 // optionally on a specific constraint.
 func IsUniqueViolation(err error, constraint string) bool {
+	var red *RedactedError
+	if errors.As(err, &red) {
+		return red.Code == codeUniqueViolation && (constraint == "" || red.Constraint == constraint)
+	}
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && pgErr.Code == codeUniqueViolation &&
 		(constraint == "" || pgErr.ConstraintName == constraint)

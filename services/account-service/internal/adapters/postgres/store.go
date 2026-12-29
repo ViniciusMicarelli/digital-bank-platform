@@ -57,8 +57,12 @@ func NewStore(pool *pgxpool.Pool, kek []byte) (*Store, error) {
 
 var _ ports.Store = (*Store)(nil)
 
+// red strips Postgres server text (column values in Detail) from a store
+// result, so no raw pgx error leaves the store: see pg.Redact.
+func red[T any](v T, err error) (T, error) { return v, pg.Redact(err) }
+
 func (s *Store) InTx(ctx context.Context, fn func(ports.Tx) error) error {
-	return pg.InTx(ctx, s.pool, func(tx pgx.Tx) error { return fn(&txStore{tx: tx, crypt: s.crypt}) })
+	return pg.Redact(pg.InTx(ctx, s.pool, func(tx pgx.Tx) error { return fn(&txStore{tx: tx, crypt: s.crypt}) }))
 }
 
 type querier interface {
@@ -103,23 +107,23 @@ func (c crypt) scanAccount(row pgx.Row) (domain.Account, error) {
 }
 
 func (s *Store) Account(ctx context.Context, id uuid.UUID) (domain.Account, error) {
-	return s.scanAccount(s.pool.QueryRow(ctx, `SELECT `+accountCols+` FROM accounts WHERE id = $1`, id))
+	return red(s.scanAccount(s.pool.QueryRow(ctx, `SELECT `+accountCols+` FROM accounts WHERE id = $1`, id)))
 }
 
 func (s *Store) AccountsByCustomer(ctx context.Context, customerID string) ([]domain.Account, error) {
 	rows, err := s.pool.Query(ctx, `SELECT `+accountCols+` FROM accounts WHERE customer_id = $1 ORDER BY opened_at`, customerID)
 	if err != nil {
-		return nil, err
+		return nil, pg.Redact(err)
 	}
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (domain.Account, error) { return s.scanAccount(r) })
+	return red(pgx.CollectRows(rows, func(r pgx.CollectableRow) (domain.Account, error) { return s.scanAccount(r) }))
 }
 
 func (s *Store) Limits(ctx context.Context, id uuid.UUID) (domain.Limits, error) {
-	return scanLimits(s.pool.QueryRow(ctx, `SELECT per_transaction, daily, nightly FROM account_limits WHERE account_id = $1`, id))
+	return red(scanLimits(s.pool.QueryRow(ctx, `SELECT per_transaction, daily, nightly FROM account_limits WHERE account_id = $1`, id)))
 }
 
 func (s *Store) Usage(ctx context.Context, id uuid.UUID, day time.Time, night *time.Time) (domain.Usage, error) {
-	return usage(ctx, s.pool, id, day, night)
+	return red(usage(ctx, s.pool, id, day, night))
 }
 
 func scanLimits(row pgx.Row) (domain.Limits, error) {
@@ -224,17 +228,17 @@ func (s *Store) BackfillHolderNames(ctx context.Context) error {
 	for {
 		rows, err := s.pool.Query(ctx, `SELECT id FROM accounts WHERE id > $1 AND holder_name_enc IS NULL ORDER BY id LIMIT 100`, after)
 		if err != nil {
-			return err
+			return pg.Redact(err)
 		}
 		ids, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
 		if err != nil {
-			return err
+			return pg.Redact(err)
 		}
 		if len(ids) == 0 {
 			return nil
 		}
 		for _, id := range ids {
-			err := pg.InTx(ctx, s.pool, func(tx pgx.Tx) error {
+			err := pg.Redact(pg.InTx(ctx, s.pool, func(tx pgx.Tx) error {
 				var name string
 				err := tx.QueryRow(ctx, `SELECT holder_name FROM accounts WHERE id = $1 AND holder_name_enc IS NULL FOR UPDATE`, id).Scan(&name)
 				if errors.Is(err, pgx.ErrNoRows) {
@@ -245,7 +249,7 @@ func (s *Store) BackfillHolderNames(ctx context.Context) error {
 				}
 				_, err = tx.Exec(ctx, `UPDATE accounts SET holder_name_enc = $2 WHERE id = $1`, id, s.sealHolder(id, name))
 				return err
-			})
+			}))
 			if err != nil {
 				return err
 			}
