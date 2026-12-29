@@ -53,6 +53,19 @@ Each login starts a **family**. Refreshing revokes the presented token and issue
 - **Encryption with associated data.** Secrets are encrypted with `aad = "totp:<customer>"` / `"signing-key:<kid>"`, so a ciphertext moved to another row does not decrypt.
 - **The KEK comes from the environment** in this repository; in production it comes from a KMS, and can be rotated thanks to the version byte in every ciphertext ([ADR-0015](../decisions/0015-encryption.md)).
 
+## Personal data at rest (DB-58 expand phase)
+
+Migrations `0006` to `0008` add `email_enc`, `email_index` and `full_name_enc` to `credentials`. New registrations write the ciphertexts **and** the original `email` and `full_name` columns in one statement, and the `email` and `full_name` plaintext columns are still written and read as a fallback. This is the expand phase only.
+
+- **Keys.** Service-wide keys derived from `IDENTITY_KEK` (one for the ciphertexts, one for the e-mail blind index). They are **not per-customer keys**, so this does **not** make the data crypto-shreddable. Who owns customer keys across services is a pending decision.
+- **Context.** Ciphertexts are bound with `credential-email:<customer>` and `credential-name:<customer>`; a ciphertext copied to another customer or field does not open.
+- **Lookup and uniqueness.** Login finds the row by `email_index` (HMAC of the normalized e-mail), or by the plaintext column while the row has no index yet. A unique partial index on `email_index` backs the existing `UNIQUE` on `email`. There is no per-customer key rotation here, so uniqueness does not depend on one.
+- **Reads** prefer the ciphertext and use plaintext only when it is `NULL`. A present ciphertext that fails to decrypt returns an error and never falls back.
+- **Backfill.** On startup `BackfillPII` converts rows lacking the copies, in batches of 100, one transaction per row under a row lock. It writes only missing copies, so repeated and concurrent runs are safe, and a failing row is rolled back whole and stops startup. Rerun it (restart) after the last old binary drained to cover its final inserts. Large tables need rollout sizing because readiness waits for it.
+- **Rolling compatibility.** The preceding binary only inserts plaintext rows (it never edits e-mail or name), so no trigger is needed: those rows are picked up by the backfill and read through the plaintext fallback meanwhile.
+
+Not done: the contract phase (stop writing and clear the plaintext), per-customer keys and cross-service key ownership, retention and shred, and the e-mail in logs, backups and already published events. Do not describe the e-mail or name as erasable yet.
+
 ## gRPC API
 
 Defined in [`contracts/proto/bank/identity/v1/identity.proto`](../../contracts/proto/bank/identity/v1/identity.proto). `RotateSigningKey` is for operators and is not exposed by the gateway.

@@ -28,7 +28,11 @@ func setup(t *testing.T) (*Service, *pgxpool.Pool, *time.Time) {
 	t.Helper()
 	pool := pgtest.NewDB(t, migrations.FS, ".")
 	box, _ := secretbox.New(bytes.Repeat([]byte{1}, 32))
-	svc := New(pgstore.NewStore(pool), box, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	store, err := pgstore.NewStore(pool, bytes.Repeat([]byte{1}, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := New(store, box, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	now := time.Now()
 	svc.now = func() time.Time { return now }
 	if err := svc.EnsureSigningKey(context.Background()); err != nil {

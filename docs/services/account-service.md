@@ -66,6 +66,13 @@ If step 3 fails, retrying with the same key completes it. An orphan ledger accou
 
 - `ledger-service` (gRPC): creates ledger accounts and reads balances
 
+## Personal data at rest (DB-58 expand phase)
+
+- **Holder name.** Migrations `0005`/`0006` add `holder_name_enc` (AES-256-GCM under the service key, bound to `account-holder:<account id>`). New accounts write it and the original `holder_name` together; reads prefer the ciphertext and use the plaintext only when it is `NULL`. A present ciphertext that cannot be decrypted returns an error and never falls back. On startup `BackfillHolderNames` converts the remaining rows (batches of 100, one transaction per row under a row lock, idempotent, existing ciphertexts and `updated_at` untouched, a failing row rolled back whole). Rerun it after the last old binary drained.
+- **Document.** The CPF was already stored only as `document_enc` plus the `document_index` blind index (migrations `0002`/`0003`, bound to `account-document:<account id>`), so no new column or backfill was needed. The document is not unique by design (a customer can hold several accounts); the unique keys are the idempotency key and the account number.
+- **Keys.** Both fields use the service-wide key from `ACCOUNT_KEK`, not per-customer keys. There is no key rotation in this service. This does **not** make them crypto-shreddable; cross-service key ownership, retention and shred are pending decisions.
+- **Still in plaintext:** `holder_name` (until a contract phase), plus copies in the ledger, events, logs and backups.
+
 ## Data
 
 `accounts`, `account_limits`, `outbox`, `inbox`.

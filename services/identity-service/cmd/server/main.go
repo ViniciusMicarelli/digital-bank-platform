@@ -55,7 +55,17 @@ func main() {
 		log.Error("data key", "error", err)
 		os.Exit(1)
 	}
-	store := pgstore.NewStore(pool)
+	store, err := pgstore.NewStore(pool, key)
+	if err != nil {
+		log.Error("store", "error", err)
+		os.Exit(1)
+	}
+	// Expand phase (DB-58): encrypt the e-mail and name copies of legacy rows
+	// before serving. Idempotent; the plaintext columns are kept.
+	if err := store.BackfillPII(ctx); err != nil {
+		log.Error("credential pii backfill failed")
+		os.Exit(1)
+	}
 	app := application.New(store, box, log)
 	usersConn, err := grpcserver.Dial(config.String("USER_ADDR", "127.0.0.1:9012"))
 	if err != nil {

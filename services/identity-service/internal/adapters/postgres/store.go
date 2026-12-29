@@ -17,27 +17,45 @@ import (
 	"github.com/ViniciusMicarelli/digital-bank-platform/services/identity-service/internal/ports"
 )
 
-type Store struct{ pool *pgxpool.Pool }
+type Store struct {
+	pool *pgxpool.Pool
+	crypt
+}
 
-func NewStore(pool *pgxpool.Pool) *Store { return &Store{pool: pool} }
+// NewStore needs the service key-encryption key (32 bytes); the e-mail and name
+// copies are encrypted under keys derived from it (DB-58 expand phase).
+func NewStore(pool *pgxpool.Pool, kek []byte) (*Store, error) {
+	c, err := newCrypt(kek)
+	if err != nil {
+		return nil, err
+	}
+	return &Store{pool: pool, crypt: c}, nil
+}
 
 var _ ports.Store = (*Store)(nil)
 
 func (s *Store) InTx(ctx context.Context, fn func(ports.Tx) error) error {
-	return pg.InTx(ctx, s.pool, func(tx pgx.Tx) error { return fn(&txStore{tx: tx}) })
+	return pg.InTx(ctx, s.pool, func(tx pgx.Tx) error { return fn(&txStore{tx: tx, crypt: s.crypt}) })
 }
 
 const credCols = `customer_id, email, full_name, password_hash, totp_secret_enc, totp_enabled,
-	totp_last_step, failed_attempts, locked_until, role, closed`
+	totp_last_step, failed_attempts, locked_until, role, closed, email_enc, full_name_enc`
 
-func scanCreds(row pgx.Row) (domain.Credentials, error) {
+func (cr crypt) scanCreds(row pgx.Row) (domain.Credentials, error) {
 	var c domain.Credentials
+	var emailEnc, nameEnc []byte
 	err := row.Scan(&c.CustomerID, &c.Email, &c.FullName, &c.PasswordHash, &c.TOTPSecretEnc, &c.TOTPEnabled,
-		&c.TOTPLastStep, &c.FailedAttempts, &c.LockedUntil, &c.Role, &c.Closed)
+		&c.TOTPLastStep, &c.FailedAttempts, &c.LockedUntil, &c.Role, &c.Closed, &emailEnc, &nameEnc)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return c, fmt.Errorf("%w: customer", domain.ErrNotFound)
 	}
-	return c, err
+	if err != nil {
+		return c, err
+	}
+	if err := cr.resolve(&c, emailEnc, nameEnc); err != nil {
+		return domain.Credentials{}, err
+	}
+	return c, nil
 }
 
 func (s *Store) InsertCredentials(ctx context.Context, c domain.Credentials, ev outbox.Message) error {
@@ -46,9 +64,11 @@ func (s *Store) InsertCredentials(ctx context.Context, c domain.Credentials, ev 
 		if role == "" {
 			role = domain.RoleCustomer
 		}
-		_, err := tx.Exec(ctx, `INSERT INTO credentials (customer_id, email, full_name, password_hash, role) VALUES ($1, $2, $3, $4, $5)`,
-			c.CustomerID, c.Email, c.FullName, c.PasswordHash, role)
-		if pg.IsUniqueViolation(err, "credentials_email_key") {
+		emailEnc, emailIdx := s.sealEmail(c.CustomerID, c.Email)
+		_, err := tx.Exec(ctx, `INSERT INTO credentials (customer_id, email, full_name, password_hash, role, email_enc, email_index, full_name_enc)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+			c.CustomerID, c.Email, c.FullName, c.PasswordHash, role, emailEnc, emailIdx, s.sealName(c.CustomerID, c.FullName))
+		if pg.IsUniqueViolation(err, "credentials_email_key") || pg.IsUniqueViolation(err, "credentials_email_index_key") {
 			return domain.ErrEmailTaken
 		}
 		if err != nil {
@@ -59,7 +79,7 @@ func (s *Store) InsertCredentials(ctx context.Context, c domain.Credentials, ev 
 }
 
 func (s *Store) Credentials(ctx context.Context, id uuid.UUID) (domain.Credentials, error) {
-	return scanCreds(s.pool.QueryRow(ctx, `SELECT `+credCols+` FROM credentials WHERE customer_id = $1`, id))
+	return s.scanCreds(s.pool.QueryRow(ctx, `SELECT `+credCols+` FROM credentials WHERE customer_id = $1`, id))
 }
 
 const keyCols = `kid, private_key_enc, public_key, created_at`
@@ -106,14 +126,17 @@ func (s *Store) RotateKey(ctx context.Context, k ports.StoredKey, grace time.Dur
 	})
 }
 
-type txStore struct{ tx pgx.Tx }
+type txStore struct {
+	tx pgx.Tx
+	crypt
+}
 
 func (t *txStore) CredentialsByEmailForUpdate(ctx context.Context, email string) (domain.Credentials, error) {
-	return scanCreds(t.tx.QueryRow(ctx, `SELECT `+credCols+` FROM credentials WHERE email = $1 FOR UPDATE`, email))
+	return t.scanCreds(t.tx.QueryRow(ctx, `SELECT `+credCols+` FROM credentials WHERE `+emailWhere+` FOR UPDATE`, t.emailIndex(email), email))
 }
 
 func (t *txStore) CredentialsForUpdate(ctx context.Context, id uuid.UUID) (domain.Credentials, error) {
-	return scanCreds(t.tx.QueryRow(ctx, `SELECT `+credCols+` FROM credentials WHERE customer_id = $1 FOR UPDATE`, id))
+	return t.scanCreds(t.tx.QueryRow(ctx, `SELECT `+credCols+` FROM credentials WHERE customer_id = $1 FOR UPDATE`, id))
 }
 
 func (t *txStore) SaveCredentials(ctx context.Context, c domain.Credentials) error {
@@ -211,5 +234,5 @@ func (s *Store) SetRole(ctx context.Context, id uuid.UUID, role domain.Role) err
 
 // CredentialsByEmail reads a user by e-mail without locking.
 func (s *Store) CredentialsByEmail(ctx context.Context, email string) (domain.Credentials, error) {
-	return scanCreds(s.pool.QueryRow(ctx, `SELECT `+credCols+` FROM credentials WHERE email = $1`, email))
+	return s.scanCreds(s.pool.QueryRow(ctx, `SELECT `+credCols+` FROM credentials WHERE `+emailWhere, s.emailIndex(email), email))
 }

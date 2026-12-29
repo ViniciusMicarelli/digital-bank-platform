@@ -161,8 +161,9 @@ for pre-DB-52 binaries. No plaintext columns are dropped or cleared by the new
 identity expansion. A later contract phase must stop plaintext identity writes
 and remove/clear those copies before key deletion can erase the identity.
 
-This is **not completion of DB-58 or a crypto-shredding guarantee**. It does not
-change identity-service email/name, account-service holder name/document, prior
+This is **not completion of DB-58 or a crypto-shredding guarantee**. Identity-service email/name and account-service holder name now have
+encrypted copies under service-wide keys (see their pages); it does not
+change prior
 outbox payloads, logs, backups or ledger data. Cross-service key ownership,
 retention duration/start event, coordinated shred with four-eyes authorization,
 removed-data API/UI states and the back-office e2e still need implementation
