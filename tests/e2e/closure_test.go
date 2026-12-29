@@ -71,9 +71,9 @@ func TestAccountClosure(t *testing.T) {
 		t.Fatalf("someone else closing it: %d", status)
 	}
 	closeKey := uuid.NewString()
-	// Closing ends the customer's sessions and password checks, so a new
-	// step-up is refused afterwards: keep this token (valid for 5 minutes)
-	// for the retries below.
+	// Closing closes the customer's credentials, so a new step-up is
+	// refused afterwards; the 5-minute step-up JWT already issued stays
+	// valid. Keep it for the retries below.
 	closeHeaders := stepUpIdem(closeKey)
 	status, closed := ana.call("POST", "/v1/accounts/me/close", map[string]string{"reason": "Mudei de banco"}, closeHeaders)
 	if status != 200 || closed["status"] != "CLOSED" {

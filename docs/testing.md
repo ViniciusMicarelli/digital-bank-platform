@@ -153,7 +153,10 @@ It covers, through the public REST API (gRPC only to audit the ledger):
 - **Outage:** `TestMoneyFlowServiceOutage` freezes `ledger-service` while a Pix
   is sent, then unfreezes it and retries with the same key: one debit, one
   transfer. It needs Docker, so it runs when the script started the stack or
-  when `E2E_COMPOSE_PROJECT` names the running project.
+  when `E2E_COMPOSE_PROJECT` names the running project (a stack you started
+  yourself). The script unpauses `ledger-service` on exit, Ctrl-C or timeout; if
+  you run `go test` directly and it is killed, run
+  `docker compose -p <project> unpause ledger-service`.
 - **Statements:** both sides' statements, paged, list no movement twice and
   add up to the balance.
 - **Closure:** blocked with `BALANCE` and `409 CLOSURE_BLOCKED` while there is

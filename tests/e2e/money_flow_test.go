@@ -312,8 +312,6 @@ type raced struct {
 	err    error
 }
 
-// concurrently runs fn n times at the same instant. Failures are returned, not
-// raised, because testing.T must not be used from other goroutines.
 // run is t.Run that points the helpers at the subtest, so a failure stops
 // only that subtest's goroutine.
 func (mf *moneyFlow) run(name string, fn func(t *testing.T)) {
@@ -325,6 +323,8 @@ func (mf *moneyFlow) run(name string, fn func(t *testing.T)) {
 	})
 }
 
+// concurrently runs fn n times at the same instant. Failures are returned, not
+// raised, because testing.T must not be used from other goroutines.
 func (mf *moneyFlow) concurrently(n int, fn func(i int) (int, map[string]any, error)) []raced {
 	out := make([]raced, n)
 	start := make(chan struct{})

@@ -123,9 +123,9 @@ func TestCustomerMoneyLifecycle(t *testing.T) {
 	empty := lifecycleCall(t, ana, "POST", aPath+"/savings", map[string]string{"name": "Vazia"}, idem(), 201, "")
 	card := lifecycleCall(t, ana, "POST", aPath+"/cards", map[string]string{"kind": "VIRTUAL"}, idem(), 201, "")
 	lifecycleCall(t, bruno, "POST", aPath+"/close", map[string]string{}, withKey(bruno.stepUp()), 404, "")
-	// Closing ends the customer's sessions and password checks, so a new
-	// step-up is refused afterwards: keep this one (valid for 5 minutes) for
-	// the retry below.
+	// Closing closes the customer's credentials, so a new step-up is
+	// refused afterwards; the 5-minute step-up JWT already issued stays
+	// valid. Keep it for the retry below.
 	closeHeaders := withKey(ana.stepUp())
 	closed := lifecycleCall(t, ana, "POST", aPath+"/close", map[string]string{"reason": "Teste de ciclo completo"}, closeHeaders, 200, "")
 	if closed["status"] != "CLOSED" {

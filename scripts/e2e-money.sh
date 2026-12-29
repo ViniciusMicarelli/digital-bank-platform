@@ -12,21 +12,27 @@
 #   GATEWAY_PORT / WEB_PORT               host ports for that stack (default 8000 / 8081)
 #   E2E_COMPOSE_PROJECT=name              project of an already running stack, to also run
 #                                         the outage test (freezes ledger-service)
-#   GATEWAY_URL=http://127.0.0.1:8000     gateway to test
+#   GATEWAY_URL=http://127.0.0.1:8000     gateway to test (default: http://127.0.0.1:$GATEWAY_PORT)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-GATEWAY_URL=${GATEWAY_URL:-http://127.0.0.1:8000}
+GATEWAY_URL=${GATEWAY_URL:-http://127.0.0.1:${GATEWAY_PORT:-8000}}
 PROJECT=${E2E_PROJECT:-digital-bank-e2e-money}
 started=0
 
 cleanup() {
+  # The outage test freezes ledger-service; never leave it frozen after a
+  # timeout or Ctrl-C (also on a stack the user supplied via E2E_COMPOSE_PROJECT).
+  if [[ -n ${E2E_COMPOSE_PROJECT:-} ]]; then
+    docker compose -p "$E2E_COMPOSE_PROJECT" unpause ledger-service >/dev/null 2>&1 || true
+  fi
   if [[ $started == 1 && ${KEEP_STACK:-0} != 1 ]]; then
     echo "▶ removing the stack this run started"
     docker compose -p "$PROJECT" down -v --remove-orphans
   fi
 }
 trap cleanup EXIT
+trap 'exit 130' INT TERM
 
 if ! curl -fsS -o /dev/null "$GATEWAY_URL/healthz" 2>/dev/null; then
   [[ -f infrastructure/certs/ca.pem ]] || make certs
