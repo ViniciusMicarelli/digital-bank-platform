@@ -75,6 +75,15 @@ export const accountRoutes: Route[] = [
     c.save()
     return new Reply(204)
   }],
+  ['GET', '/v1/accounts/me/closure-eligibility', (c) => {
+    const blockers: { code: string; amount?: ReturnType<typeof money>; count?: number }[] = []
+    if (c.availableCents() > 0) blockers.push({ code: 'BALANCE', amount: money(c.availableCents()) })
+    const boxes = c.s.boxes.filter((b) => b.status === 'ACTIVE' && b.movements.reduce((a, m) => a + (m.kind === 'WITHDRAWAL' ? -m.cents : m.cents), 0) > 0)
+    if (boxes.length) blockers.push({ code: 'SAVINGS', count: boxes.length })
+    return { account_id: c.s.account.id, status: 'ACTIVE', can_close: blockers.length === 0, blockers,
+      will_cancel: { pix_schedules: 0, boleto_schedules: c.s.boletoPayments.filter((p) => p.status === 'SCHEDULED').length, pix_automatico: 0, empty_savings_boxes: 0 } }
+  }],
+  ['POST', '/v1/accounts/me/close', () => reject('Encerrar a conta está desligado na demonstração.')],
   ['GET', '/v1/accounts/:id/closure', (c) => {
     const blockers: { code: string; amount?: ReturnType<typeof money>; count?: number }[] = []
     if (c.availableCents() > 0) blockers.push({ code: 'BALANCE', amount: money(c.availableCents()) })

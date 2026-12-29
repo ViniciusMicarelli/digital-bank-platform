@@ -538,14 +538,21 @@ export function lastSeen(iso: string, now = Date.now()): string {
   return d === 1 ? 'há 1 dia' : `há ${d} dias`
 }
 
-export type ClosureBlockerCode = 'BALANCE' | 'SAVINGS' | 'CREDIT_DEBT' | 'PAYMENTS_IN_PROGRESS'
+export type ClosureBlockerCode =
+  | 'BALANCE'
+  | 'SAVINGS'
+  | 'CREDIT_DEBT'
+  | 'UNPAID_INVOICE'
+  | 'ACCOUNT_BLOCKED'
+  | 'ACCOUNT_CLOSED'
+  | 'PAYMENTS_IN_PROGRESS'
 
 /** What stands between an account and its closing. */
 export interface ClosureCheck {
   account_id: string
   status: 'ACTIVE' | 'BLOCKED' | 'CLOSED'
   can_close: boolean
-  blockers: { code: ClosureBlockerCode; amount?: Money; count?: number }[]
+  blockers: { code: ClosureBlockerCode; amount?: Money; count?: number; ids?: string[]; reason?: string }[]
   /** Cancelled when the account is closed. */
   will_cancel: { pix_schedules: number; boleto_schedules: number; pix_automatico: number; empty_savings_boxes: number }
 }
@@ -559,6 +566,16 @@ export function closureBlockerText(b: ClosureCheck['blockers'][number]): { title
       return { title: `${b.count === 1 ? '1 caixinha tem' : `${b.count} caixinhas têm`} ${b.amount ? formatBRL(b.amount) : 'dinheiro'}`, action: 'Resgate ou encerre as caixinhas.', route: '/caixinhas' }
     case 'CREDIT_DEBT':
       return { title: `Há ${b.amount ? formatBRL(b.amount) : 'valores'} a pagar no cartão de crédito`, action: 'Pague a fatura e as parcelas que faltam.', route: '/credito' }
+    case 'UNPAID_INVOICE':
+      return { title: `Há ${b.amount ? formatBRL(b.amount) : 'fatura'} em aberto no cartão de crédito`, action: 'Pague a fatura fechada antes de encerrar.', route: '/credito' }
+    case 'ACCOUNT_BLOCKED':
+      return {
+        title: 'A conta está bloqueada',
+        action: b.reason ? `Motivo: ${b.reason}. Entre em contato com o suporte para desbloquear.` : 'Entre em contato com o suporte para desbloquear a conta.',
+        route: '',
+      }
+    case 'ACCOUNT_CLOSED':
+      return { title: 'Esta conta já está encerrada', action: 'Não é possível encerrar uma conta já encerrada.', route: '' }
     case 'PAYMENTS_IN_PROGRESS':
       return { title: 'Há pagamentos em andamento', action: 'Espere eles terminarem (alguns minutos).', route: '/boletos' }
   }

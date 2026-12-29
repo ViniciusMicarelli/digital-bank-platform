@@ -1,4 +1,4 @@
-import { errorMessage } from '@bank/core'
+import { ApiError, errorMessage } from '@bank/core'
 import { ShieldCheck } from 'lucide-react-native'
 import { useRef, useState } from 'react'
 import { KeyboardAvoidingView, Modal, Platform, StyleSheet, View } from 'react-native'
@@ -8,11 +8,13 @@ import { Button, Field, IconTile, Muted, Notice, Txt } from './ui'
 
 let cached: { token: string; until: number } | null = null
 
-/** confirm() resolves with a step-up token, asking for the password when needed. */
+/** confirm() resolves with a step-up token, asking for the password (and TOTP if active) when needed. */
 export function useStepUp() {
   const { c } = useTheme()
   const [open, setOpen] = useState(false)
   const [password, setPassword] = useState('')
+  const [totp, setTotp] = useState('')
+  const [needsTotp, setNeedsTotp] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const pending = useRef<{ resolve: (t: string) => void; reject: (e: Error) => void } | null>(null)
@@ -20,6 +22,7 @@ export function useStepUp() {
   const confirm = (): Promise<string> => {
     if (cached && cached.until > Date.now()) return Promise.resolve(cached.token)
     setPassword('')
+    setTotp('')
     setError('')
     setOpen(true)
     return new Promise((resolve, reject) => { pending.current = { resolve, reject } })
@@ -27,11 +30,12 @@ export function useStepUp() {
   async function submit() {
     setBusy(true)
     try {
-      const token = await client.stepUp(password)
+      const token = await client.stepUp(password, totp || undefined)
       cached = { token, until: Date.now() + 4 * 60_000 }
       setOpen(false)
       pending.current?.resolve(token)
     } catch (e) {
+      if (e instanceof ApiError && e.code === 'MFA_REQUIRED') setNeedsTotp(true)
       setError(errorMessage(e))
     } finally {
       setBusy(false)
@@ -49,7 +53,17 @@ export function useStepUp() {
           <IconTile icon={ShieldCheck} tone="brand" size={48} />
           <Txt variant="heading" style={{ fontSize: 20 }}>Confirme que é você</Txt>
           <Muted>Por segurança, digite sua senha para continuar.</Muted>
-          <Field label="Senha" secureTextEntry autoFocus value={password} onChangeText={setPassword} onSubmitEditing={submit} />
+          <Field label="Senha" secureTextEntry autoFocus value={password} onChangeText={setPassword} onSubmitEditing={needsTotp ? undefined : submit} />
+          {needsTotp && (
+            <Field
+              label="Código do autenticador"
+              keyboardType="number-pad"
+              maxLength={6}
+              value={totp}
+              onChangeText={(v) => setTotp(v.replace(/\D/g, ''))}
+              onSubmitEditing={submit}
+            />
+          )}
           <Notice>{error}</Notice>
           <Button title="Confirmar" loading={busy} onPress={submit} />
           <Button title="Cancelar" variant="ghost" onPress={close} />

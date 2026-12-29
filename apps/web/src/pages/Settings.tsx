@@ -1,14 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import QRCode from 'qrcode'
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useRef, useState } from 'react'
 import { useAccount, useProfile } from '../app/queries'
 import { MoneyField } from '../components/MoneyField'
-import { DoorClosed, FileDown, KeyRound, LogOut, MonitorSmartphone, Palette, ShieldCheck, SlidersHorizontal, UserRound } from 'lucide-react'
+import { DoorClosed, FileDown, KeyRound, LogOut, MonitorSmartphone, Palette, RefreshCw, ShieldCheck, SlidersHorizontal, UserRound } from 'lucide-react'
 import { ThemeSwitch } from '../components/ThemeSwitch'
 import { Alert, Badge, Button, Field, Modal, PageTitle, Panel } from '../components/ui'
 import { api, logout } from '../lib/api'
 import { withMinDuration } from '../lib/actionTiming'
-import { closureBlockerText, errorMessage, formatBRL, lastSeen, type ClosureCheck, type Session } from '@bank/core'
+import { createSubmissionKey } from '../lib/idempotency'
+import { closureBlockerText, closureWillCancelItems, errorMessage, formatBRL, isDefinitiveClosureError, lastSeen, type ClosureCheck, type Session } from '@bank/core'
 import { Link } from 'react-router'
 import { useStepUp } from '../components/StepUp'
 
@@ -64,43 +65,95 @@ function ClosePanel({ accountId }: { accountId: string }) {
   const qc = useQueryClient()
   const { confirm, modal } = useStepUp()
   const [open, setOpen] = useState(false)
+  const [closed, setClosed] = useState(false)
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
+  const submissionKey = useRef(createSubmissionKey())
+
   const check = useQuery({
-    queryKey: ['closure', accountId],
-    enabled: open,
-    queryFn: () => api<ClosureCheck>('GET', `/v1/accounts/${accountId}/closure`),
+    queryKey: ['closure-eligibility', accountId],
+    enabled: open && !closed,
+    refetchOnWindowFocus: true,
+    queryFn: () => api<ClosureCheck>('GET', '/v1/accounts/me/closure-eligibility'),
   })
+
   const close = useMutation({
-    mutationFn: async () => withMinDuration(api('POST', `/v1/accounts/${accountId}/close`, { body: { reason }, stepUp: await confirm() })),
-    onSuccess: () => { setOpen(false); qc.invalidateQueries() },
-    onError: (e) => { setError(errorMessage(e)); check.refetch() },
+    mutationFn: async () => {
+      const stepUp = await confirm()
+      const idempotent = submissionKey.current.forSubmission(`${accountId}:${reason.trim()}`)
+      return withMinDuration(api('POST', '/v1/accounts/me/close', { body: { reason }, stepUp, idempotent }))
+    },
+    onSuccess: () => {
+      submissionKey.current.reset()
+      setError('')
+      setClosed(true)
+      qc.invalidateQueries()
+    },
+    onError: (e) => {
+      if (e instanceof Error && e.message === 'cancelled') return
+      if (isDefinitiveClosureError(e)) submissionKey.current.reset()
+      setError(errorMessage(e))
+      void check.refetch()
+    },
   })
+
+  function handleCloseModal() {
+    if (closed) {
+      setClosed(false)
+      setOpen(false)
+      void logout()
+      return
+    }
+    setOpen(false)
+  }
+
   const c = check.data
-  const wc = c?.will_cancel
-  const cancels = wc ? [
-    wc.pix_schedules && `${wc.pix_schedules} Pix agendado${wc.pix_schedules > 1 ? 's' : ''}`,
-    wc.boleto_schedules && `${wc.boleto_schedules} boleto${wc.boleto_schedules > 1 ? 's' : ''} agendado${wc.boleto_schedules > 1 ? 's' : ''}`,
-    wc.pix_automatico && `${wc.pix_automatico} autorizaç${wc.pix_automatico > 1 ? 'ões' : 'ão'} de Pix Automático`,
-    wc.empty_savings_boxes && `${wc.empty_savings_boxes} caixinha${wc.empty_savings_boxes > 1 ? 's' : ''} vazia${wc.empty_savings_boxes > 1 ? 's' : ''}`,
-  ].filter(Boolean) as string[] : []
+  const cancels = closureWillCancelItems(c?.will_cancel)
+
   return (
     <Panel title="Encerrar conta" icon={DoorClosed}>
       <p className="mb-4 text-sm text-fg-2">Você pode encerrar sua conta quando quiser. O extrato e os comprovantes continuam disponíveis.</p>
-      <Button variant="secondary" onClick={() => { setError(''); setOpen(true) }}>Encerrar minha conta</Button>
-      <Modal open={open} onClose={() => setOpen(false)} title="Encerrar conta">
-        {check.isLoading || !c ? <p className="text-sm text-muted">Verificando sua conta…</p> : (
+      <Button variant="secondary" onClick={() => { setError(''); setClosed(false); setOpen(true) }}>Encerrar minha conta</Button>
+      <Modal open={open} onClose={handleCloseModal} title={closed ? 'Conta encerrada' : 'Encerrar conta'}>
+        {closed ? (
+          <div className="space-y-4">
+            <Alert tone="green">Sua conta foi encerrada e sua sessão será finalizada.</Alert>
+            <p className="text-sm text-fg-2">
+              Seus cartões foram cancelados e suas chaves Pix foram removidas. Registros de conta e transações continuam guardados pelo prazo exigido por lei.
+            </p>
+            <Button variant="primary" className="w-full" icon={LogOut} onClick={handleCloseModal}>
+              Ir para o login
+            </Button>
+          </div>
+        ) : check.isLoading ? (
+          <p className="text-sm text-muted">Verificando sua conta…</p>
+        ) : check.isError || !c ? (
+          <div className="space-y-4">
+            <Alert>{check.isError ? errorMessage(check.error) : 'Não foi possível verificar as pendências da conta.'}</Alert>
+            <Button variant="secondary" className="w-full" icon={RefreshCw} onClick={() => void check.refetch()}>
+              Tentar de novo
+            </Button>
+          </div>
+        ) : (
           <div className="space-y-4">
             {c.blockers.length > 0 ? (
               <>
-                <p className="text-sm text-fg-2">Antes de encerrar, resolva:</p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm text-fg-2">Antes de encerrar, resolva:</p>
+                  <Button variant="ghost" size="sm" icon={RefreshCw} loading={check.isFetching} onClick={() => void check.refetch()}>
+                    Atualizar
+                  </Button>
+                </div>
                 <ul className="space-y-2">
                   {c.blockers.map((b) => {
                     const t = closureBlockerText(b)
                     return (
                       <li key={b.code} className="rounded-2xl bg-surface-2 px-4 py-3 text-sm">
                         <p className="font-medium text-fg">{t.title}</p>
-                        <p className="text-xs text-muted">{t.action} <Link className="font-medium text-brand-strong" to={t.route} onClick={() => setOpen(false)}>Resolver</Link></p>
+                        <p className="text-xs text-muted">
+                          {t.action}{' '}
+                          {t.route && <Link className="font-medium text-brand-strong" to={t.route} onClick={() => setOpen(false)}>Resolver</Link>}
+                        </p>
                       </li>
                     )
                   })}

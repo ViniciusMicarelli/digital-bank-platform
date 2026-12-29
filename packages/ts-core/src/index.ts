@@ -1,4 +1,5 @@
 export * from './client'
+export * from './closure'
 export * from './errors'
 export * from './money'
 export * from './params'
