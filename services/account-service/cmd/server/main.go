@@ -67,6 +67,12 @@ func main() {
 		log.Error("store", "error", err)
 		os.Exit(1)
 	}
+	// Expand phase (DB-58): encrypt the holder name copy of legacy rows before
+	// serving. Idempotent; the plaintext column is kept.
+	if err := store.BackfillHolderNames(ctx); err != nil {
+		log.Error("holder name backfill failed")
+		os.Exit(1)
+	}
 	app := application.New(store, ledger.New(ledgerv1.NewLedgerServiceClient(ledgerConn)), nil)
 	savingsConn, err := grpcserver.Dial(config.String("SAVINGS_ADDR", "127.0.0.1:9014"))
 	if err != nil {

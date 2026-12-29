@@ -1,6 +1,7 @@
 package application
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -80,7 +81,10 @@ func TestHandleAccountClosedEventIdempotent(t *testing.T) {
 		Type:    "account.closed",
 		Payload: payload,
 	}
-	store := pgstore.NewStore(pool)
+	store, err := pgstore.NewStore(pool, bytes.Repeat([]byte{1}, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := store.HandleAccountEvent(ctx, ev); err != nil {
 		t.Fatal(err)
 	}

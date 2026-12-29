@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/pgtest"
@@ -28,7 +29,11 @@ func setup(t *testing.T) (*Service, *pgxpool.Pool, *time.Time) {
 	t.Helper()
 	pool := pgtest.NewDB(t, migrations.FS, ".")
 	box, _ := secretbox.New(bytes.Repeat([]byte{1}, 32))
-	svc := New(pgstore.NewStore(pool), box, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	store, err := pgstore.NewStore(pool, bytes.Repeat([]byte{1}, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := New(store, box, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	now := time.Now()
 	svc.now = func() time.Time { return now }
 	if err := svc.EnsureSigningKey(context.Background()); err != nil {
@@ -381,5 +386,30 @@ func TestSessions(t *testing.T) {
 	*now = now.Add(domain.RefreshTokenTTL + time.Minute)
 	if list, _ := svc.Sessions(ctx, ana); len(list) != 0 {
 		t.Fatalf("expired = %+v", list)
+	}
+}
+
+// A legacy row written before e-mails were normalized (upper case, padded)
+// must still log in once the backfill has converted it.
+func TestLegacyUnnormalizedEmailLogsInAfterBackfill(t *testing.T) {
+	svc, pool, _ := setup(t)
+	ctx := context.Background()
+	id := uuid.New()
+	if _, err := pool.Exec(ctx, `INSERT INTO credentials (customer_id, email, full_name, password_hash) VALUES ($1, $2, 'Lena Legacy', $3)`,
+		id, "  LENA.Legacy@Example.COM ", domain.HashPassword(password)); err != nil {
+		t.Fatal(err)
+	}
+	store, err := pgstore.NewStore(pool, bytes.Repeat([]byte{1}, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.BackfillPII(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for _, typed := range []string{"lena.legacy@example.com", "Lena.Legacy@Example.com", " LENA.LEGACY@EXAMPLE.COM"} {
+		got, _, err := svc.Login(ctx, typed, password, "", domain.Device{UserAgent: "Phone", IP: "10.0.0.9"})
+		if err != nil || got != id {
+			t.Fatalf("login as %q after backfill: %v %v", typed, got, err)
+		}
 	}
 }

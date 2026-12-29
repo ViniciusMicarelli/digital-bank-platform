@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/inbox"
 	"github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/outbox"
+	pg "github.com/ViniciusMicarelli/digital-bank-platform/packages/go-platform/postgres"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -26,7 +27,7 @@ func (s *Store) HandleAccountEvent(ctx context.Context, ev outbox.Event) error {
 	if err != nil {
 		return fmt.Errorf("closure customer: %w", err)
 	}
-	return inbox.Handle(ctx, s.pool, "identity-service.accounts", ev, func(tx pgx.Tx) error {
+	return pg.Redact(inbox.Handle(ctx, s.pool, "identity-service.accounts", ev, func(tx pgx.Tx) error {
 		// Lock in the same order as login, serializing token issuance with revocation.
 		var customer uuid.UUID
 		if err := tx.QueryRow(ctx, `SELECT customer_id FROM credentials WHERE customer_id=$1 FOR UPDATE`, id).Scan(&customer); err != nil {
@@ -57,5 +58,5 @@ func (s *Store) HandleAccountEvent(ctx context.Context, ev outbox.Event) error {
 			}
 		}
 		return nil
-	})
+	}))
 }
