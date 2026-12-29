@@ -28,12 +28,12 @@ func (s *Store) InTx(ctx context.Context, fn func(ports.Tx) error) error {
 }
 
 const credCols = `customer_id, email, full_name, password_hash, totp_secret_enc, totp_enabled,
-	totp_last_step, failed_attempts, locked_until, role`
+	totp_last_step, failed_attempts, locked_until, role, closed`
 
 func scanCreds(row pgx.Row) (domain.Credentials, error) {
 	var c domain.Credentials
 	err := row.Scan(&c.CustomerID, &c.Email, &c.FullName, &c.PasswordHash, &c.TOTPSecretEnc, &c.TOTPEnabled,
-		&c.TOTPLastStep, &c.FailedAttempts, &c.LockedUntil, &c.Role)
+		&c.TOTPLastStep, &c.FailedAttempts, &c.LockedUntil, &c.Role, &c.Closed)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return c, fmt.Errorf("%w: customer", domain.ErrNotFound)
 	}
@@ -118,8 +118,8 @@ func (t *txStore) CredentialsForUpdate(ctx context.Context, id uuid.UUID) (domai
 
 func (t *txStore) SaveCredentials(ctx context.Context, c domain.Credentials) error {
 	_, err := t.tx.Exec(ctx, `UPDATE credentials
-		SET totp_secret_enc = $2, totp_enabled = $3, totp_last_step = $4, failed_attempts = $5, locked_until = $6, updated_at = now()
-		WHERE customer_id = $1`, c.CustomerID, c.TOTPSecretEnc, c.TOTPEnabled, c.TOTPLastStep, c.FailedAttempts, c.LockedUntil)
+		SET totp_secret_enc = $2, totp_enabled = $3, totp_last_step = $4, failed_attempts = $5, locked_until = $6, closed = $7, updated_at = now()
+		WHERE customer_id = $1`, c.CustomerID, c.TOTPSecretEnc, c.TOTPEnabled, c.TOTPLastStep, c.FailedAttempts, c.LockedUntil, c.Closed)
 	return err
 }
 

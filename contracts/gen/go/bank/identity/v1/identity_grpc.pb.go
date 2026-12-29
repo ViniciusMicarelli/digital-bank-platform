@@ -20,6 +20,7 @@ const _ = grpc.SupportPackageIsVersion9
 
 const (
 	IdentityService_LoginPasskey_FullMethodName        = "/bank.identity.v1.IdentityService/LoginPasskey"
+	IdentityService_CloseCustomer_FullMethodName       = "/bank.identity.v1.IdentityService/CloseCustomer"
 	IdentityService_Register_FullMethodName            = "/bank.identity.v1.IdentityService/Register"
 	IdentityService_Login_FullMethodName               = "/bank.identity.v1.IdentityService/Login"
 	IdentityService_Refresh_FullMethodName             = "/bank.identity.v1.IdentityService/Refresh"
@@ -43,6 +44,8 @@ const (
 type IdentityServiceClient interface {
 	// Verifies a discoverable UV-required passkey through user-service and issues a staff session.
 	LoginPasskey(ctx context.Context, in *LoginPasskeyRequest, opts ...grpc.CallOption) (*LoginPasskeyResponse, error)
+	// Internal only: disable login and revoke every session after account closure.
+	CloseCustomer(ctx context.Context, in *CloseCustomerRequest, opts ...grpc.CallOption) (*CloseCustomerResponse, error)
 	Register(ctx context.Context, in *RegisterRequest, opts ...grpc.CallOption) (*RegisterResponse, error)
 	// Fails with UNAUTHENTICATED and reason INVALID_CREDENTIALS, MFA_REQUIRED,
 	// INVALID_MFA_CODE or ACCOUNT_LOCKED.
@@ -85,6 +88,16 @@ func (c *identityServiceClient) LoginPasskey(ctx context.Context, in *LoginPassk
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(LoginPasskeyResponse)
 	err := c.cc.Invoke(ctx, IdentityService_LoginPasskey_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) CloseCustomer(ctx context.Context, in *CloseCustomerRequest, opts ...grpc.CallOption) (*CloseCustomerResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CloseCustomerResponse)
+	err := c.cc.Invoke(ctx, IdentityService_CloseCustomer_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -220,6 +233,8 @@ func (c *identityServiceClient) RevokeOtherSessions(ctx context.Context, in *Rev
 type IdentityServiceServer interface {
 	// Verifies a discoverable UV-required passkey through user-service and issues a staff session.
 	LoginPasskey(context.Context, *LoginPasskeyRequest) (*LoginPasskeyResponse, error)
+	// Internal only: disable login and revoke every session after account closure.
+	CloseCustomer(context.Context, *CloseCustomerRequest) (*CloseCustomerResponse, error)
 	Register(context.Context, *RegisterRequest) (*RegisterResponse, error)
 	// Fails with UNAUTHENTICATED and reason INVALID_CREDENTIALS, MFA_REQUIRED,
 	// INVALID_MFA_CODE or ACCOUNT_LOCKED.
@@ -260,6 +275,9 @@ type UnimplementedIdentityServiceServer struct{}
 
 func (UnimplementedIdentityServiceServer) LoginPasskey(context.Context, *LoginPasskeyRequest) (*LoginPasskeyResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method LoginPasskey not implemented")
+}
+func (UnimplementedIdentityServiceServer) CloseCustomer(context.Context, *CloseCustomerRequest) (*CloseCustomerResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CloseCustomer not implemented")
 }
 func (UnimplementedIdentityServiceServer) Register(context.Context, *RegisterRequest) (*RegisterResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Register not implemented")
@@ -332,6 +350,24 @@ func _IdentityService_LoginPasskey_Handler(srv interface{}, ctx context.Context,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(IdentityServiceServer).LoginPasskey(ctx, req.(*LoginPasskeyRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_CloseCustomer_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CloseCustomerRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).CloseCustomer(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_CloseCustomer_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).CloseCustomer(ctx, req.(*CloseCustomerRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -562,6 +598,10 @@ var IdentityService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "LoginPasskey",
 			Handler:    _IdentityService_LoginPasskey_Handler,
+		},
+		{
+			MethodName: "CloseCustomer",
+			Handler:    _IdentityService_CloseCustomer_Handler,
 		},
 		{
 			MethodName: "Register",

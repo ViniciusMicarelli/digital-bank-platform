@@ -19,6 +19,7 @@ service AccountService {
   rpc BlockAccount(BlockAccountRequest) returns (BlockAccountResponse);
   rpc UnblockAccount(UnblockAccountRequest) returns (UnblockAccountResponse);
   // Closes the account. Requires a zero ledger balance and no pending holds.
+  rpc GetClosureEligibility(GetClosureEligibilityRequest) returns (GetClosureEligibilityResponse);
   rpc CloseAccount(CloseAccountRequest) returns (CloseAccountResponse);
 
   rpc GetLimits(GetLimitsRequest) returns (GetLimitsResponse);
@@ -136,6 +137,7 @@ message UnblockAccountResponse {
 message CloseAccountRequest {
   string id = 1;
   string reason = 2;
+  string idempotency_key = 3;
 }
 
 message CloseAccountResponse {
@@ -177,3 +179,20 @@ message RestoreLimitRequest {
 }
 
 message RestoreLimitResponse {}
+
+// Exact impediments, aggregated by account-service. No partial results on errors.
+message GetClosureEligibilityRequest {
+  string account_id = 1;
+}
+message ClosureBlocker {
+  string code = 1;
+  int32 count = 2;
+  bank.common.v1.Money amount = 3;
+  repeated string ids = 4;
+  string reason = 5;
+}
+message GetClosureEligibilityResponse {
+  Account account = 1;
+  bool can_close = 2;
+  repeated ClosureBlocker blockers = 3;
+}

@@ -9,6 +9,8 @@ import "google/protobuf/timestamp.proto";
 service IdentityService {
   // Verifies a discoverable UV-required passkey through user-service and issues a staff session.
   rpc LoginPasskey(LoginPasskeyRequest) returns (LoginPasskeyResponse);
+  // Internal only: disable login and revoke every session after account closure.
+  rpc CloseCustomer(CloseCustomerRequest) returns (CloseCustomerResponse);
   rpc Register(RegisterRequest) returns (RegisterResponse);
   // Fails with UNAUTHENTICATED and reason INVALID_CREDENTIALS, MFA_REQUIRED,
   // INVALID_MFA_CODE or ACCOUNT_LOCKED.
@@ -186,3 +188,8 @@ message LoginPasskeyResponse {
   string customer_id = 1;
   TokenPair tokens = 2;
 }
+
+message CloseCustomerRequest {
+  string customer_id = 1;
+}
+message CloseCustomerResponse {}

@@ -54,6 +54,8 @@ const messages: Record<string, string> = {
   SAME_ANALYST: 'Outro analista precisa decidir (quatro olhos).',
   APPROVAL_ALREADY_PENDING: 'Este pedido já está esperando um segundo analista.',
   CLOSURE_BLOCKED: 'Ainda há pendências antes de encerrar a conta.',
+  ACCOUNT_SELECTION_REQUIRED: 'Selecione uma única conta para encerrar.',
+  IDEMPOTENCY_KEY_REQUIRED: 'Não foi possível validar o envio. Tente novamente.',
   NO_SCHEDULE: 'Esta caixinha não tem depósito programado.',
   NOTHING_TO_YIELD: 'Guarde algum valor na caixinha primeiro.',
   RECEIPT_NOT_FOUND: 'Este código não corresponde a um comprovante do Digital Bank.',

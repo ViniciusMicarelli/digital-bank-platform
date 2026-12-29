@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import Notifications from './notificacoes'
 import ConsentsScreen from './consentimentos'
 import Spending from './gastos'
+import CloseAccount from './encerrar-conta'
 
 jest.mock('@tanstack/react-query', () => ({
   useQuery: jest.fn(),
@@ -135,5 +136,66 @@ describe('mobile screens empty and error states', () => {
     expect(html).toContain('Defina quanto quer gastar por mês')
     expect(html).toContain('Nenhum gasto neste mês.')
     expect(html).toContain('Sem compras neste mês.')
+  })
+
+  it('renders CloseAccount happy path with will_cancel summary', () => {
+    mockUseQuery.mockReturnValue({
+      isLoading: false,
+      isError: false,
+      isFetching: false,
+      refetch: jest.fn(),
+      data: {
+        account_id: 'acc-1',
+        status: 'ACTIVE',
+        can_close: true,
+        blockers: [],
+        will_cancel: { pix_schedules: 2, boleto_schedules: 1, pix_automatico: 0, empty_savings_boxes: 1 },
+      },
+    })
+
+    const html = renderToStaticMarkup(<CloseAccount />)
+    expect(html).toContain('Encerrar conta')
+    expect(html).toContain('2 Pix agendados, 1 boleto agendado, 1 caixinha vazia')
+    expect(html).toContain('Encerrar definitivamente')
+  })
+
+  it('renders CloseAccount blockers and error state', () => {
+    mockUseQuery.mockReturnValue({
+      isLoading: false,
+      isError: false,
+      isFetching: false,
+      refetch: jest.fn(),
+      data: {
+        account_id: 'acc-1',
+        status: 'ACTIVE',
+        can_close: false,
+        blockers: [
+          { code: 'BALANCE', amount: { amount: '15.00', currency: 'BRL' } },
+          { code: 'UNPAID_INVOICE', amount: { amount: '90.00', currency: 'BRL' } },
+          { code: 'ACCOUNT_BLOCKED', reason: 'Bloqueio preventivo' },
+        ],
+        will_cancel: { pix_schedules: 0, boleto_schedules: 0, pix_automatico: 0, empty_savings_boxes: 0 },
+      },
+    })
+
+    const blockersHtml = renderToStaticMarkup(<CloseAccount />)
+    expect(blockersHtml).toContain('Antes de encerrar, resolva')
+    expect(blockersHtml).toContain('15,00')
+    expect(blockersHtml).toContain('90,00')
+    expect(blockersHtml).toContain('A conta está bloqueada')
+    expect(blockersHtml).toContain('Bloqueio preventivo')
+
+    mockUseQuery.mockReturnValue({
+      isLoading: false,
+      isError: true,
+      isFetching: false,
+      error: new Error('Falha de rede'),
+      refetch: jest.fn(),
+      data: undefined,
+    })
+
+    const errHtml = renderToStaticMarkup(<CloseAccount />)
+    expect(errHtml).toContain('Sem conexão com o servidor.')
+    expect(errHtml).toContain('Tentar de novo')
   })
 })

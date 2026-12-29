@@ -139,6 +139,9 @@ func (s *Service) Login(ctx context.Context, email, password, code string, devic
 			return err
 		}
 		switch {
+		case c.Closed:
+			loginErr = domain.ErrAccountClosed
+			return nil
 		case c.Locked(now):
 			loginErr = domain.ErrLocked
 			return nil
@@ -197,6 +200,9 @@ func (s *Service) StepUp(ctx context.Context, customer uuid.UUID, password, code
 		}
 		amr := []string{"pwd"}
 		switch {
+		case c.Closed:
+			stepErr = domain.ErrAccountClosed
+			return nil
 		case c.Locked(now):
 			stepErr = domain.ErrLocked
 			return nil
@@ -270,6 +276,9 @@ func (s *Service) Refresh(ctx context.Context, token, ip string) (TokenPair, err
 		c, err := tx.CredentialsForUpdate(ctx, rt.CustomerID)
 		if err != nil {
 			return err
+		}
+		if c.Closed {
+			return domain.ErrAccountClosed
 		}
 		var nextID uuid.UUID
 		if pair, nextID, err = s.issue(ctx, tx, rt.CustomerID, rt.FamilyID, c, now, rt.AMR...); err != nil {
@@ -557,4 +566,32 @@ func (s *Service) RunKeyRotation(ctx context.Context, maxAge time.Duration) {
 		case <-t.C:
 		}
 	}
+}
+
+// CloseCustomer is idempotent and locks credentials before revoking sessions.
+// An account.closed outbox consumer also executes it, recovering a gateway crash.
+func (s *Service) CloseCustomer(ctx context.Context, id uuid.UUID) error {
+	return s.store.InTx(ctx, func(tx ports.Tx) error {
+		c, err := tx.CredentialsForUpdate(ctx, id)
+		if err != nil {
+			return err
+		}
+		c.Closed = true
+		if err := tx.SaveCredentials(ctx, c); err != nil {
+			return err
+		}
+		ids, err := tx.OtherSessions(ctx, id, uuid.Nil)
+		if err != nil {
+			return err
+		}
+		for _, session := range ids {
+			if err := tx.RevokeFamily(ctx, session); err != nil {
+				return err
+			}
+			if err := publishSessionEnded(ctx, tx, id, session); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }

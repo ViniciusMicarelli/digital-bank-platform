@@ -235,6 +235,8 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/accounts/{id}/statement", a.authenticated(a.owned(a.statement)))
 	mux.HandleFunc("GET /v1/accounts/{id}/spending", a.authenticated(a.owned(a.spending)))
 	mux.HandleFunc("GET /v1/accounts/{id}/budgets", a.authenticated(a.owned(a.budgets)))
+	mux.HandleFunc("GET /v1/accounts/me/closure-eligibility", a.authenticated(a.myClosureAccount(a.closureCheck)))
+	mux.HandleFunc("POST /v1/accounts/me/close", a.authenticated(a.steppedUp(a.myClosureAccount(a.closeAccount))))
 	mux.HandleFunc("GET /v1/accounts/{id}/closure", a.authenticated(a.owned(a.closureCheck)))
 	mux.HandleFunc("GET /v1/accounts/{id}/tax-report", a.authenticated(a.owned(a.taxReport)))
 	mux.HandleFunc("POST /v1/accounts/{id}/close", a.authenticated(a.steppedUp(a.owned(a.closeAccount))))
@@ -399,6 +401,10 @@ func (a *API) owned(next func(http.ResponseWriter, *http.Request, *accountv1.Acc
 		}
 		if err != nil {
 			writeGRPCError(w, r.Context(), err)
+			return
+		}
+		if resp.GetAccount().GetStatus() == accountv1.AccountStatus_ACCOUNT_STATUS_CLOSED && r.Method != http.MethodGet && !strings.HasSuffix(r.URL.Path, "/close") {
+			writeError(w, r.Context(), http.StatusForbidden, "ACCOUNT_CLOSED", "account is closed")
 			return
 		}
 		next(w, r, resp.GetAccount())

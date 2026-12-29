@@ -23,6 +23,11 @@ func TestAccountClosure(t *testing.T) {
 		"start_date": saoPaulo(5), "frequency": "MONTHLY", "occurrences": 3}, idem())
 	_, card := ana.call("POST", base+"/cards", map[string]string{"kind": "VIRTUAL"}, idem())
 
+	stepUpIdem := func(k string) map[string]string {
+		h := ana.stepUp()
+		h["Idempotency-Key"] = k
+		return h
+	}
 	codes := func(c map[string]any) map[string]bool {
 		out := map[string]bool{}
 		for _, b := range c["blockers"].([]any) {
@@ -30,14 +35,14 @@ func TestAccountClosure(t *testing.T) {
 		}
 		return out
 	}
-	_, check := ana.call("GET", base+"/closure", nil, nil)
+	_, check := ana.call("GET", "/v1/accounts/me/closure-eligibility", nil, nil)
 	if got := codes(check); check["can_close"] != false || !got["BALANCE"] || !got["SAVINGS"] || len(got) != 2 {
 		t.Fatalf("check = %v", check)
 	}
 	if wc := check["will_cancel"].(map[string]any); wc["pix_schedules"] != float64(1) || wc["empty_savings_boxes"] != float64(1) {
 		t.Fatalf("will cancel = %v", wc)
 	}
-	if status, body := ana.call("POST", base+"/close", map[string]string{}, ana.stepUp()); status != 409 || errCode(body) != "CLOSURE_BLOCKED" {
+	if status, body := ana.call("POST", "/v1/accounts/me/close", map[string]string{}, stepUpIdem(uuid.NewString())); status != 409 || errCode(body) != "CLOSURE_BLOCKED" {
 		t.Fatalf("closing with money in it: %d %v", status, body)
 	}
 
@@ -46,7 +51,7 @@ func TestAccountClosure(t *testing.T) {
 	ana.call("POST", base+"/pix/transfers", map[string]string{"key": "maria@outrobanco.com.br", "amount": "300.00"}, idem())
 	deadline := time.Now().Add(20 * time.Second)
 	for {
-		_, check = ana.call("GET", base+"/closure", nil, nil)
+		_, check = ana.call("GET", "/v1/accounts/me/closure-eligibility", nil, nil)
 		if check["can_close"] == true {
 			break
 		}
@@ -56,16 +61,23 @@ func TestAccountClosure(t *testing.T) {
 		time.Sleep(300 * time.Millisecond)
 	}
 
-	if status, _ := ana.call("POST", base+"/close", map[string]string{}, nil); status != 401 && status != 403 {
+	if status, _ := ana.call("POST", "/v1/accounts/me/close", map[string]string{}, idem()); status != 401 && status != 403 {
 		t.Fatalf("closing without the password again: %d", status)
 	}
 	bruno := login(t, "bruno-encerra-"+uuid.NewString()[:8])
-	if status, _ := bruno.call("POST", base+"/close", map[string]string{}, bruno.stepUp()); status != 404 {
+	brunoHeaders := bruno.stepUp()
+	brunoHeaders["Idempotency-Key"] = uuid.NewString()
+	if status, _ := bruno.call("POST", base+"/close", map[string]string{}, brunoHeaders); status != 404 {
 		t.Fatalf("someone else closing it: %d", status)
 	}
-	status, closed := ana.call("POST", base+"/close", map[string]string{"reason": "Mudei de banco"}, ana.stepUp())
+	closeKey := uuid.NewString()
+	status, closed := ana.call("POST", "/v1/accounts/me/close", map[string]string{"reason": "Mudei de banco"}, stepUpIdem(closeKey))
 	if status != 200 || closed["status"] != "CLOSED" {
 		t.Fatalf("close: %d %v", status, closed)
+	}
+	// Idempotent retry with same key and reason returns 200 CLOSED.
+	if status, retry := ana.call("POST", "/v1/accounts/me/close", map[string]string{"reason": "Mudei de banco"}, stepUpIdem(closeKey)); status != 200 || retry["status"] != "CLOSED" {
+		t.Fatalf("idempotent close retry: %d %v", status, retry)
 	}
 	if _, s := ana.call("GET", base+"/pix/schedules", nil, nil); len(s["schedules"].([]any)) > 0 {
 		for _, x := range s["schedules"].([]any) {
@@ -95,7 +107,7 @@ func TestAccountClosure(t *testing.T) {
 		}
 		time.Sleep(300 * time.Millisecond)
 	}
-	if status, body := ana.call("POST", base+"/close", map[string]string{}, ana.stepUp()); status != 409 || errCode(body) != "ACCOUNT_NOT_ACTIVE" {
-		t.Fatalf("closing twice: %d %v", status, body)
+	if status, body := ana.call("POST", "/v1/accounts/me/close", map[string]string{}, stepUpIdem(uuid.NewString())); status != 409 || errCode(body) != "IDEMPOTENCY_CONFLICT" {
+		t.Fatalf("closing twice with new key: %d %v", status, body)
 	}
 }

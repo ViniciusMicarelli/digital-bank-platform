@@ -1514,6 +1514,86 @@ func (x *LoginPasskeyResponse) GetTokens() *TokenPair {
 	return nil
 }
 
+type CloseCustomerRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CustomerId    string                 `protobuf:"bytes,1,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CloseCustomerRequest) Reset() {
+	*x = CloseCustomerRequest{}
+	mi := &file_bank_identity_v1_identity_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CloseCustomerRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CloseCustomerRequest) ProtoMessage() {}
+
+func (x *CloseCustomerRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_identity_v1_identity_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CloseCustomerRequest.ProtoReflect.Descriptor instead.
+func (*CloseCustomerRequest) Descriptor() ([]byte, []int) {
+	return file_bank_identity_v1_identity_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *CloseCustomerRequest) GetCustomerId() string {
+	if x != nil {
+		return x.CustomerId
+	}
+	return ""
+}
+
+type CloseCustomerResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CloseCustomerResponse) Reset() {
+	*x = CloseCustomerResponse{}
+	mi := &file_bank_identity_v1_identity_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CloseCustomerResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CloseCustomerResponse) ProtoMessage() {}
+
+func (x *CloseCustomerResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_identity_v1_identity_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CloseCustomerResponse.ProtoReflect.Descriptor instead.
+func (*CloseCustomerResponse) Descriptor() ([]byte, []int) {
+	return file_bank_identity_v1_identity_proto_rawDescGZIP(), []int{30}
+}
+
 var File_bank_identity_v1_identity_proto protoreflect.FileDescriptor
 
 const file_bank_identity_v1_identity_proto_rawDesc = "" +
@@ -1619,9 +1699,14 @@ const file_bank_identity_v1_identity_proto_rawDesc = "" +
 	"\x14LoginPasskeyResponse\x12\x1f\n" +
 	"\vcustomer_id\x18\x01 \x01(\tR\n" +
 	"customerId\x123\n" +
-	"\x06tokens\x18\x02 \x01(\v2\x1b.bank.identity.v1.TokenPairR\x06tokens2\x9c\t\n" +
+	"\x06tokens\x18\x02 \x01(\v2\x1b.bank.identity.v1.TokenPairR\x06tokens\"7\n" +
+	"\x14CloseCustomerRequest\x12\x1f\n" +
+	"\vcustomer_id\x18\x01 \x01(\tR\n" +
+	"customerId\"\x17\n" +
+	"\x15CloseCustomerResponse2\xfe\t\n" +
 	"\x0fIdentityService\x12]\n" +
-	"\fLoginPasskey\x12%.bank.identity.v1.LoginPasskeyRequest\x1a&.bank.identity.v1.LoginPasskeyResponse\x12Q\n" +
+	"\fLoginPasskey\x12%.bank.identity.v1.LoginPasskeyRequest\x1a&.bank.identity.v1.LoginPasskeyResponse\x12`\n" +
+	"\rCloseCustomer\x12&.bank.identity.v1.CloseCustomerRequest\x1a'.bank.identity.v1.CloseCustomerResponse\x12Q\n" +
 	"\bRegister\x12!.bank.identity.v1.RegisterRequest\x1a\".bank.identity.v1.RegisterResponse\x12H\n" +
 	"\x05Login\x12\x1e.bank.identity.v1.LoginRequest\x1a\x1f.bank.identity.v1.LoginResponse\x12N\n" +
 	"\aRefresh\x12 .bank.identity.v1.RefreshRequest\x1a!.bank.identity.v1.RefreshResponse\x12K\n" +
@@ -1649,7 +1734,7 @@ func file_bank_identity_v1_identity_proto_rawDescGZIP() []byte {
 	return file_bank_identity_v1_identity_proto_rawDescData
 }
 
-var file_bank_identity_v1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
+var file_bank_identity_v1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
 var file_bank_identity_v1_identity_proto_goTypes = []any{
 	(*TokenPair)(nil),                   // 0: bank.identity.v1.TokenPair
 	(*RegisterRequest)(nil),             // 1: bank.identity.v1.RegisterRequest
@@ -1680,47 +1765,51 @@ var file_bank_identity_v1_identity_proto_goTypes = []any{
 	(*RevokeOtherSessionsResponse)(nil), // 26: bank.identity.v1.RevokeOtherSessionsResponse
 	(*LoginPasskeyRequest)(nil),         // 27: bank.identity.v1.LoginPasskeyRequest
 	(*LoginPasskeyResponse)(nil),        // 28: bank.identity.v1.LoginPasskeyResponse
-	(*timestamppb.Timestamp)(nil),       // 29: google.protobuf.Timestamp
+	(*CloseCustomerRequest)(nil),        // 29: bank.identity.v1.CloseCustomerRequest
+	(*CloseCustomerResponse)(nil),       // 30: bank.identity.v1.CloseCustomerResponse
+	(*timestamppb.Timestamp)(nil),       // 31: google.protobuf.Timestamp
 }
 var file_bank_identity_v1_identity_proto_depIdxs = []int32{
-	29, // 0: bank.identity.v1.TokenPair.access_expires_at:type_name -> google.protobuf.Timestamp
-	29, // 1: bank.identity.v1.TokenPair.refresh_expires_at:type_name -> google.protobuf.Timestamp
+	31, // 0: bank.identity.v1.TokenPair.access_expires_at:type_name -> google.protobuf.Timestamp
+	31, // 1: bank.identity.v1.TokenPair.refresh_expires_at:type_name -> google.protobuf.Timestamp
 	0,  // 2: bank.identity.v1.LoginResponse.tokens:type_name -> bank.identity.v1.TokenPair
 	0,  // 3: bank.identity.v1.RefreshResponse.tokens:type_name -> bank.identity.v1.TokenPair
 	13, // 4: bank.identity.v1.GetJwksResponse.keys:type_name -> bank.identity.v1.Jwk
-	29, // 5: bank.identity.v1.StepUpResponse.expires_at:type_name -> google.protobuf.Timestamp
-	29, // 6: bank.identity.v1.Session.created_at:type_name -> google.protobuf.Timestamp
-	29, // 7: bank.identity.v1.Session.last_used_at:type_name -> google.protobuf.Timestamp
+	31, // 5: bank.identity.v1.StepUpResponse.expires_at:type_name -> google.protobuf.Timestamp
+	31, // 6: bank.identity.v1.Session.created_at:type_name -> google.protobuf.Timestamp
+	31, // 7: bank.identity.v1.Session.last_used_at:type_name -> google.protobuf.Timestamp
 	20, // 8: bank.identity.v1.ListSessionsResponse.sessions:type_name -> bank.identity.v1.Session
 	0,  // 9: bank.identity.v1.LoginPasskeyResponse.tokens:type_name -> bank.identity.v1.TokenPair
 	27, // 10: bank.identity.v1.IdentityService.LoginPasskey:input_type -> bank.identity.v1.LoginPasskeyRequest
-	1,  // 11: bank.identity.v1.IdentityService.Register:input_type -> bank.identity.v1.RegisterRequest
-	3,  // 12: bank.identity.v1.IdentityService.Login:input_type -> bank.identity.v1.LoginRequest
-	5,  // 13: bank.identity.v1.IdentityService.Refresh:input_type -> bank.identity.v1.RefreshRequest
-	7,  // 14: bank.identity.v1.IdentityService.Logout:input_type -> bank.identity.v1.LogoutRequest
-	18, // 15: bank.identity.v1.IdentityService.StepUp:input_type -> bank.identity.v1.StepUpRequest
-	9,  // 16: bank.identity.v1.IdentityService.EnrollTotp:input_type -> bank.identity.v1.EnrollTotpRequest
-	11, // 17: bank.identity.v1.IdentityService.ConfirmTotp:input_type -> bank.identity.v1.ConfirmTotpRequest
-	14, // 18: bank.identity.v1.IdentityService.GetJwks:input_type -> bank.identity.v1.GetJwksRequest
-	16, // 19: bank.identity.v1.IdentityService.RotateSigningKey:input_type -> bank.identity.v1.RotateSigningKeyRequest
-	21, // 20: bank.identity.v1.IdentityService.ListSessions:input_type -> bank.identity.v1.ListSessionsRequest
-	23, // 21: bank.identity.v1.IdentityService.RevokeSession:input_type -> bank.identity.v1.RevokeSessionRequest
-	25, // 22: bank.identity.v1.IdentityService.RevokeOtherSessions:input_type -> bank.identity.v1.RevokeOtherSessionsRequest
-	28, // 23: bank.identity.v1.IdentityService.LoginPasskey:output_type -> bank.identity.v1.LoginPasskeyResponse
-	2,  // 24: bank.identity.v1.IdentityService.Register:output_type -> bank.identity.v1.RegisterResponse
-	4,  // 25: bank.identity.v1.IdentityService.Login:output_type -> bank.identity.v1.LoginResponse
-	6,  // 26: bank.identity.v1.IdentityService.Refresh:output_type -> bank.identity.v1.RefreshResponse
-	8,  // 27: bank.identity.v1.IdentityService.Logout:output_type -> bank.identity.v1.LogoutResponse
-	19, // 28: bank.identity.v1.IdentityService.StepUp:output_type -> bank.identity.v1.StepUpResponse
-	10, // 29: bank.identity.v1.IdentityService.EnrollTotp:output_type -> bank.identity.v1.EnrollTotpResponse
-	12, // 30: bank.identity.v1.IdentityService.ConfirmTotp:output_type -> bank.identity.v1.ConfirmTotpResponse
-	15, // 31: bank.identity.v1.IdentityService.GetJwks:output_type -> bank.identity.v1.GetJwksResponse
-	17, // 32: bank.identity.v1.IdentityService.RotateSigningKey:output_type -> bank.identity.v1.RotateSigningKeyResponse
-	22, // 33: bank.identity.v1.IdentityService.ListSessions:output_type -> bank.identity.v1.ListSessionsResponse
-	24, // 34: bank.identity.v1.IdentityService.RevokeSession:output_type -> bank.identity.v1.RevokeSessionResponse
-	26, // 35: bank.identity.v1.IdentityService.RevokeOtherSessions:output_type -> bank.identity.v1.RevokeOtherSessionsResponse
-	23, // [23:36] is the sub-list for method output_type
-	10, // [10:23] is the sub-list for method input_type
+	29, // 11: bank.identity.v1.IdentityService.CloseCustomer:input_type -> bank.identity.v1.CloseCustomerRequest
+	1,  // 12: bank.identity.v1.IdentityService.Register:input_type -> bank.identity.v1.RegisterRequest
+	3,  // 13: bank.identity.v1.IdentityService.Login:input_type -> bank.identity.v1.LoginRequest
+	5,  // 14: bank.identity.v1.IdentityService.Refresh:input_type -> bank.identity.v1.RefreshRequest
+	7,  // 15: bank.identity.v1.IdentityService.Logout:input_type -> bank.identity.v1.LogoutRequest
+	18, // 16: bank.identity.v1.IdentityService.StepUp:input_type -> bank.identity.v1.StepUpRequest
+	9,  // 17: bank.identity.v1.IdentityService.EnrollTotp:input_type -> bank.identity.v1.EnrollTotpRequest
+	11, // 18: bank.identity.v1.IdentityService.ConfirmTotp:input_type -> bank.identity.v1.ConfirmTotpRequest
+	14, // 19: bank.identity.v1.IdentityService.GetJwks:input_type -> bank.identity.v1.GetJwksRequest
+	16, // 20: bank.identity.v1.IdentityService.RotateSigningKey:input_type -> bank.identity.v1.RotateSigningKeyRequest
+	21, // 21: bank.identity.v1.IdentityService.ListSessions:input_type -> bank.identity.v1.ListSessionsRequest
+	23, // 22: bank.identity.v1.IdentityService.RevokeSession:input_type -> bank.identity.v1.RevokeSessionRequest
+	25, // 23: bank.identity.v1.IdentityService.RevokeOtherSessions:input_type -> bank.identity.v1.RevokeOtherSessionsRequest
+	28, // 24: bank.identity.v1.IdentityService.LoginPasskey:output_type -> bank.identity.v1.LoginPasskeyResponse
+	30, // 25: bank.identity.v1.IdentityService.CloseCustomer:output_type -> bank.identity.v1.CloseCustomerResponse
+	2,  // 26: bank.identity.v1.IdentityService.Register:output_type -> bank.identity.v1.RegisterResponse
+	4,  // 27: bank.identity.v1.IdentityService.Login:output_type -> bank.identity.v1.LoginResponse
+	6,  // 28: bank.identity.v1.IdentityService.Refresh:output_type -> bank.identity.v1.RefreshResponse
+	8,  // 29: bank.identity.v1.IdentityService.Logout:output_type -> bank.identity.v1.LogoutResponse
+	19, // 30: bank.identity.v1.IdentityService.StepUp:output_type -> bank.identity.v1.StepUpResponse
+	10, // 31: bank.identity.v1.IdentityService.EnrollTotp:output_type -> bank.identity.v1.EnrollTotpResponse
+	12, // 32: bank.identity.v1.IdentityService.ConfirmTotp:output_type -> bank.identity.v1.ConfirmTotpResponse
+	15, // 33: bank.identity.v1.IdentityService.GetJwks:output_type -> bank.identity.v1.GetJwksResponse
+	17, // 34: bank.identity.v1.IdentityService.RotateSigningKey:output_type -> bank.identity.v1.RotateSigningKeyResponse
+	22, // 35: bank.identity.v1.IdentityService.ListSessions:output_type -> bank.identity.v1.ListSessionsResponse
+	24, // 36: bank.identity.v1.IdentityService.RevokeSession:output_type -> bank.identity.v1.RevokeSessionResponse
+	26, // 37: bank.identity.v1.IdentityService.RevokeOtherSessions:output_type -> bank.identity.v1.RevokeOtherSessionsResponse
+	24, // [24:38] is the sub-list for method output_type
+	10, // [10:24] is the sub-list for method input_type
 	10, // [10:10] is the sub-list for extension type_name
 	10, // [10:10] is the sub-list for extension extendee
 	0,  // [0:10] is the sub-list for field type_name
@@ -1737,7 +1826,7 @@ func file_bank_identity_v1_identity_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_bank_identity_v1_identity_proto_rawDesc), len(file_bank_identity_v1_identity_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   29,
+			NumMessages:   31,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -21,10 +21,11 @@ const (
 )
 
 type Service struct {
-	store  ports.Store
-	ledger ports.Ledger
-	users  ports.Users
-	now    func() time.Time
+	store    ports.Store
+	ledger   ports.Ledger
+	users    ports.Users
+	products ports.ClosureProducts
+	now      func() time.Time
 }
 
 // RequireKYC makes accounts open only for customers user-service verified,
@@ -121,19 +122,88 @@ func (s *Service) Unblock(ctx context.Context, id uuid.UUID) (domain.Account, er
 // Close requires a zero ledger balance with nothing held. The account row is
 // locked while the balance is checked, so no limit can be consumed meanwhile.
 func (s *Service) Close(ctx context.Context, id uuid.UUID, reason string) (domain.Account, error) {
-	return s.transition(ctx, id, "account.closed", func(a *domain.Account) error {
-		if a.Status != domain.StatusActive {
-			return a.Close(reason, s.now())
-		}
-		b, err := s.ledger.Balance(ctx, id)
+	return s.CloseWithKey(ctx, id, reason, "")
+}
+
+// RequireClosureProducts installs the fail-closed cross-service checks.
+func (s *Service) RequireClosureProducts(p ports.ClosureProducts) { s.products = p }
+
+func (s *Service) ClosureEligibility(ctx context.Context, id uuid.UUID) (domain.Account, []ports.ClosureBlocker, error) {
+	a, err := s.store.Account(ctx, id)
+	if err != nil {
+		return a, nil, err
+	}
+	blockers, err := s.closureBlockers(ctx, a)
+	return a, blockers, err
+}
+
+func (s *Service) closureBlockers(ctx context.Context, a domain.Account) ([]ports.ClosureBlocker, error) {
+	blockers := []ports.ClosureBlocker{}
+	if a.Status == domain.StatusBlocked {
+		blockers = append(blockers, ports.ClosureBlocker{Code: "ACCOUNT_BLOCKED", Reason: a.StatusReason})
+	}
+	if a.Status == domain.StatusClosed {
+		return append(blockers, ports.ClosureBlocker{Code: "ACCOUNT_CLOSED"}), nil
+	}
+	b, err := s.ledger.Balance(ctx, a.ID)
+	if err != nil {
+		return nil, err
+	}
+	if !b.Posted.IsZero() || !b.Pending.IsZero() {
+		blockers = append(blockers, ports.ClosureBlocker{Code: "BALANCE", Minor: b.Posted.Minor()})
+	}
+	if s.products != nil {
+		more, err := s.products.Blockers(ctx, a.ID)
 		if err != nil {
-			return fmt.Errorf("read ledger balance: %w", err)
+			return nil, err
 		}
-		if !b.Posted.IsZero() || !b.Pending.IsZero() {
-			return fmt.Errorf("%w: posted %s, pending %s", domain.ErrBalanceNotZero, b.Posted.Decimal(), b.Pending.Decimal())
+		blockers = append(blockers, more...)
+	}
+	return blockers, nil
+}
+
+// CloseWithKey serializes concurrent requests with the account row lock. The
+// successful key and canonical reason are persisted with CLOSED and its outbox
+// audit event; retries neither recheck products nor publish a second event.
+func (s *Service) CloseWithKey(ctx context.Context, id uuid.UUID, reason, key string) (domain.Account, error) {
+	var a domain.Account
+	err := s.store.InTx(ctx, func(tx ports.Tx) error {
+		var err error
+		a, err = tx.AccountForUpdate(ctx, id)
+		if err != nil {
+			return err
 		}
-		return a.Close(reason, s.now())
+		if a.Status == domain.StatusClosed && key != "" {
+			if a.ClosureKey != key || a.StatusReason != reason {
+				return domain.ErrIdempotencyConflict
+			}
+			return nil
+		}
+		if a.Status != domain.StatusActive {
+			return domain.ErrNotActive
+		}
+		blockers, err := s.closureBlockers(ctx, a)
+		if err != nil {
+			return err
+		}
+		for _, b := range blockers {
+			if b.Code == "BALANCE" {
+				return domain.ErrBalanceNotZero
+			}
+		}
+		if len(blockers) != 0 {
+			return domain.ErrClosureBlocked
+		}
+		if err := a.Close(reason, s.now()); err != nil {
+			return err
+		}
+		a.ClosureKey = key
+		if err := tx.UpdateAccount(ctx, a); err != nil {
+			return err
+		}
+		return s.publish(ctx, tx, "account.closed", a)
 	})
+	return a, err
 }
 
 func (s *Service) transition(ctx context.Context, id uuid.UUID, event string, change func(*domain.Account) error) (domain.Account, error) {

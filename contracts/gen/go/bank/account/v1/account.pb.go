@@ -998,11 +998,12 @@ func (x *UnblockAccountResponse) GetAccount() *Account {
 }
 
 type CloseAccountRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Reason        string                 `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Id             string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Reason         string                 `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	IdempotencyKey string                 `protobuf:"bytes,3,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *CloseAccountRequest) Reset() {
@@ -1045,6 +1046,13 @@ func (x *CloseAccountRequest) GetId() string {
 func (x *CloseAccountRequest) GetReason() string {
 	if x != nil {
 		return x.Reason
+	}
+	return ""
+}
+
+func (x *CloseAccountRequest) GetIdempotencyKey() string {
+	if x != nil {
+		return x.IdempotencyKey
 	}
 	return ""
 }
@@ -1478,6 +1486,187 @@ func (*RestoreLimitResponse) Descriptor() ([]byte, []int) {
 	return file_bank_account_v1_account_proto_rawDescGZIP(), []int{26}
 }
 
+// Exact impediments, aggregated by account-service. No partial results on errors.
+type GetClosureEligibilityRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetClosureEligibilityRequest) Reset() {
+	*x = GetClosureEligibilityRequest{}
+	mi := &file_bank_account_v1_account_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetClosureEligibilityRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetClosureEligibilityRequest) ProtoMessage() {}
+
+func (x *GetClosureEligibilityRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_account_v1_account_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetClosureEligibilityRequest.ProtoReflect.Descriptor instead.
+func (*GetClosureEligibilityRequest) Descriptor() ([]byte, []int) {
+	return file_bank_account_v1_account_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *GetClosureEligibilityRequest) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+type ClosureBlocker struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Code          string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
+	Count         int32                  `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
+	Amount        *v1.Money              `protobuf:"bytes,3,opt,name=amount,proto3" json:"amount,omitempty"`
+	Ids           []string               `protobuf:"bytes,4,rep,name=ids,proto3" json:"ids,omitempty"`
+	Reason        string                 `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ClosureBlocker) Reset() {
+	*x = ClosureBlocker{}
+	mi := &file_bank_account_v1_account_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClosureBlocker) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClosureBlocker) ProtoMessage() {}
+
+func (x *ClosureBlocker) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_account_v1_account_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClosureBlocker.ProtoReflect.Descriptor instead.
+func (*ClosureBlocker) Descriptor() ([]byte, []int) {
+	return file_bank_account_v1_account_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *ClosureBlocker) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+func (x *ClosureBlocker) GetCount() int32 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
+func (x *ClosureBlocker) GetAmount() *v1.Money {
+	if x != nil {
+		return x.Amount
+	}
+	return nil
+}
+
+func (x *ClosureBlocker) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
+func (x *ClosureBlocker) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+type GetClosureEligibilityResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Account       *Account               `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
+	CanClose      bool                   `protobuf:"varint,2,opt,name=can_close,json=canClose,proto3" json:"can_close,omitempty"`
+	Blockers      []*ClosureBlocker      `protobuf:"bytes,3,rep,name=blockers,proto3" json:"blockers,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetClosureEligibilityResponse) Reset() {
+	*x = GetClosureEligibilityResponse{}
+	mi := &file_bank_account_v1_account_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetClosureEligibilityResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetClosureEligibilityResponse) ProtoMessage() {}
+
+func (x *GetClosureEligibilityResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_bank_account_v1_account_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetClosureEligibilityResponse.ProtoReflect.Descriptor instead.
+func (*GetClosureEligibilityResponse) Descriptor() ([]byte, []int) {
+	return file_bank_account_v1_account_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *GetClosureEligibilityResponse) GetAccount() *Account {
+	if x != nil {
+		return x.Account
+	}
+	return nil
+}
+
+func (x *GetClosureEligibilityResponse) GetCanClose() bool {
+	if x != nil {
+		return x.CanClose
+	}
+	return false
+}
+
+func (x *GetClosureEligibilityResponse) GetBlockers() []*ClosureBlocker {
+	if x != nil {
+		return x.Blockers
+	}
+	return nil
+}
+
 var File_bank_account_v1_account_proto protoreflect.FileDescriptor
 
 const file_bank_account_v1_account_proto_rawDesc = "" +
@@ -1546,10 +1735,11 @@ const file_bank_account_v1_account_proto_rawDesc = "" +
 	"\x15UnblockAccountRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"L\n" +
 	"\x16UnblockAccountResponse\x122\n" +
-	"\aaccount\x18\x01 \x01(\v2\x18.bank.account.v1.AccountR\aaccount\"=\n" +
+	"\aaccount\x18\x01 \x01(\v2\x18.bank.account.v1.AccountR\aaccount\"f\n" +
 	"\x13CloseAccountRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
-	"\x06reason\x18\x02 \x01(\tR\x06reason\"J\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\x12'\n" +
+	"\x0fidempotency_key\x18\x03 \x01(\tR\x0eidempotencyKey\"J\n" +
 	"\x14CloseAccountResponse\x122\n" +
 	"\aaccount\x18\x01 \x01(\v2\x18.bank.account.v1.AccountR\aaccount\"1\n" +
 	"\x10GetLimitsRequest\x12\x1d\n" +
@@ -1575,12 +1765,25 @@ const file_bank_account_v1_account_proto_rawDesc = "" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\x12%\n" +
 	"\x0etransaction_id\x18\x02 \x01(\tR\rtransactionId\"\x16\n" +
-	"\x14RestoreLimitResponse*\x81\x01\n" +
+	"\x14RestoreLimitResponse\"=\n" +
+	"\x1cGetClosureEligibilityRequest\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\"\x93\x01\n" +
+	"\x0eClosureBlocker\x12\x12\n" +
+	"\x04code\x18\x01 \x01(\tR\x04code\x12\x14\n" +
+	"\x05count\x18\x02 \x01(\x05R\x05count\x12-\n" +
+	"\x06amount\x18\x03 \x01(\v2\x15.bank.common.v1.MoneyR\x06amount\x12\x10\n" +
+	"\x03ids\x18\x04 \x03(\tR\x03ids\x12\x16\n" +
+	"\x06reason\x18\x05 \x01(\tR\x06reason\"\xad\x01\n" +
+	"\x1dGetClosureEligibilityResponse\x122\n" +
+	"\aaccount\x18\x01 \x01(\v2\x18.bank.account.v1.AccountR\aaccount\x12\x1b\n" +
+	"\tcan_close\x18\x02 \x01(\bR\bcanClose\x12;\n" +
+	"\bblockers\x18\x03 \x03(\v2\x1f.bank.account.v1.ClosureBlockerR\bblockers*\x81\x01\n" +
 	"\rAccountStatus\x12\x1e\n" +
 	"\x1aACCOUNT_STATUS_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15ACCOUNT_STATUS_ACTIVE\x10\x01\x12\x1a\n" +
 	"\x16ACCOUNT_STATUS_BLOCKED\x10\x02\x12\x19\n" +
-	"\x15ACCOUNT_STATUS_CLOSED\x10\x032\xda\b\n" +
+	"\x15ACCOUNT_STATUS_CLOSED\x10\x032\xd2\t\n" +
 	"\x0eAccountService\x12X\n" +
 	"\vOpenAccount\x12#.bank.account.v1.OpenAccountRequest\x1a$.bank.account.v1.OpenAccountResponse\x12U\n" +
 	"\n" +
@@ -1590,7 +1793,8 @@ const file_bank_account_v1_account_proto_rawDesc = "" +
 	"GetBalance\x12\".bank.account.v1.GetBalanceRequest\x1a#.bank.account.v1.GetBalanceResponse\x12[\n" +
 	"\fGetBalanceAt\x12$.bank.account.v1.GetBalanceAtRequest\x1a%.bank.account.v1.GetBalanceAtResponse\x12[\n" +
 	"\fBlockAccount\x12$.bank.account.v1.BlockAccountRequest\x1a%.bank.account.v1.BlockAccountResponse\x12a\n" +
-	"\x0eUnblockAccount\x12&.bank.account.v1.UnblockAccountRequest\x1a'.bank.account.v1.UnblockAccountResponse\x12[\n" +
+	"\x0eUnblockAccount\x12&.bank.account.v1.UnblockAccountRequest\x1a'.bank.account.v1.UnblockAccountResponse\x12v\n" +
+	"\x15GetClosureEligibility\x12-.bank.account.v1.GetClosureEligibilityRequest\x1a..bank.account.v1.GetClosureEligibilityResponse\x12[\n" +
 	"\fCloseAccount\x12$.bank.account.v1.CloseAccountRequest\x1a%.bank.account.v1.CloseAccountResponse\x12R\n" +
 	"\tGetLimits\x12!.bank.account.v1.GetLimitsRequest\x1a\".bank.account.v1.GetLimitsResponse\x12[\n" +
 	"\fUpdateLimits\x12$.bank.account.v1.UpdateLimitsRequest\x1a%.bank.account.v1.UpdateLimitsResponse\x12[\n" +
@@ -1611,51 +1815,54 @@ func file_bank_account_v1_account_proto_rawDescGZIP() []byte {
 }
 
 var file_bank_account_v1_account_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_bank_account_v1_account_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
+var file_bank_account_v1_account_proto_msgTypes = make([]protoimpl.MessageInfo, 30)
 var file_bank_account_v1_account_proto_goTypes = []any{
-	(AccountStatus)(0),             // 0: bank.account.v1.AccountStatus
-	(*Account)(nil),                // 1: bank.account.v1.Account
-	(*Limits)(nil),                 // 2: bank.account.v1.Limits
-	(*LimitUsage)(nil),             // 3: bank.account.v1.LimitUsage
-	(*OpenAccountRequest)(nil),     // 4: bank.account.v1.OpenAccountRequest
-	(*OpenAccountResponse)(nil),    // 5: bank.account.v1.OpenAccountResponse
-	(*GetAccountRequest)(nil),      // 6: bank.account.v1.GetAccountRequest
-	(*GetAccountResponse)(nil),     // 7: bank.account.v1.GetAccountResponse
-	(*ListAccountsRequest)(nil),    // 8: bank.account.v1.ListAccountsRequest
-	(*ListAccountsResponse)(nil),   // 9: bank.account.v1.ListAccountsResponse
-	(*GetBalanceRequest)(nil),      // 10: bank.account.v1.GetBalanceRequest
-	(*GetBalanceResponse)(nil),     // 11: bank.account.v1.GetBalanceResponse
-	(*GetBalanceAtRequest)(nil),    // 12: bank.account.v1.GetBalanceAtRequest
-	(*GetBalanceAtResponse)(nil),   // 13: bank.account.v1.GetBalanceAtResponse
-	(*BlockAccountRequest)(nil),    // 14: bank.account.v1.BlockAccountRequest
-	(*BlockAccountResponse)(nil),   // 15: bank.account.v1.BlockAccountResponse
-	(*UnblockAccountRequest)(nil),  // 16: bank.account.v1.UnblockAccountRequest
-	(*UnblockAccountResponse)(nil), // 17: bank.account.v1.UnblockAccountResponse
-	(*CloseAccountRequest)(nil),    // 18: bank.account.v1.CloseAccountRequest
-	(*CloseAccountResponse)(nil),   // 19: bank.account.v1.CloseAccountResponse
-	(*GetLimitsRequest)(nil),       // 20: bank.account.v1.GetLimitsRequest
-	(*GetLimitsResponse)(nil),      // 21: bank.account.v1.GetLimitsResponse
-	(*UpdateLimitsRequest)(nil),    // 22: bank.account.v1.UpdateLimitsRequest
-	(*UpdateLimitsResponse)(nil),   // 23: bank.account.v1.UpdateLimitsResponse
-	(*ConsumeLimitRequest)(nil),    // 24: bank.account.v1.ConsumeLimitRequest
-	(*ConsumeLimitResponse)(nil),   // 25: bank.account.v1.ConsumeLimitResponse
-	(*RestoreLimitRequest)(nil),    // 26: bank.account.v1.RestoreLimitRequest
-	(*RestoreLimitResponse)(nil),   // 27: bank.account.v1.RestoreLimitResponse
-	(*timestamppb.Timestamp)(nil),  // 28: google.protobuf.Timestamp
-	(*v1.Money)(nil),               // 29: bank.common.v1.Money
+	(AccountStatus)(0),                    // 0: bank.account.v1.AccountStatus
+	(*Account)(nil),                       // 1: bank.account.v1.Account
+	(*Limits)(nil),                        // 2: bank.account.v1.Limits
+	(*LimitUsage)(nil),                    // 3: bank.account.v1.LimitUsage
+	(*OpenAccountRequest)(nil),            // 4: bank.account.v1.OpenAccountRequest
+	(*OpenAccountResponse)(nil),           // 5: bank.account.v1.OpenAccountResponse
+	(*GetAccountRequest)(nil),             // 6: bank.account.v1.GetAccountRequest
+	(*GetAccountResponse)(nil),            // 7: bank.account.v1.GetAccountResponse
+	(*ListAccountsRequest)(nil),           // 8: bank.account.v1.ListAccountsRequest
+	(*ListAccountsResponse)(nil),          // 9: bank.account.v1.ListAccountsResponse
+	(*GetBalanceRequest)(nil),             // 10: bank.account.v1.GetBalanceRequest
+	(*GetBalanceResponse)(nil),            // 11: bank.account.v1.GetBalanceResponse
+	(*GetBalanceAtRequest)(nil),           // 12: bank.account.v1.GetBalanceAtRequest
+	(*GetBalanceAtResponse)(nil),          // 13: bank.account.v1.GetBalanceAtResponse
+	(*BlockAccountRequest)(nil),           // 14: bank.account.v1.BlockAccountRequest
+	(*BlockAccountResponse)(nil),          // 15: bank.account.v1.BlockAccountResponse
+	(*UnblockAccountRequest)(nil),         // 16: bank.account.v1.UnblockAccountRequest
+	(*UnblockAccountResponse)(nil),        // 17: bank.account.v1.UnblockAccountResponse
+	(*CloseAccountRequest)(nil),           // 18: bank.account.v1.CloseAccountRequest
+	(*CloseAccountResponse)(nil),          // 19: bank.account.v1.CloseAccountResponse
+	(*GetLimitsRequest)(nil),              // 20: bank.account.v1.GetLimitsRequest
+	(*GetLimitsResponse)(nil),             // 21: bank.account.v1.GetLimitsResponse
+	(*UpdateLimitsRequest)(nil),           // 22: bank.account.v1.UpdateLimitsRequest
+	(*UpdateLimitsResponse)(nil),          // 23: bank.account.v1.UpdateLimitsResponse
+	(*ConsumeLimitRequest)(nil),           // 24: bank.account.v1.ConsumeLimitRequest
+	(*ConsumeLimitResponse)(nil),          // 25: bank.account.v1.ConsumeLimitResponse
+	(*RestoreLimitRequest)(nil),           // 26: bank.account.v1.RestoreLimitRequest
+	(*RestoreLimitResponse)(nil),          // 27: bank.account.v1.RestoreLimitResponse
+	(*GetClosureEligibilityRequest)(nil),  // 28: bank.account.v1.GetClosureEligibilityRequest
+	(*ClosureBlocker)(nil),                // 29: bank.account.v1.ClosureBlocker
+	(*GetClosureEligibilityResponse)(nil), // 30: bank.account.v1.GetClosureEligibilityResponse
+	(*timestamppb.Timestamp)(nil),         // 31: google.protobuf.Timestamp
+	(*v1.Money)(nil),                      // 32: bank.common.v1.Money
 }
 var file_bank_account_v1_account_proto_depIdxs = []int32{
 	0,  // 0: bank.account.v1.Account.status:type_name -> bank.account.v1.AccountStatus
-	28, // 1: bank.account.v1.Account.opened_at:type_name -> google.protobuf.Timestamp
-	28, // 2: bank.account.v1.Account.closed_at:type_name -> google.protobuf.Timestamp
+	31, // 1: bank.account.v1.Account.opened_at:type_name -> google.protobuf.Timestamp
+	31, // 2: bank.account.v1.Account.closed_at:type_name -> google.protobuf.Timestamp
 	1,  // 3: bank.account.v1.OpenAccountResponse.account:type_name -> bank.account.v1.Account
 	1,  // 4: bank.account.v1.GetAccountResponse.account:type_name -> bank.account.v1.Account
 	1,  // 5: bank.account.v1.ListAccountsResponse.accounts:type_name -> bank.account.v1.Account
-	29, // 6: bank.account.v1.GetBalanceResponse.posted:type_name -> bank.common.v1.Money
-	29, // 7: bank.account.v1.GetBalanceResponse.pending:type_name -> bank.common.v1.Money
-	29, // 8: bank.account.v1.GetBalanceResponse.available:type_name -> bank.common.v1.Money
-	28, // 9: bank.account.v1.GetBalanceAtRequest.at:type_name -> google.protobuf.Timestamp
-	29, // 10: bank.account.v1.GetBalanceAtResponse.posted:type_name -> bank.common.v1.Money
+	32, // 6: bank.account.v1.GetBalanceResponse.posted:type_name -> bank.common.v1.Money
+	32, // 7: bank.account.v1.GetBalanceResponse.pending:type_name -> bank.common.v1.Money
+	32, // 8: bank.account.v1.GetBalanceResponse.available:type_name -> bank.common.v1.Money
+	31, // 9: bank.account.v1.GetBalanceAtRequest.at:type_name -> google.protobuf.Timestamp
+	32, // 10: bank.account.v1.GetBalanceAtResponse.posted:type_name -> bank.common.v1.Money
 	1,  // 11: bank.account.v1.BlockAccountResponse.account:type_name -> bank.account.v1.Account
 	1,  // 12: bank.account.v1.UnblockAccountResponse.account:type_name -> bank.account.v1.Account
 	1,  // 13: bank.account.v1.CloseAccountResponse.account:type_name -> bank.account.v1.Account
@@ -1663,37 +1870,42 @@ var file_bank_account_v1_account_proto_depIdxs = []int32{
 	3,  // 15: bank.account.v1.GetLimitsResponse.usage:type_name -> bank.account.v1.LimitUsage
 	2,  // 16: bank.account.v1.UpdateLimitsRequest.limits:type_name -> bank.account.v1.Limits
 	2,  // 17: bank.account.v1.UpdateLimitsResponse.limits:type_name -> bank.account.v1.Limits
-	29, // 18: bank.account.v1.ConsumeLimitRequest.amount:type_name -> bank.common.v1.Money
+	32, // 18: bank.account.v1.ConsumeLimitRequest.amount:type_name -> bank.common.v1.Money
 	3,  // 19: bank.account.v1.ConsumeLimitResponse.usage:type_name -> bank.account.v1.LimitUsage
-	4,  // 20: bank.account.v1.AccountService.OpenAccount:input_type -> bank.account.v1.OpenAccountRequest
-	6,  // 21: bank.account.v1.AccountService.GetAccount:input_type -> bank.account.v1.GetAccountRequest
-	8,  // 22: bank.account.v1.AccountService.ListAccounts:input_type -> bank.account.v1.ListAccountsRequest
-	10, // 23: bank.account.v1.AccountService.GetBalance:input_type -> bank.account.v1.GetBalanceRequest
-	12, // 24: bank.account.v1.AccountService.GetBalanceAt:input_type -> bank.account.v1.GetBalanceAtRequest
-	14, // 25: bank.account.v1.AccountService.BlockAccount:input_type -> bank.account.v1.BlockAccountRequest
-	16, // 26: bank.account.v1.AccountService.UnblockAccount:input_type -> bank.account.v1.UnblockAccountRequest
-	18, // 27: bank.account.v1.AccountService.CloseAccount:input_type -> bank.account.v1.CloseAccountRequest
-	20, // 28: bank.account.v1.AccountService.GetLimits:input_type -> bank.account.v1.GetLimitsRequest
-	22, // 29: bank.account.v1.AccountService.UpdateLimits:input_type -> bank.account.v1.UpdateLimitsRequest
-	24, // 30: bank.account.v1.AccountService.ConsumeLimit:input_type -> bank.account.v1.ConsumeLimitRequest
-	26, // 31: bank.account.v1.AccountService.RestoreLimit:input_type -> bank.account.v1.RestoreLimitRequest
-	5,  // 32: bank.account.v1.AccountService.OpenAccount:output_type -> bank.account.v1.OpenAccountResponse
-	7,  // 33: bank.account.v1.AccountService.GetAccount:output_type -> bank.account.v1.GetAccountResponse
-	9,  // 34: bank.account.v1.AccountService.ListAccounts:output_type -> bank.account.v1.ListAccountsResponse
-	11, // 35: bank.account.v1.AccountService.GetBalance:output_type -> bank.account.v1.GetBalanceResponse
-	13, // 36: bank.account.v1.AccountService.GetBalanceAt:output_type -> bank.account.v1.GetBalanceAtResponse
-	15, // 37: bank.account.v1.AccountService.BlockAccount:output_type -> bank.account.v1.BlockAccountResponse
-	17, // 38: bank.account.v1.AccountService.UnblockAccount:output_type -> bank.account.v1.UnblockAccountResponse
-	19, // 39: bank.account.v1.AccountService.CloseAccount:output_type -> bank.account.v1.CloseAccountResponse
-	21, // 40: bank.account.v1.AccountService.GetLimits:output_type -> bank.account.v1.GetLimitsResponse
-	23, // 41: bank.account.v1.AccountService.UpdateLimits:output_type -> bank.account.v1.UpdateLimitsResponse
-	25, // 42: bank.account.v1.AccountService.ConsumeLimit:output_type -> bank.account.v1.ConsumeLimitResponse
-	27, // 43: bank.account.v1.AccountService.RestoreLimit:output_type -> bank.account.v1.RestoreLimitResponse
-	32, // [32:44] is the sub-list for method output_type
-	20, // [20:32] is the sub-list for method input_type
-	20, // [20:20] is the sub-list for extension type_name
-	20, // [20:20] is the sub-list for extension extendee
-	0,  // [0:20] is the sub-list for field type_name
+	32, // 20: bank.account.v1.ClosureBlocker.amount:type_name -> bank.common.v1.Money
+	1,  // 21: bank.account.v1.GetClosureEligibilityResponse.account:type_name -> bank.account.v1.Account
+	29, // 22: bank.account.v1.GetClosureEligibilityResponse.blockers:type_name -> bank.account.v1.ClosureBlocker
+	4,  // 23: bank.account.v1.AccountService.OpenAccount:input_type -> bank.account.v1.OpenAccountRequest
+	6,  // 24: bank.account.v1.AccountService.GetAccount:input_type -> bank.account.v1.GetAccountRequest
+	8,  // 25: bank.account.v1.AccountService.ListAccounts:input_type -> bank.account.v1.ListAccountsRequest
+	10, // 26: bank.account.v1.AccountService.GetBalance:input_type -> bank.account.v1.GetBalanceRequest
+	12, // 27: bank.account.v1.AccountService.GetBalanceAt:input_type -> bank.account.v1.GetBalanceAtRequest
+	14, // 28: bank.account.v1.AccountService.BlockAccount:input_type -> bank.account.v1.BlockAccountRequest
+	16, // 29: bank.account.v1.AccountService.UnblockAccount:input_type -> bank.account.v1.UnblockAccountRequest
+	28, // 30: bank.account.v1.AccountService.GetClosureEligibility:input_type -> bank.account.v1.GetClosureEligibilityRequest
+	18, // 31: bank.account.v1.AccountService.CloseAccount:input_type -> bank.account.v1.CloseAccountRequest
+	20, // 32: bank.account.v1.AccountService.GetLimits:input_type -> bank.account.v1.GetLimitsRequest
+	22, // 33: bank.account.v1.AccountService.UpdateLimits:input_type -> bank.account.v1.UpdateLimitsRequest
+	24, // 34: bank.account.v1.AccountService.ConsumeLimit:input_type -> bank.account.v1.ConsumeLimitRequest
+	26, // 35: bank.account.v1.AccountService.RestoreLimit:input_type -> bank.account.v1.RestoreLimitRequest
+	5,  // 36: bank.account.v1.AccountService.OpenAccount:output_type -> bank.account.v1.OpenAccountResponse
+	7,  // 37: bank.account.v1.AccountService.GetAccount:output_type -> bank.account.v1.GetAccountResponse
+	9,  // 38: bank.account.v1.AccountService.ListAccounts:output_type -> bank.account.v1.ListAccountsResponse
+	11, // 39: bank.account.v1.AccountService.GetBalance:output_type -> bank.account.v1.GetBalanceResponse
+	13, // 40: bank.account.v1.AccountService.GetBalanceAt:output_type -> bank.account.v1.GetBalanceAtResponse
+	15, // 41: bank.account.v1.AccountService.BlockAccount:output_type -> bank.account.v1.BlockAccountResponse
+	17, // 42: bank.account.v1.AccountService.UnblockAccount:output_type -> bank.account.v1.UnblockAccountResponse
+	30, // 43: bank.account.v1.AccountService.GetClosureEligibility:output_type -> bank.account.v1.GetClosureEligibilityResponse
+	19, // 44: bank.account.v1.AccountService.CloseAccount:output_type -> bank.account.v1.CloseAccountResponse
+	21, // 45: bank.account.v1.AccountService.GetLimits:output_type -> bank.account.v1.GetLimitsResponse
+	23, // 46: bank.account.v1.AccountService.UpdateLimits:output_type -> bank.account.v1.UpdateLimitsResponse
+	25, // 47: bank.account.v1.AccountService.ConsumeLimit:output_type -> bank.account.v1.ConsumeLimitResponse
+	27, // 48: bank.account.v1.AccountService.RestoreLimit:output_type -> bank.account.v1.RestoreLimitResponse
+	36, // [36:49] is the sub-list for method output_type
+	23, // [23:36] is the sub-list for method input_type
+	23, // [23:23] is the sub-list for extension type_name
+	23, // [23:23] is the sub-list for extension extendee
+	0,  // [0:23] is the sub-list for field type_name
 }
 
 func init() { file_bank_account_v1_account_proto_init() }
@@ -1707,7 +1919,7 @@ func file_bank_account_v1_account_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_bank_account_v1_account_proto_rawDesc), len(file_bank_account_v1_account_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   27,
+			NumMessages:   30,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

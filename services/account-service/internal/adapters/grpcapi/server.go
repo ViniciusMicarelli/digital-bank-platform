@@ -122,7 +122,7 @@ func (s *Server) CloseAccount(ctx context.Context, req *accountv1.CloseAccountRe
 	if err != nil {
 		return nil, err
 	}
-	a, err := s.app.Close(ctx, id, req.GetReason())
+	a, err := s.app.CloseWithKey(ctx, id, req.GetReason(), req.GetIdempotencyKey())
 	if err != nil {
 		return nil, toStatus(err)
 	}
@@ -222,6 +222,8 @@ func accountPB(a domain.Account) *accountv1.Account {
 
 func toStatus(err error) error {
 	switch {
+	case errors.Is(err, domain.ErrClosureBlocked):
+		return grpcserver.Error(codes.FailedPrecondition, "CLOSURE_BLOCKED", err.Error())
 	case errors.Is(err, domain.ErrInvalidArgument):
 		return grpcserver.Error(codes.InvalidArgument, "INVALID_ARGUMENT", err.Error())
 	case errors.Is(err, domain.ErrNotFound):
@@ -249,4 +251,20 @@ func toStatus(err error) error {
 		return grpcserver.Error(codes.DeadlineExceeded, "", err.Error())
 	}
 	return grpcserver.Error(codes.Internal, "INTERNAL", "internal error")
+}
+
+func (s *Server) GetClosureEligibility(ctx context.Context, req *accountv1.GetClosureEligibilityRequest) (*accountv1.GetClosureEligibilityResponse, error) {
+	id, err := parseID(req.GetAccountId())
+	if err != nil {
+		return nil, err
+	}
+	a, blockers, err := s.app.ClosureEligibility(ctx, id)
+	if err != nil {
+		return nil, toStatus(err)
+	}
+	resp := &accountv1.GetClosureEligibilityResponse{Account: accountPB(a), CanClose: a.Status == domain.StatusActive && len(blockers) == 0}
+	for _, b := range blockers {
+		resp.Blockers = append(resp.Blockers, &accountv1.ClosureBlocker{Code: b.Code, Count: b.Count, Amount: &commonv1.Money{MinorUnits: b.Minor, Currency: string(a.Currency)}, Ids: b.IDs, Reason: b.Reason})
+	}
+	return resp, nil
 }

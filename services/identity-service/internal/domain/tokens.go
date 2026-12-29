@@ -120,6 +120,7 @@ const (
 
 // Credentials is a customer's login record.
 type Credentials struct {
+	Closed         bool
 	CustomerID     uuid.UUID
 	Email          string
 	FullName       string

@@ -37,6 +37,9 @@ func (s *Service) LoginPasskey(ctx context.Context, ceremony string, body []byte
 		if c.Role != domain.RoleAnalyst {
 			return domain.ErrInvalidCredentials
 		}
+		if c.Closed {
+			return domain.ErrAccountClosed
+		}
 		if c.Locked(now) {
 			return domain.ErrLocked
 		}

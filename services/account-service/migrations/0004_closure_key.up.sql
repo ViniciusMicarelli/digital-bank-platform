@@ -1,0 +1,1 @@
+ALTER TABLE accounts ADD COLUMN closure_key TEXT NOT NULL DEFAULT '';
