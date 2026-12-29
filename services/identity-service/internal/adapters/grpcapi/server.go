@@ -118,6 +118,8 @@ func (s *Server) RotateSigningKey(ctx context.Context, _ *identityv1.RotateSigni
 
 func toStatus(err error) error {
 	switch {
+	case errors.Is(err, domain.ErrAccountClosed):
+		return grpcserver.Error(codes.PermissionDenied, "ACCOUNT_CLOSED", err.Error())
 	case errors.Is(err, domain.ErrInvalidArgument):
 		return grpcserver.Error(codes.InvalidArgument, "INVALID_ARGUMENT", err.Error())
 	case errors.Is(err, domain.ErrEmailTaken):
@@ -192,4 +194,15 @@ func (s *Server) RevokeOtherSessions(ctx context.Context, req *identityv1.Revoke
 		return nil, toStatus(err)
 	}
 	return &identityv1.RevokeOtherSessionsResponse{Revoked: int32(n)}, nil //nolint:gosec // at most a few hundred
+}
+
+func (s *Server) CloseCustomer(ctx context.Context, req *identityv1.CloseCustomerRequest) (*identityv1.CloseCustomerResponse, error) {
+	id, err := ids(req.GetCustomerId())
+	if err != nil {
+		return nil, err
+	}
+	if err := s.app.CloseCustomer(ctx, id[0]); err != nil {
+		return nil, toStatus(err)
+	}
+	return &identityv1.CloseCustomerResponse{}, nil
 }

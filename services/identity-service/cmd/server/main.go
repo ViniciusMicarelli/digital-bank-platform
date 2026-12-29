@@ -55,7 +55,8 @@ func main() {
 		log.Error("data key", "error", err)
 		os.Exit(1)
 	}
-	app := application.New(pgstore.NewStore(pool), box, log)
+	store := pgstore.NewStore(pool)
+	app := application.New(store, box, log)
 	usersConn, err := grpcserver.Dial(config.String("USER_ADDR", "127.0.0.1:9012"))
 	if err != nil {
 		log.Error("dial user-service", "error", err)
@@ -89,11 +90,16 @@ func main() {
 		os.Exit(1)
 	}
 	go app.RunKeyRotation(ctx, config.Duration("SIGNING_KEY_MAX_AGE", 30*24*time.Hour))
-	go kafka.RunOutboxRelay(ctx, pool, log, kafka.Brokers(config.String("KAFKA_BROKERS", "")))
+	brokers := kafka.Brokers(config.String("KAFKA_BROKERS", ""))
+	go kafka.RunOutboxRelay(ctx, pool, log, brokers)
+	if len(brokers) > 0 {
+		defer kafka.Start(ctx, kafka.ConsumerConfig{Brokers: brokers, Group: "identity-service.accounts", Topics: []string{"bank.account.events"}}, log, store.HandleAccountEvent)()
+	}
 
 	// Delete published outbox rows, old inbox rows, expired data.
 	go postgres.RunRetention(ctx, pool, log, []postgres.RetentionRule{
 		postgres.OutboxRetention(7 * 24 * time.Hour),
+		postgres.InboxRetention(30 * 24 * time.Hour),
 		{Name: "refresh_tokens", Table: "refresh_tokens", Where: "expires_at < $1", Keep: 24 * time.Hour},
 	}, time.Hour)
 

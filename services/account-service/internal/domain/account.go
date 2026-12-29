@@ -18,6 +18,7 @@ var (
 	ErrNotFound            = errors.New("not found")
 	ErrInvalidTransition   = errors.New("invalid status transition")
 	ErrNotActive           = errors.New("account is not active")
+	ErrClosureBlocked      = errors.New("account closure blocked")
 	ErrBalanceNotZero      = errors.New("account balance is not zero")
 	ErrLimitExceeded       = errors.New("limit exceeded")
 	ErrIdempotencyConflict = errors.New("idempotency key reused with a different request")
@@ -52,6 +53,7 @@ type Account struct {
 	StatusReason   string
 	OpenedAt       time.Time
 	ClosedAt       *time.Time
+	ClosureKey     string
 }
 
 // accountNamespace derives account IDs from idempotency keys, so a retried

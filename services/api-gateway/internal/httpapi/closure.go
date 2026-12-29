@@ -2,15 +2,12 @@ package httpapi
 
 import (
 	"context"
+	identityv1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/identity/v1"
 	"net/http"
 	"strings"
 
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
-
 	accountv1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/account/v1"
 	commonv1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/common/v1"
-	creditv1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/credit/v1"
 	paymentv1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/payment/v1"
 	pixv1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/pix/v1"
 	savingsv1 "github.com/ViniciusMicarelli/digital-bank-platform/contracts/gen/go/bank/savings/v1"
@@ -38,37 +35,34 @@ func brlMoney(minor int64) *commonv1.Money {
 func (a *API) closureOf(ctx context.Context, acc *accountv1.Account) (closure, error) {
 	var c closure
 	id := acc.GetId()
-	bal, err := a.c.Accounts.GetBalance(ctx, &accountv1.GetBalanceRequest{AccountId: id})
+	eligibility, err := a.c.Accounts.GetClosureEligibility(ctx, &accountv1.GetClosureEligibilityRequest{AccountId: id})
 	if err != nil {
 		return c, err
 	}
-	if p := bal.GetPosted().GetMinorUnits(); p != 0 || bal.GetPending().GetMinorUnits() != 0 {
-		c.Blockers = append(c.Blockers, map[string]any{"code": "BALANCE", "amount": moneyJSON(bal.GetAvailable())})
+	for _, b := range eligibility.GetBlockers() {
+		item := map[string]any{"code": b.GetCode()}
+		if b.GetCount() != 0 {
+			item["count"] = b.GetCount()
+		}
+		if b.GetAmount() != nil && (b.GetCode() == "BALANCE" || b.GetCode() == "SAVINGS" || b.GetCode() == "CREDIT_DEBT" || b.GetCode() == "UNPAID_INVOICE") {
+			item["amount"] = moneyJSON(b.GetAmount())
+		}
+		if len(b.GetIds()) > 0 {
+			item["ids"] = b.GetIds()
+		}
+		if b.GetReason() != "" {
+			item["reason"] = b.GetReason()
+		}
+		c.Blockers = append(c.Blockers, item)
 	}
 	boxes, err := a.c.Savings.ListBoxes(ctx, &savingsv1.ListBoxesRequest{AccountId: id})
 	if err != nil {
 		return c, err
 	}
-	var saved int64
-	var full int
 	for _, b := range boxes.GetBoxes() {
-		if m := b.GetBalance().GetMinorUnits(); m > 0 {
-			saved += m
-			full++
-		} else {
+		if b.GetBalance().GetMinorUnits() == 0 {
 			c.emptyBoxes = append(c.emptyBoxes, b.GetId())
 		}
-	}
-	if full > 0 {
-		c.Blockers = append(c.Blockers, map[string]any{"code": "SAVINGS", "count": full, "amount": moneyJSON(brlMoney(saved))})
-	}
-	line, err := a.c.Credit.GetCreditLine(ctx, &creditv1.GetCreditLineRequest{AccountId: id})
-	switch {
-	case status.Code(err) == codes.NotFound:
-	case err != nil:
-		return c, err
-	case line.GetLine().GetUsed().GetMinorUnits() > 0:
-		c.Blockers = append(c.Blockers, map[string]any{"code": "CREDIT_DEBT", "amount": moneyJSON(line.GetLine().GetUsed())})
 	}
 	pays, err := a.c.Payments.ListBoletoPayments(ctx, &paymentv1.ListBoletoPaymentsRequest{AccountId: id})
 	if err != nil {
@@ -141,11 +135,21 @@ func (a *API) closeAccount(w http.ResponseWriter, r *http.Request, acc *accountv
 	if !decode(w, r, &req) {
 		return
 	}
-	if acc.GetStatus() != accountv1.AccountStatus_ACCOUNT_STATUS_ACTIVE {
-		writeError(w, r.Context(), http.StatusConflict, "ACCOUNT_NOT_ACTIVE", "only an active account can be closed by its holder")
+	key, ok := idempotencyKey(w, r)
+	if !ok {
 		return
 	}
 	ctx := r.Context()
+	reason := "Pedido do cliente"
+	if t := strings.TrimSpace(req.Reason); t != "" {
+		reason += ": " + t
+	}
+	// CLOSED retries must reach account-service to validate the persisted key
+	// and reason and to retry any post-commit session cleanup.
+	if acc.GetStatus() == accountv1.AccountStatus_ACCOUNT_STATUS_CLOSED {
+		a.finishClosure(w, r, acc.GetId(), reason, key)
+		return
+	}
 	c, err := a.closureOf(ctx, acc)
 	if err != nil {
 		writeGRPCError(w, ctx, err)
@@ -182,14 +186,41 @@ func (a *API) closeAccount(w http.ResponseWriter, r *http.Request, acc *accountv
 			return
 		}
 	}
-	reason := "Pedido do cliente"
-	if t := strings.TrimSpace(req.Reason); t != "" {
-		reason += ": " + t
-	}
-	resp, err := a.c.Accounts.CloseAccount(ctx, &accountv1.CloseAccountRequest{Id: id, Reason: reason})
+	a.finishClosure(w, r, id, reason, key)
+}
+
+func (a *API) finishClosure(w http.ResponseWriter, r *http.Request, id, reason, key string) {
+	ctx := r.Context()
+	resp, err := a.c.Accounts.CloseAccount(ctx, &accountv1.CloseAccountRequest{Id: id, Reason: reason, IdempotencyKey: key})
 	if err != nil {
 		writeGRPCError(w, ctx, err)
 		return
 	}
+	// The outbox consumer provides crash recovery; synchronous revocation means
+	// a 200 response never leaves refresh tokens or password login usable.
+	if _, err := a.c.Identity.CloseCustomer(ctx, &identityv1.CloseCustomerRequest{CustomerId: resp.GetAccount().GetCustomerId()}); err != nil {
+		writeGRPCError(w, ctx, err)
+		return
+	}
 	writeJSON(w, http.StatusOK, accountJSON(resp.GetAccount()))
+}
+
+func (a *API) myClosureAccount(next func(http.ResponseWriter, *http.Request, *accountv1.Account)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		resp, err := a.c.Accounts.ListAccounts(r.Context(), &accountv1.ListAccountsRequest{CustomerId: customerID(r.Context())})
+		if err != nil {
+			writeGRPCError(w, r.Context(), err)
+			return
+		}
+		accounts := resp.GetAccounts()
+		if len(accounts) == 0 {
+			writeError(w, r.Context(), http.StatusNotFound, "NOT_FOUND", "account not found")
+			return
+		}
+		if len(accounts) != 1 {
+			writeError(w, r.Context(), http.StatusConflict, "ACCOUNT_SELECTION_REQUIRED", "use the account-specific route")
+			return
+		}
+		next(w, r, accounts[0])
+	}
 }

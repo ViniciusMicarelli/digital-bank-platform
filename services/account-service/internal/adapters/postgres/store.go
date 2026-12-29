@@ -58,7 +58,7 @@ type querier interface {
 }
 
 const accountCols = `id, idempotency_key, customer_id, holder_name, document_enc, branch, number,
-	currency, status, status_reason, opened_at, closed_at`
+	currency, status, status_reason, opened_at, closed_at, closure_key`
 
 func (c crypt) scanAccount(row pgx.Row) (domain.Account, error) {
 	var (
@@ -67,7 +67,7 @@ func (c crypt) scanAccount(row pgx.Row) (domain.Account, error) {
 		enc              []byte
 	)
 	err := row.Scan(&a.ID, &a.IdempotencyKey, &a.CustomerID, &a.HolderName, &enc, &a.Branch,
-		&a.Number, &currency, &status, &a.StatusReason, &a.OpenedAt, &a.ClosedAt)
+		&a.Number, &currency, &status, &a.StatusReason, &a.OpenedAt, &a.ClosedAt, &a.ClosureKey)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Account{}, fmt.Errorf("%w: account", domain.ErrNotFound)
 	}
@@ -158,8 +158,8 @@ func (t *txStore) AccountForUpdate(ctx context.Context, id uuid.UUID) (domain.Ac
 }
 
 func (t *txStore) UpdateAccount(ctx context.Context, a domain.Account) error {
-	_, err := t.tx.Exec(ctx, `UPDATE accounts SET status = $2, status_reason = $3, closed_at = $4, updated_at = now() WHERE id = $1`,
-		a.ID, a.Status, a.StatusReason, a.ClosedAt)
+	_, err := t.tx.Exec(ctx, `UPDATE accounts SET status = $2, status_reason = $3, closed_at = $4, closure_key = $5, updated_at = now() WHERE id = $1`,
+		a.ID, a.Status, a.StatusReason, a.ClosedAt, a.ClosureKey)
 	return err
 }
 

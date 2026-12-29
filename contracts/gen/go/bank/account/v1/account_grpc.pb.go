@@ -19,18 +19,19 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	AccountService_OpenAccount_FullMethodName    = "/bank.account.v1.AccountService/OpenAccount"
-	AccountService_GetAccount_FullMethodName     = "/bank.account.v1.AccountService/GetAccount"
-	AccountService_ListAccounts_FullMethodName   = "/bank.account.v1.AccountService/ListAccounts"
-	AccountService_GetBalance_FullMethodName     = "/bank.account.v1.AccountService/GetBalance"
-	AccountService_GetBalanceAt_FullMethodName   = "/bank.account.v1.AccountService/GetBalanceAt"
-	AccountService_BlockAccount_FullMethodName   = "/bank.account.v1.AccountService/BlockAccount"
-	AccountService_UnblockAccount_FullMethodName = "/bank.account.v1.AccountService/UnblockAccount"
-	AccountService_CloseAccount_FullMethodName   = "/bank.account.v1.AccountService/CloseAccount"
-	AccountService_GetLimits_FullMethodName      = "/bank.account.v1.AccountService/GetLimits"
-	AccountService_UpdateLimits_FullMethodName   = "/bank.account.v1.AccountService/UpdateLimits"
-	AccountService_ConsumeLimit_FullMethodName   = "/bank.account.v1.AccountService/ConsumeLimit"
-	AccountService_RestoreLimit_FullMethodName   = "/bank.account.v1.AccountService/RestoreLimit"
+	AccountService_OpenAccount_FullMethodName           = "/bank.account.v1.AccountService/OpenAccount"
+	AccountService_GetAccount_FullMethodName            = "/bank.account.v1.AccountService/GetAccount"
+	AccountService_ListAccounts_FullMethodName          = "/bank.account.v1.AccountService/ListAccounts"
+	AccountService_GetBalance_FullMethodName            = "/bank.account.v1.AccountService/GetBalance"
+	AccountService_GetBalanceAt_FullMethodName          = "/bank.account.v1.AccountService/GetBalanceAt"
+	AccountService_BlockAccount_FullMethodName          = "/bank.account.v1.AccountService/BlockAccount"
+	AccountService_UnblockAccount_FullMethodName        = "/bank.account.v1.AccountService/UnblockAccount"
+	AccountService_GetClosureEligibility_FullMethodName = "/bank.account.v1.AccountService/GetClosureEligibility"
+	AccountService_CloseAccount_FullMethodName          = "/bank.account.v1.AccountService/CloseAccount"
+	AccountService_GetLimits_FullMethodName             = "/bank.account.v1.AccountService/GetLimits"
+	AccountService_UpdateLimits_FullMethodName          = "/bank.account.v1.AccountService/UpdateLimits"
+	AccountService_ConsumeLimit_FullMethodName          = "/bank.account.v1.AccountService/ConsumeLimit"
+	AccountService_RestoreLimit_FullMethodName          = "/bank.account.v1.AccountService/RestoreLimit"
 )
 
 // AccountServiceClient is the client API for AccountService service.
@@ -50,6 +51,7 @@ type AccountServiceClient interface {
 	BlockAccount(ctx context.Context, in *BlockAccountRequest, opts ...grpc.CallOption) (*BlockAccountResponse, error)
 	UnblockAccount(ctx context.Context, in *UnblockAccountRequest, opts ...grpc.CallOption) (*UnblockAccountResponse, error)
 	// Closes the account. Requires a zero ledger balance and no pending holds.
+	GetClosureEligibility(ctx context.Context, in *GetClosureEligibilityRequest, opts ...grpc.CallOption) (*GetClosureEligibilityResponse, error)
 	CloseAccount(ctx context.Context, in *CloseAccountRequest, opts ...grpc.CallOption) (*CloseAccountResponse, error)
 	GetLimits(ctx context.Context, in *GetLimitsRequest, opts ...grpc.CallOption) (*GetLimitsResponse, error)
 	UpdateLimits(ctx context.Context, in *UpdateLimitsRequest, opts ...grpc.CallOption) (*UpdateLimitsResponse, error)
@@ -139,6 +141,16 @@ func (c *accountServiceClient) UnblockAccount(ctx context.Context, in *UnblockAc
 	return out, nil
 }
 
+func (c *accountServiceClient) GetClosureEligibility(ctx context.Context, in *GetClosureEligibilityRequest, opts ...grpc.CallOption) (*GetClosureEligibilityResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetClosureEligibilityResponse)
+	err := c.cc.Invoke(ctx, AccountService_GetClosureEligibility_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *accountServiceClient) CloseAccount(ctx context.Context, in *CloseAccountRequest, opts ...grpc.CallOption) (*CloseAccountResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(CloseAccountResponse)
@@ -206,6 +218,7 @@ type AccountServiceServer interface {
 	BlockAccount(context.Context, *BlockAccountRequest) (*BlockAccountResponse, error)
 	UnblockAccount(context.Context, *UnblockAccountRequest) (*UnblockAccountResponse, error)
 	// Closes the account. Requires a zero ledger balance and no pending holds.
+	GetClosureEligibility(context.Context, *GetClosureEligibilityRequest) (*GetClosureEligibilityResponse, error)
 	CloseAccount(context.Context, *CloseAccountRequest) (*CloseAccountResponse, error)
 	GetLimits(context.Context, *GetLimitsRequest) (*GetLimitsResponse, error)
 	UpdateLimits(context.Context, *UpdateLimitsRequest) (*UpdateLimitsResponse, error)
@@ -245,6 +258,9 @@ func (UnimplementedAccountServiceServer) BlockAccount(context.Context, *BlockAcc
 }
 func (UnimplementedAccountServiceServer) UnblockAccount(context.Context, *UnblockAccountRequest) (*UnblockAccountResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method UnblockAccount not implemented")
+}
+func (UnimplementedAccountServiceServer) GetClosureEligibility(context.Context, *GetClosureEligibilityRequest) (*GetClosureEligibilityResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetClosureEligibility not implemented")
 }
 func (UnimplementedAccountServiceServer) CloseAccount(context.Context, *CloseAccountRequest) (*CloseAccountResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CloseAccount not implemented")
@@ -408,6 +424,24 @@ func _AccountService_UnblockAccount_Handler(srv interface{}, ctx context.Context
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AccountService_GetClosureEligibility_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetClosureEligibilityRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AccountServiceServer).GetClosureEligibility(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AccountService_GetClosureEligibility_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AccountServiceServer).GetClosureEligibility(ctx, req.(*GetClosureEligibilityRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _AccountService_CloseAccount_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(CloseAccountRequest)
 	if err := dec(in); err != nil {
@@ -532,6 +566,10 @@ var AccountService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "UnblockAccount",
 			Handler:    _AccountService_UnblockAccount_Handler,
+		},
+		{
+			MethodName: "GetClosureEligibility",
+			Handler:    _AccountService_GetClosureEligibility_Handler,
 		},
 		{
 			MethodName: "CloseAccount",

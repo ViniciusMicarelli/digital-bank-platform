@@ -66,3 +66,17 @@ type Identity struct {
 type Users interface {
 	Identity(ctx context.Context, customerID string) (Identity, error)
 }
+
+// ClosureBlocker contains only the evidence needed to clear an impediment.
+type ClosureBlocker struct {
+	Code   string
+	Count  int32
+	Minor  int64
+	IDs    []string
+	Reason string
+}
+
+// ClosureProducts checks savings and credit. Failure must abort the closure.
+type ClosureProducts interface {
+	Blockers(context.Context, uuid.UUID) ([]ClosureBlocker, error)
+}

@@ -117,6 +117,8 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: jaeger:4317
       GRPC_ADDR: ":9002"
       LEDGER_ADDR: ledger-service:9001
+      SAVINGS_ADDR: savings-service:9014
+      CREDIT_ADDR: credit-service:9009
       USER_ADDR: user-service:9012
     ports: ["9002:9002"]
     depends_on:
@@ -196,7 +198,7 @@ services:
       TLS_CA: /certs/ca.pem
       TLS_CERT: /certs/savings-service.pem
       TLS_KEY: /certs/savings-service-key.pem
-      ALLOWED_CALLERS: api-gateway,dev-client
+      ALLOWED_CALLERS: api-gateway,dev-client,account-service
       DATABASE_URL: postgres://bank:bank@postgres:5432/savings?sslmode=disable
       KAFKA_BROKERS: kafka:9092
       OTEL_EXPORTER_OTLP_ENDPOINT: jaeger:4317
@@ -371,7 +373,7 @@ services:
       TLS_CA: /certs/ca.pem
       TLS_CERT: /certs/credit-service.pem
       TLS_KEY: /certs/credit-service-key.pem
-      ALLOWED_CALLERS: api-gateway,card-service,backoffice-service,dev-client
+      ALLOWED_CALLERS: api-gateway,card-service,backoffice-service,dev-client,account-service
       DATABASE_URL: postgres://bank:bank@postgres:5432/credit?sslmode=disable
       KAFKA_BROKERS: kafka:9092
       OTEL_EXPORTER_OTLP_ENDPOINT: jaeger:4317
