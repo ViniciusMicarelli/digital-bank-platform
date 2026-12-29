@@ -71,12 +71,16 @@ func TestAccountClosure(t *testing.T) {
 		t.Fatalf("someone else closing it: %d", status)
 	}
 	closeKey := uuid.NewString()
-	status, closed := ana.call("POST", "/v1/accounts/me/close", map[string]string{"reason": "Mudei de banco"}, stepUpIdem(closeKey))
+	// Closing closes the customer's credentials, so a new step-up is
+	// refused afterwards; the 5-minute step-up JWT already issued stays
+	// valid. Keep it for the retries below.
+	closeHeaders := stepUpIdem(closeKey)
+	status, closed := ana.call("POST", "/v1/accounts/me/close", map[string]string{"reason": "Mudei de banco"}, closeHeaders)
 	if status != 200 || closed["status"] != "CLOSED" {
 		t.Fatalf("close: %d %v", status, closed)
 	}
 	// Idempotent retry with same key and reason returns 200 CLOSED.
-	if status, retry := ana.call("POST", "/v1/accounts/me/close", map[string]string{"reason": "Mudei de banco"}, stepUpIdem(closeKey)); status != 200 || retry["status"] != "CLOSED" {
+	if status, retry := ana.call("POST", "/v1/accounts/me/close", map[string]string{"reason": "Mudei de banco"}, closeHeaders); status != 200 || retry["status"] != "CLOSED" {
 		t.Fatalf("idempotent close retry: %d %v", status, retry)
 	}
 	if _, s := ana.call("GET", base+"/pix/schedules", nil, nil); len(s["schedules"].([]any)) > 0 {
@@ -107,7 +111,7 @@ func TestAccountClosure(t *testing.T) {
 		}
 		time.Sleep(300 * time.Millisecond)
 	}
-	if status, body := ana.call("POST", "/v1/accounts/me/close", map[string]string{}, stepUpIdem(uuid.NewString())); status != 409 || errCode(body) != "IDEMPOTENCY_CONFLICT" {
+	if status, body := ana.call("POST", "/v1/accounts/me/close", map[string]string{}, mergeHeaders(closeHeaders, idem())); status != 409 || errCode(body) != "IDEMPOTENCY_CONFLICT" {
 		t.Fatalf("closing twice with new key: %d %v", status, body)
 	}
 }

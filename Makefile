@@ -7,7 +7,7 @@ BUF_VERSION          := v1.75.0
 PROTOC_GEN_GO        := v1.36.12
 PROTOC_GEN_GO_GRPC   := v1.6.2
 
-.PHONY: help seed totp certs rotate-certs k8s-validate tf-validate infra-tools up up-obs demo web web-test web-e2e web-demo mobile mobile-test mobile-e2e down test test-unit e2e e2e-banking cover lint fmt tidy generate tools run-%
+.PHONY: help seed totp certs rotate-certs k8s-validate tf-validate infra-tools up up-obs demo web web-test web-e2e web-demo mobile mobile-test mobile-e2e down test test-unit e2e e2e-banking e2e-money cover lint fmt tidy generate tools run-%
 
 help: ## List available targets
 	@grep -E '^[a-z%-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -89,6 +89,9 @@ e2e: ## Run end-to-end tests against the running stack (`make up` first)
 
 e2e-banking: ## Verify dynamic Pix banking journeys through REST, with the race detector (needs the stack)
 	go test -race -tags e2e -run '^TestDynamicQRBanking' -count=1 -v ./tests/e2e/...
+
+e2e-money: ## Money flow end to end (sign-up to ledger, idempotency, concurrency); starts and removes its own stack if none runs
+	./scripts/e2e-money.sh
 
 cover: ## Print coverage per package
 	go test -cover $(MODULES)

@@ -122,6 +122,52 @@ They do not validate a real bank connection, browser/mobile UI or crash recovery
 Statement polling has a 20-second convergence budget; journey JSON and CSV
 requests have 20-second transport timeouts.
 
+## Money flow, end to end (`make e2e-money`)
+
+`make e2e-money` (`scripts/e2e-money.sh`) runs `tests/e2e/money_flow_test.go`
+against the real stack: real services, PostgreSQL, Redis and Kafka, no mocks.
+If no gateway answers on `GATEWAY_URL` (default `http://127.0.0.1:8000`) it
+starts its own Compose project (`E2E_PROJECT`, default `digital-bank-e2e-money`),
+runs the test with the race detector and removes the containers, networks and
+volumes it created (`KEEP_STACK=1` keeps them). With `make up` already running
+it uses that stack and leaves it alone.
+
+It covers, through the public REST API (gRPC only to audit the ledger):
+
+- **Sign-up and login:** wrong password and unknown e-mail give 401, no token
+  gives 401, account opening is refused until KYC is approved, opening is
+  idempotent.
+- **Money movement:** sandbox funding, Pix to another customer and to another
+  bank, internal transfer, with balances checked on both sides at every step
+  (posted equals available, nothing pending).
+- **Idempotency:** the same `Idempotency-Key` retried moves money once; sent 12
+  times at once it still moves money once (Pix and internal transfer); the same
+  key with another body is `409 IDEMPOTENCY_CONFLICT`; a different key moves
+  money again; a client that gives up after 1 to 80 ms (an uncertain failure)
+  and retries with the same key ends with exactly one debit.
+- **Limits of funds:** an overdraft is refused and moves nothing; twelve
+  competing 30.00 payments from 100.00 let exactly three through.
+- **Access:** another customer gets 404 on the account's balance, statement,
+  Pix list, keys, closure check, transfers and closing, and reusing someone
+  else's key is an independent request.
+- **Outage:** `TestMoneyFlowServiceOutage` freezes `ledger-service` while a Pix
+  is sent, then unfreezes it and retries with the same key: one debit, one
+  transfer. It needs Docker, so it runs when the script started the stack or
+  when `E2E_COMPOSE_PROJECT` names the running project (a stack you started
+  yourself). The script unpauses `ledger-service` on exit, Ctrl-C or timeout; if
+  you run `go test` directly and it is killed, run
+  `docker compose -p <project> unpause ledger-service`.
+- **Statements:** both sides' statements, paged, list no movement twice and
+  add up to the balance.
+- **Closure:** blocked with `BALANCE` and `409 CLOSURE_BLOCKED` while there is
+  money, with nothing changed.
+- **Ledger:** every journal entry of the three customers nets to zero, each
+  account's postings add up to its balance, and the customers together hold
+  exactly the funded money minus what was sent to other banks.
+
+The existing `TestCustomerMoneyLifecycle` (`make e2e`) covers the closing
+path after the balance is drained; `TestDynamicQRBanking*` covers QR payments.
+
 ## Accounts
 
 Password for every account: `correct horse battery staple`.

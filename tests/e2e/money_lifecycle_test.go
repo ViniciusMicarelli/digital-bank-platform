@@ -103,7 +103,7 @@ func TestCustomerMoneyLifecycle(t *testing.T) {
 	if check["can_close"] != false || !reflect.DeepEqual(blockers, []string{"BALANCE", "SAVINGS"}) {
 		t.Fatalf("closure blockers = %v, can_close = %v", blockers, check["can_close"])
 	}
-	lifecycleCall(t, ana, "POST", aPath+"/close", map[string]string{}, ana.stepUp(), 409, "CLOSURE_BLOCKED")
+	lifecycleCall(t, ana, "POST", aPath+"/close", map[string]string{}, withKey(ana.stepUp()), 409, "CLOSURE_BLOCKED")
 	closeBoxKey := idem()
 	for range 2 {
 		closed := lifecycleCall(t, ana, "DELETE", boxPath, nil, closeBoxKey, 200, "")
@@ -122,12 +122,17 @@ func TestCustomerMoneyLifecycle(t *testing.T) {
 	// consumers to cancel. This also checks that their cleanup moves no money.
 	empty := lifecycleCall(t, ana, "POST", aPath+"/savings", map[string]string{"name": "Vazia"}, idem(), 201, "")
 	card := lifecycleCall(t, ana, "POST", aPath+"/cards", map[string]string{"kind": "VIRTUAL"}, idem(), 201, "")
-	lifecycleCall(t, bruno, "POST", aPath+"/close", map[string]string{}, bruno.stepUp(), 404, "")
-	closed := lifecycleCall(t, ana, "POST", aPath+"/close", map[string]string{"reason": "Teste de ciclo completo"}, ana.stepUp(), 200, "")
+	lifecycleCall(t, bruno, "POST", aPath+"/close", map[string]string{}, withKey(bruno.stepUp()), 404, "")
+	// Closing closes the customer's credentials, so a new step-up is
+	// refused afterwards; the 5-minute step-up JWT already issued stays
+	// valid. Keep it for the retry below.
+	closeHeaders := withKey(ana.stepUp())
+	closed := lifecycleCall(t, ana, "POST", aPath+"/close", map[string]string{"reason": "Teste de ciclo completo"}, closeHeaders, 200, "")
 	if closed["status"] != "CLOSED" {
 		t.Fatal("account did not close")
 	}
-	lifecycleCall(t, ana, "POST", aPath+"/close", map[string]string{}, ana.stepUp(), 409, "ACCOUNT_NOT_ACTIVE")
+	lifecycleCall(t, ana, "POST", aPath+"/close", map[string]string{"reason": "Teste de ciclo completo"}, closeHeaders, 200, "")
+	lifecycleCall(t, ana, "POST", aPath+"/close", map[string]string{}, mergeHeaders(closeHeaders, idem()), 409, "IDEMPOTENCY_CONFLICT")
 	lifecycleAwait(t, "account.closed consumers", func() bool {
 		keys := lifecycleCall(t, ana, "GET", aPath+"/pix/keys", nil, nil, 200, "")
 		cards := lifecycleCall(t, ana, "GET", aPath+"/cards", nil, nil, 200, "")
@@ -305,3 +310,6 @@ func lifecycleLedger(t *testing.T, s stack, account string, want []int64, balanc
 		t.Fatalf("ledger postings = %v (net %d), want %v (net %d)", got, sum, want, balance)
 	}
 }
+
+// withKey adds a fresh Idempotency-Key, which closing an account requires.
+func withKey(h map[string]string) map[string]string { return mergeHeaders(h, idem()) }
