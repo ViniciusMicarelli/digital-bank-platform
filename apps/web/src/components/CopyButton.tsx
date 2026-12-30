@@ -8,18 +8,26 @@ import { cx } from '../lib/format'
  */
 export function CopyButton({ value, label, className }: { value: string; label: string; className?: string }) {
   const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle')
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  useEffect(() => () => clearTimeout(timer.current), [])
+  const announce = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const hide = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => () => { clearTimeout(announce.current); clearTimeout(hide.current) }, [])
 
   const copy = async () => {
+    clearTimeout(announce.current)
+    clearTimeout(hide.current)
+    // Clear first so a repeated result changes the live-region text and is announced again.
+    setStatus('idle')
+    let result: 'copied' | 'failed' = 'copied'
     try {
+      if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable')
       await navigator.clipboard.writeText(value)
-      setStatus('copied')
     } catch {
-      setStatus('failed')
+      result = 'failed'
     }
-    clearTimeout(timer.current)
-    timer.current = setTimeout(() => setStatus('idle'), 2500)
+    announce.current = setTimeout(() => {
+      setStatus(result)
+      hide.current = setTimeout(() => setStatus('idle'), 2500)
+    }, 50)
   }
 
   const message = status === 'copied' ? `${label} copiado` : status === 'failed' ? `Não foi possível copiar ${label}. Copie manualmente.` : ''

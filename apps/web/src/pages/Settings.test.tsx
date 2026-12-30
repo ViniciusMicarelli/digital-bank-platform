@@ -6,6 +6,11 @@ import { ApiError } from '../lib/api'
 import { SettingsPage } from './Settings'
 
 const mockApi = vi.fn()
+const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+const restoreClipboard = () => {
+  if (originalClipboard) Object.defineProperty(navigator, 'clipboard', originalClipboard)
+  else delete (navigator as { clipboard?: unknown }).clipboard
+}
 const mockStepUp = vi.fn()
 const mockLogout = vi.fn()
 
@@ -281,7 +286,7 @@ describe('SettingsPage account closure flow', () => {
 })
 
 describe('SettingsPage account data copy', () => {
-  afterEach(() => { cleanup(); mockApi.mockReset() })
+  afterEach(() => { cleanup(); mockApi.mockReset(); restoreClipboard() })
 
   it('copies agency and account number', async () => {
     mockApi.mockImplementation((_m: string, path: string) => {

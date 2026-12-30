@@ -7,6 +7,11 @@ import * as actionTiming from '../lib/actionTiming'
 import { PixPage } from './Pix'
 
 const mockApi = vi.fn()
+const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+const restoreClipboard = () => {
+  if (originalClipboard) Object.defineProperty(navigator, 'clipboard', originalClipboard)
+  else delete (navigator as { clipboard?: unknown }).clipboard
+}
 
 vi.mock('qrcode', () => ({
   default: { toDataURL: vi.fn().mockResolvedValue('data:image/png;base64,QR_CODE_DATA') },
@@ -224,6 +229,7 @@ describe('PixPage dynamic QR Code flows', () => {
 })
 
 describe('PixPage key copy button', () => {
+  afterEach(restoreClipboard)
   it('copies a registered Pix key from the "Minhas chaves" list', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
