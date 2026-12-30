@@ -1,3 +1,4 @@
+import { CopyButton } from '../components/CopyButton'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import QRCode from 'qrcode'
 import { lazy, Suspense, useRef, useState } from 'react'
@@ -310,7 +311,7 @@ export function SettingsPage() {
               <div className="flex justify-between gap-4"><dt className="text-muted">Celular</dt><dd className="font-medium">{profile.phone || '—'}</dd></div>
               <div className="flex justify-between gap-4"><dt className="text-muted">Endereço</dt>
                 <dd className="text-right font-medium">{profile.address.street}, {profile.address.number} · {profile.address.city}/{profile.address.state}</dd></div>
-              {account && <div className="flex justify-between gap-4"><dt className="text-muted">Conta</dt><dd className="font-medium">Ag. {account.branch} · {account.number}</dd></div>}
+              {account && <div className="flex justify-between gap-4"><dt className="text-muted">Conta</dt><dd className="flex items-center gap-1 font-medium">Ag. {account.branch} · {account.number}<CopyButton value={`Ag. ${account.branch} Conta ${account.number}`} label="agência e conta" /></dd></div>}
             </dl>
           )}
         </Panel>

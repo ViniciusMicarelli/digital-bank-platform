@@ -6,6 +6,7 @@ import { gsap, reducedMotion, useGSAP } from '../lib/motion'
 import { useSearchParams } from 'react-router'
 import { useAccount } from '../app/queries'
 import { MoneyField } from '../components/MoneyField'
+import { CopyButton } from '../components/CopyButton'
 import { MoneyActionConfirmation } from '../components/MoneyActionConfirmation'
 import { Alert, Amount, Badge, Button, Empty, Field, IconTile, Loading, Modal, PageTitle, Panel, Sandbox, Select, Tabs, Toggle } from '../components/ui'
 import { resolveTab, tabButtonId } from '../lib/tabs'
@@ -485,6 +486,7 @@ function Keys({ accountId, keys }: { accountId: string; keys: PixKey[] }) {
                   <p className="truncate text-sm font-semibold text-fg">{k.value}</p>
                   <p className="text-xs text-muted">{{ EMAIL: 'E-mail', PHONE: 'Celular', CPF: 'CPF', EVP: 'Chave aleatória' }[k.type]}</p>
                 </div>
+                <CopyButton value={k.value} label={`chave Pix ${k.value}`} />
                 <Button variant="ghost" size="sm" icon={Trash2} onClick={() => remove.mutate(k.id)}>Excluir</Button>
               </li>
             ))}

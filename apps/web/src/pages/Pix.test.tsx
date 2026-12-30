@@ -7,6 +7,11 @@ import * as actionTiming from '../lib/actionTiming'
 import { PixPage } from './Pix'
 
 const mockApi = vi.fn()
+const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+const restoreClipboard = () => {
+  if (originalClipboard) Object.defineProperty(navigator, 'clipboard', originalClipboard)
+  else delete (navigator as { clipboard?: unknown }).clipboard
+}
 
 vi.mock('qrcode', () => ({
   default: { toDataURL: vi.fn().mockResolvedValue('data:image/png;base64,QR_CODE_DATA') },
@@ -220,5 +225,23 @@ describe('PixPage dynamic QR Code flows', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ler código' }))
 
     expect(await screen.findByText('Este QR Code expirou ou já foi pago.')).toBeInTheDocument()
+  })
+})
+
+describe('PixPage key copy button', () => {
+  afterEach(restoreClipboard)
+  it('copies a registered Pix key from the "Minhas chaves" list', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    mockApi.mockImplementation(async (method: string, path: string) => {
+      if (method === 'GET' && path === '/v1/accounts/acc-1/pix/keys') {
+        return { keys: [{ id: 'k-1', type: 'EMAIL', value: 'bruno@example.com' }] }
+      }
+      return { keys: [], transfers: [], contestations: [], contacts: [] }
+    })
+    renderAt('/pix?aba=chaves')
+    fireEvent.click(await screen.findByRole('button', { name: 'Copiar chave Pix bruno@example.com' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('bruno@example.com'))
+    expect(await screen.findByText('Copiado!')).toBeInTheDocument()
   })
 })
