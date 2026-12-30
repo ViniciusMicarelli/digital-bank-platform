@@ -279,3 +279,22 @@ describe('SettingsPage account closure flow', () => {
     expect(key3).not.toBe(key2)
   })
 })
+
+describe('SettingsPage account data copy', () => {
+  afterEach(() => { cleanup(); mockApi.mockReset() })
+
+  it('copies agency and account number', async () => {
+    mockApi.mockImplementation((_m: string, path: string) => {
+      if (path === '/v1/me/sessions') return Promise.resolve({ sessions: [] })
+      if (path === '/v1/accounts/acc-1/limits') {
+        return Promise.resolve({ limits: { per_transaction: '1000.00', daily: '5000.00', nightly: '1000.00' }, used: { daily: '0.00', nightly: '0.00' } })
+      }
+      return Promise.resolve({})
+    })
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    renderSettings()
+    fireEvent.click(await screen.findByRole('button', { name: 'Copiar agência e conta' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('Ag. 0001 Conta 12345-6'))
+  })
+})
