@@ -51,8 +51,8 @@ web-demo: ## Build the online demo (fake data, no backend) and test it in a brow
 mobile: ## Run the mobile app (Expo); open it with Expo Go on a phone on the same Wi-Fi (needs `make up`)
 	cd apps/mobile && npm install && npx expo start
 
-mobile-test: ## Lint, typecheck and check the mobile app
-	cd apps/mobile && npx expo lint && npm run typecheck && npx expo-doctor
+mobile-test: ## Run mobile unit tests, lint, typecheck and Expo diagnostics
+	cd apps/mobile && npm test -- --runInBand && npm run lint && npm run typecheck && npx expo-doctor
 
 mobile-e2e: ## Browser tests of the mobile app's web build on a phone viewport (needs `make up`)
 	cd apps/mobile && EXPO_PUBLIC_API_URL=http://localhost:8000 npx expo export --platform web && npx playwright test

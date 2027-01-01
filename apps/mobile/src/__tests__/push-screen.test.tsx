@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import PushPreferences from './notificacoes-push'
+import PushPreferences from '../app/notificacoes-push'
 
 jest.mock('@tanstack/react-query', () => ({
   useQuery: jest.fn(),

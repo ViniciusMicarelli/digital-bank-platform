@@ -1,9 +1,9 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import Notifications from './notificacoes'
-import ConsentsScreen from './consentimentos'
-import Spending from './gastos'
-import CloseAccount from './encerrar-conta'
+import Notifications from '../app/notificacoes'
+import ConsentsScreen from '../app/consentimentos'
+import Spending from '../app/gastos'
+import CloseAccount from '../app/encerrar-conta'
 
 jest.mock('@tanstack/react-query', () => ({
   useQuery: jest.fn(),
