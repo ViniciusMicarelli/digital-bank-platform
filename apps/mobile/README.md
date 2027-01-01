@@ -40,9 +40,18 @@ Remove the overrides once `expo` and `@typescript-eslint/typescript-estree` ask 
 ## Test
 
 ```bash
-make mobile-test   # expo lint, typecheck, expo-doctor
+make mobile-test   # unit tests, lint, typecheck, expo-doctor
 make mobile-e2e    # web build + Playwright at a phone viewport against the stack
 ```
+
+Screen tests live in `src/__tests__/`, outside `src/app/`: Expo Router treats
+files under `src/app/` as routes, including test files. The route structure unit
+test prevents test files from being shipped as screens. See the
+[Expo Router directory rules](https://docs.expo.dev/router/basics/core-concepts/).
+
+SDK compatibility is checked with `npx expo install --check` and
+`npx expo-doctor`. Use `npx expo install --fix` only when these report an
+incompatible dependency; do not copy an older branch's lockfile over this one.
 
 ## Boleto scheduling
 

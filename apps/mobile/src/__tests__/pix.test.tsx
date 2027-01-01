@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { withMinDuration } from '../lib/actionTiming'
-import { PayQR, Receive } from './(tabs)/pix'
+import { PayQR, Receive } from '../app/(tabs)/pix'
 
 jest.mock('@tanstack/react-query', () => ({
   useQuery: jest.fn(),
