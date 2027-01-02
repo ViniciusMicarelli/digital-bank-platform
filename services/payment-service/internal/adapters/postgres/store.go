@@ -86,6 +86,10 @@ func (s *Store) Insert(ctx context.Context, p domain.Payment, fingerprint string
 	return &existing, fp, err
 }
 
+func (s *Store) PaymentByKey(ctx context.Context, key string) (domain.Payment, error) {
+	return scan(s.pool.QueryRow(ctx, `SELECT `+cols+` FROM boleto_payments WHERE idempotency_key = $1`, key))
+}
+
 func (s *Store) Payment(ctx context.Context, id uuid.UUID) (domain.Payment, error) {
 	return scan(s.pool.QueryRow(ctx, `SELECT `+cols+` FROM boleto_payments WHERE id = $1`, id))
 }

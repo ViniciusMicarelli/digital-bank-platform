@@ -97,6 +97,25 @@ func (s *Service) Pay(ctx context.Context, key string, account uuid.UUID, line s
 	if nominal == 0 {
 		nominal = amount
 	}
+	// Recover durable results before date-sensitive validation or external quoting.
+	// For an immediate request the civil creation day is the original default,
+	// even when the caller retries after midnight. Explicit schedules stay explicit.
+	existingPayment, lookupErr := s.store.PaymentByKey(ctx, key)
+	if lookupErr == nil {
+		requestedDate := scheduledFor
+		if requestedDate.IsZero() {
+			y, m, d := existingPayment.CreatedAt.In(saoPaulo).Date()
+			requestedDate = time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+		}
+		if existingPayment.AccountID != account || existingPayment.Barcode != b.Barcode ||
+			existingPayment.Nominal != nominal || existingPayment.ScheduledFor.Format(time.DateOnly) != requestedDate.Format(time.DateOnly) {
+			return domain.Payment{}, fmt.Errorf("%w: %q", domain.ErrConflict, key)
+		}
+		return existingPayment, nil
+	}
+	if !errors.Is(lookupErr, domain.ErrNotFound) {
+		return domain.Payment{}, lookupErr
+	}
 	date := today
 	if !scheduledFor.IsZero() {
 		switch {
