@@ -12,6 +12,8 @@ import (
 )
 
 type Store interface {
+	// PaymentByKey returns the durable result, or ErrNotFound.
+	PaymentByKey(ctx context.Context, key string) (domain.Payment, error)
 	// Insert stores p unless its idempotency key exists: then it returns the
 	// stored payment and its fingerprint.
 	Insert(ctx context.Context, p domain.Payment, fingerprint string) (existing *domain.Payment, existingFingerprint string, err error)

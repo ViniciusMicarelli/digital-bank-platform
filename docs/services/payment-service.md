@@ -71,3 +71,33 @@ Defined in [`contracts/proto/bank/payment/v1/payment.proto`](../../contracts/pro
 ## Data
 
 `boleto_payments`, `sandbox_boletos`, `outbox`, `inbox`.
+
+## Durable replay recovery (DBANK-0101)
+
+A repeated payment request now reads its durable result by idempotency key before
+registry quoting and date-sensitive scheduling validation. Registry outages cannot
+turn a stored result into a new failure. The returned result is the current
+persisted payment, including its original ID, status, monetary values and
+transaction reference; replay does not advance an unfinished saga or move money.
+The recovery worker remains responsible for unfinished payments.
+
+Identity still includes account, normalized barcode, nominal amount and civil
+payment date. For omitted dates, replay uses the original creation day in
+America/Sao_Paulo, so retrying after midnight does not change request identity.
+An explicitly scheduled payment must retain its original date, even when retrying
+after that date. Omitting a future schedule or changing its date conflicts.
+Fixed-amount validation and boleto parsing still run before lookup.
+The existing unique-key Insert check remains authoritative for concurrent first
+requests that both miss the early read. No migration or wire contract changes.
+
+Database lookup errors fail closed. New requests must still quote successfully;
+a failed quote does not consume the key. Replays do not reprice overdue charges.
+Clients must poll the payment to observe later processing; a retry is not a
+command to restart settlement.
+
+Regression coverage uses a real isolated PostgreSQL with simulated registry,
+clearing and transaction dependencies: 20 concurrent replays for each of six
+states (completed, scheduled, cancelled, in-flight, rejected, failed), midnight/date
+changes, altered account/barcode/date/amount, open-amount boletos, database errors,
+and failed quote followed by reuse of the same key. The new replay tests fail
+against the original application implementation (negative control).
